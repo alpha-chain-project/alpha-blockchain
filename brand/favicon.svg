@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- favicon / app icon: simplified mark, bold at small sizes -->
+  <defs>
+    <linearGradient id="fav-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5ee6ff"/>
+      <stop offset="100%" stop-color="#7c6cff"/>
+    </linearGradient>
+    <linearGradient id="fav-face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#232c44"/>
+      <stop offset="100%" stop-color="#10151f"/>
+    </linearGradient>
+    <linearGradient id="fav-alpha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#c9d4ff"/>
+    </linearGradient>
+    <mask id="fav-counter">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="188" cy="314" r="32" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#fav-face)"/>
+  <polygon points="256,86 396,160 396,308 256,382 116,308 116,160"
+           fill="none" stroke="url(#fav-edge)" stroke-width="14"
+           stroke-linejoin="round"/>
+  <g stroke="url(#fav-edge)" stroke-width="10" stroke-linecap="round">
+    <line x1="256" y1="112" x2="376" y2="178"/>
+    <line x1="376" y1="178" x2="376" y2="294"/>
+    <line x1="376" y1="294" x2="256" y2="360"/>
+    <line x1="256" y1="360" x2="136" y2="294"/>
+    <line x1="136" y1="294" x2="136" y2="178"/>
+    <line x1="136" y1="178" x2="256" y2="112"/>
+  </g>
+  <g fill="url(#fav-edge)">
+    <circle cx="256" cy="112" r="15"/><circle cx="376" cy="178" r="15"/>
+    <circle cx="376" cy="294" r="15"/><circle cx="256" cy="360" r="15"/>
+    <circle cx="136" cy="294" r="15"/><circle cx="136" cy="178" r="15"/>
+  </g>
+  <g>
+    <circle cx="200" cy="298" r="72" fill="url(#fav-face)"
+            stroke="url(#fav-edge)" stroke-width="10" mask="url(#fav-counter)"/>
+    <rect x="262" y="172" width="34" height="192" rx="17"
+          fill="url(#fav-alpha)"/>
+    <rect x="214" y="284" width="146" height="26" rx="13"
+          fill="url(#fav-alpha)"/>
+  </g>
+</svg>

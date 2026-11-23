@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <!-- horizontal lockup: mark (512 grid scaled to 288) + wordmark.
+       Wordmark text should be converted to outlines for production. -->
+  <defs>
+    <linearGradient id="fl-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5ee6ff"/>
+      <stop offset="55%" stop-color="#7c6cff"/>
+      <stop offset="100%" stop-color="#b48cff"/>
+    </linearGradient>
+    <linearGradient id="fl-face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#232c44"/>
+      <stop offset="100%" stop-color="#10151f"/>
+    </linearGradient>
+    <linearGradient id="fl-alpha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#c9d4ff"/>
+    </linearGradient>
+    <radialGradient id="fl-node" cx="35%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#d9fbff"/>
+      <stop offset="45%" stop-color="#5ee6ff"/>
+      <stop offset="100%" stop-color="#2f7fd6"/>
+    </radialGradient>
+  </defs>
+
+  <!-- mark: full logo-mark.svg geometry, scaled 0.5625 → 288px box -->
+  <g transform="translate(16,16) scale(0.5625)">
+    <polygon points="256,50 433,154 433,358 256,462 79,358 79,154"
+             fill="url(#fl-face)" stroke="url(#fl-edge)" stroke-width="16"
+             stroke-linejoin="round"/>
+    <g stroke="url(#fl-edge)" stroke-width="10" stroke-opacity="0.9"
+       stroke-linecap="round">
+      <line x1="256" y1="92" x2="404" y2="170"/>
+      <line x1="404" y1="170" x2="404" y2="342"/>
+      <line x1="404" y1="342" x2="256" y2="420"/>
+      <line x1="256" y1="420" x2="108" y2="342"/>
+      <line x1="108" y1="342" x2="108" y2="170"/>
+      <line x1="108" y1="170" x2="256" y2="92"/>
+    </g>
+    <g fill="url(#fl-node)">
+      <circle cx="256" cy="92"  r="16"/><circle cx="404" cy="170" r="16"/>
+      <circle cx="404" cy="342" r="16"/><circle cx="256" cy="420" r="16"/>
+      <circle cx="108" cy="342" r="16"/><circle cx="108" cy="170" r="16"/>
+    </g>
+    <g fill="#0b0f18">
+      <circle cx="256" cy="92"  r="5.5"/><circle cx="404" cy="170" r="5.5"/>
+      <circle cx="404" cy="342" r="5.5"/><circle cx="256" cy="420" r="5.5"/>
+      <circle cx="108" cy="342" r="5.5"/><circle cx="108" cy="170" r="5.5"/>
+    </g>
+    <circle cx="200" cy="298" r="82" fill="url(#fl-face)"
+            stroke="url(#fl-edge)" stroke-width="9"/>
+    <rect x="266" y="158" width="38" height="222" rx="19"
+          fill="url(#fl-alpha)"/>
+    <rect x="216" y="282" width="164" height="28" rx="14"
+          fill="url(#fl-alpha)"/>
+    <circle cx="188" cy="314" r="32" fill="#10151f"/>
+    <circle cx="188" cy="314" r="32" fill="none"
+            stroke="url(#fl-edge)" stroke-width="5" stroke-opacity="0.7"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="330" y="185" font-family="'Space Grotesk','Sora','Segoe UI',system-ui,sans-serif"
+        font-size="120" font-weight="700" letter-spacing="10" fill="#e8edf7">ALPHA</text>
+  <text x="334" y="248" font-family="'Space Grotesk','Sora','Segoe UI',system-ui,sans-serif"
+        font-size="40" font-weight="500" letter-spacing="22" fill="#8b96ab">BLOCKCHAIN</text>
+  <rect x="334" y="278" width="220" height="8" rx="4" fill="url(#fl-edge)"/>
+</svg>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="ac-rim" cx="38%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#8ff4ff"/>
+      <stop offset="35%" stop-color="#5ee6ff"/>
+      <stop offset="70%" stop-color="#7c6cff"/>
+      <stop offset="100%" stop-color="#4a3aa8"/>
+    </radialGradient>
+    <radialGradient id="ac-face" cx="42%" cy="34%" r="80%">
+      <stop offset="0%" stop-color="#2a3550"/>
+      <stop offset="60%" stop-color="#161d2c"/>
+      <stop offset="100%" stop-color="#0b0f18"/>
+    </radialGradient>
+    <linearGradient id="ac-alpha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#b9c6ff"/>
+    </linearGradient>
+  </defs>
+
+  <!-- coin body -->
+  <circle cx="256" cy="256" r="238" fill="url(#ac-rim)"/>
+  <circle cx="256" cy="256" r="238" fill="none"
+          stroke="#0b0f18" stroke-width="4" stroke-opacity="0.35"/>
+  <!-- reeded edge hint: dashed inner ring -->
+  <circle cx="256" cy="256" r="222" fill="none"
+          stroke="#0b0f18" stroke-width="6" stroke-opacity="0.28"
+          stroke-dasharray="4 10"/>
+  <!-- face -->
+  <circle cx="256" cy="256" r="196" fill="url(#ac-face)"/>
+
+  <!-- proof-of-work hash ring: binary dots around inner face -->
+  <g fill="#5ee6ff" fill-opacity="0.5">
+    <circle cx="256" cy="72"  r="5"/><circle cx="290" cy="76" r="5"/>
+    <circle cx="324" cy="86" r="5"/><circle cx="356" cy="102" r="5"/>
+    <circle cx="384" cy="126" r="5"/><circle cx="406" cy="156" r="5"/>
+    <circle cx="420" cy="190" r="5"/><circle cx="428" cy="226" r="5"/>
+    <circle cx="428" cy="286" r="5"/><circle cx="420" cy="322" r="5"/>
+    <circle cx="406" cy="356" r="5"/><circle cx="384" cy="380" r="5"/>
+    <circle cx="356" cy="404" r="5"/><circle cx="324" cy="420" r="5"/>
+    <circle cx="290" cy="430" r="5"/><circle cx="256" cy="434" r="5"/>
+    <circle cx="222" cy="430" r="5"/><circle cx="188" cy="420" r="5"/>
+    <circle cx="156" cy="404" r="5"/><circle cx="128" cy="380" r="5"/>
+    <circle cx="106" cy="356" r="5"/><circle cx="92"  cy="322" r="5"/>
+    <circle cx="84"  cy="286" r="5"/><circle cx="84"  cy="226" r="5"/>
+    <circle cx="92"  cy="190" r="5"/><circle cx="106" cy="156" r="5"/>
+    <circle cx="128" cy="126" r="5"/><circle cx="156" cy="102" r="5"/>
+    <circle cx="188" cy="86"  r="5"/><circle cx="222" cy="76"  r="5"/>
+  </g>
+
+  <!-- alpha monogram (coin variant — bowl+stem+finality bar, compact) -->
+  <g transform="translate(256,256)">
+    <circle cx="-52" cy="40" r="62" fill="url(#ac-face)"
+            stroke="url(#ac-rim)" stroke-width="8"/>
+    <rect x="-16" y="-78" width="34" height="160" rx="17"
+          fill="url(#ac-alpha)"/>
+    <rect x="-34" y="28" width="128" height="24" rx="12"
+          fill="url(#ac-alpha)"/>
+    <circle cx="-62" cy="50" r="24" fill="#0b0f18"/>
+    <circle cx="-62" cy="50" r="24" fill="none"
+            stroke="url(#ac-rim)" stroke-width="4" stroke-opacity="0.7"/>
+  </g>
+</svg>
