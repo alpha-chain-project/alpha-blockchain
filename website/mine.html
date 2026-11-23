@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mine ALPHA — Browser Miner</title>
+  <meta name="description" content="Mine ALPHA coin right in your browser — no install needed. Works on mobile too, like early Bitcoin CPU mining.">
+  <link rel="canonical" href="http://68.178.163.58/mine.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="http://68.178.163.58/mine.html">
+  <meta property="og:title" content="Mine ALPHA — Browser Miner">
+  <meta property="og:description" content="Mine ALPHA coin right in your browser — no install needed. Works on mobile too, like early Bitcoin CPU mining.">
+  <meta property="og:image" content="http://68.178.163.58/logo.svg">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#f7931a">
+  <link rel="icon" type="image/svg+xml" href="coin.svg">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .miner-card { max-width: 720px; margin: 0 auto; }
+    .mine-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px,1fr)); gap: 12px; margin: 24px 0; }
+    .ms { background: var(--card2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 10px; text-align: center; min-width: 0; }
+    .ms .v { font-size: clamp(14px, 2.4vw, 24px); font-weight: 800; font-family: var(--mono);
+      color: var(--gold); white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; }
+    .ms .l { font-size: 11px; color: var(--dim); margin-top: 4px; }
+    .mine-log { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; font-family: var(--mono); font-size: 12.5px; height: 220px;
+      overflow-y: auto; color: #a8d5ff; }
+    .mine-log .found { color: var(--green); font-weight: 700; }
+    .addr-in { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card2); color: var(--text); font-family: var(--mono); font-size: 14px;
+      margin: 10px 0 20px; box-sizing: border-box; }
+    .mine-ctl { display: flex; gap: 12px; }
+    .mining-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+      background: var(--dim); margin-right: 8px; }
+    .mining-dot.on { background: var(--green); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .4 } }
+    .howto { margin-top: 34px; }
+    .net-panel { background: var(--card2); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px 26px; margin-bottom: 26px; }
+    .net-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr));
+      gap: 12px; }
+    .net-grid > div { min-width: 0; }
+    .net-grid .v { font-size: clamp(13px, 1.9vw, 20px); font-weight: 800; font-family: var(--mono);
+      color: var(--gold); white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; }
+    .net-grid .l { font-size: 11.5px; color: var(--dim); margin-top: 3px; text-transform: uppercase; letter-spacing: .5px; }
+    .net-eta { margin-top: 16px; font-size: 13px; color: var(--dim); }
+    .net-eta b { color: var(--green); font-family: var(--mono); }
+    .honest { font-size: 12px; color: var(--dim); margin-top: 18px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<nav></nav>
+<section><div class="wrap">
+  <div class="miner-card">
+    <h2 class="title" style="text-align:center">⛏ Mine ALPHA in your browser</h2>
+    <p class="sub" style="text-align:center">Real proof-of-work mining — your device
+      does the hashing. Works on mobile, no install. Like early Bitcoin.</p>
+
+    <div class="net-panel">
+      <div class="net-grid">
+        <div><div class="v" id="nethr">—</div><div class="l">Network hashrate</div></div>
+        <div><div class="v" id="netdiff">—</div><div class="l">Difficulty</div></div>
+        <div><div class="v" id="subsidy">50 α</div><div class="l">Block reward</div></div>
+        <div><div class="v" id="blkint">10 min</div><div class="l">Target interval</div></div>
+        <div><div class="v" id="eta">—</div><div class="l">Next block ETA</div></div>
+        <div><div class="v" id="yourshare">—</div><div class="l">Your share</div></div>
+        <div><div class="v" id="estday">—</div><div class="l">Est. α / day</div></div>
+      </div>
+      <div class="net-eta">Blocks are found by lottery — whoever hashes the valid nonce
+        first wins <b id="etaReward">50 α</b>. Network difficulty retargets every 2,016
+        blocks to hold the 10-minute target; your odds rise linearly with hashrate.</div>
+      <div class="honest">Estimates assume your hashrate stays constant. Browser mining is
+        CPU-only and slow — expect lottery-ticket odds, not income. Serious mining needs
+        GPU/ASIC via the <a href="guide.html#node">node + miner</a> instead.</div>
+    </div>
+
+    <div class="card">
+      <label style="font-size:13px;color:var(--dim)">Payout address (your ALPHA address)</label>
+      <input id="addr" class="addr-in" placeholder="alpha1..." spellcheck="false">
+      <div class="mine-ctl">
+        <button id="start" class="btn btn-gold" style="flex:1">▶ Start mining</button>
+        <button id="stop" class="btn btn-ghost" disabled>■ Stop</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:13px;color:var(--dim)">
+        Threads: <b id="threadCount" style="color:var(--text)">auto</b>
+        <input type="range" id="threads" min="1" max="16" value="0" style="flex:1;accent-color:var(--gold)">
+        <span id="threadLabel" style="font-family:var(--mono);color:var(--gold)"></span>
+      </div>
+      <div class="mine-stats">
+        <div class="ms"><div class="v" id="hashrate">0</div><div class="l">hashes/sec</div></div>
+        <div class="ms"><div class="v" id="hashes">0</div><div class="l">total hashes</div></div>
+        <div class="ms"><div class="v" id="found">0</div><div class="l">blocks found</div></div>
+        <div class="ms"><div class="v" id="earned">0</div><div class="l">ALPHA earned</div></div>
+        <div class="ms"><div class="v" id="estpend">0</div><div class="l">est. pending α</div></div>
+        <div class="ms"><div class="v" id="poolpend">0</div><div class="l">pool pending α</div></div>
+      </div>
+      <div style="font-size:13px;color:var(--dim)"><span class="mining-dot" id="dot"></span><span id="status">Idle — enter your address and press start</span></div>
+      <div class="mine-log" id="log" style="margin-top:14px"></div>
+    </div>
+
+    <div class="howto card">
+      <h3>How it works</h3>
+      <ol style="color:var(--dim);font-size:14px;line-height:1.8">
+        <li>Get a payout address — run <code>alpha_wallet_gen.py</code> or <code>getnewaddress</code> on your node</li>
+        <li>Paste it above, pick threads (default = all CPU cores) and press <b>Start</b> — your browser fetches a block template and hashes it locally</li>
+        <li>When a valid hash is found, it's submitted to the network — <b>the full block reward (subsidy + fees, in decimal ALPHA) goes to your address</b></li>
+        <li><b>Pool mode:</b> near-miss hashes count as verified shares — when any pool miner wins a block, the reward splits pro-rata in decimal ALPHA and pays out automatically after maturity (~100 blocks)</li>
+        <li>Every core works in parallel — CPU load &amp; fan speed will rise, that's real mining. Keep the tab open to keep mining.</li>
+      </ol>
+    </div>
+  </div>
+<div style="text-align:center;margin-top:14px"><a href="app.html" style="font-size:13px;color:var(--gold)">📱 Mobile app version → installable miner</a></div></div></section>
+<footer>Mine ALPHA — proof-of-work, in your browser</footer>
+<script src="app.js"></script>
+<script>nav('mine');</script>
+<script>
+/* ---------- pure-JS SHA-256 ---------- */
+const K = new Uint32Array([
+0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+const H0 = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+function rotr(x,n){return (x>>>n)|(x<<(32-n));}
+function sha256(bytes){
+  const l = bytes.length, pl = ((l+9+63)>>6)<<6;
+  const b = new Uint8Array(pl); b.set(bytes); b[l]=0x80;
+  const dv = new DataView(b.buffer);
+  dv.setUint32(pl-4, l*8>>>0);
+  const H = H0.slice(), w = new Uint32Array(64);
+  for(let i=0;i<pl;i+=64){
+    for(let j=0;j<16;j++) w[j]=dv.getUint32(i+j*4);
+    for(let j=16;j<64;j++){
+      const s0=rotr(w[j-15],7)^rotr(w[j-15],18)^(w[j-15]>>>3);
+      const s1=rotr(w[j-2],17)^rotr(w[j-2],19)^(w[j-2]>>>10);
+      w[j]=(w[j-16]+s0+w[j-7]+s1)>>>0;
+    }
+    let a=H[0],b2=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(let j=0;j<64;j++){
+      const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);
+      const t1=(h+S1+((e&f)^(~e&g))+K[j]+w[j])>>>0;
+      const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);
+      const t2=(S0+((a&b2)^(a&c)^(b2&c)))>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b2;b2=a;a=(t1+t2)>>>0;
+    }
+    H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b2)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+h)>>>0;
+  }
+  const out=new Uint8Array(32), odv=new DataView(out.buffer);
+  for(let i=0;i<8;i++) odv.setUint32(i*4,H[i]);
+  return out;
+}
+function sha256d(b){ return sha256(sha256(b)); }
+function hexToBytes(h){ const a=new Uint8Array(h.length/2); for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16); return a; }
+function bytesToHex(b){ return [...b].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+
+/* ---------- mining loop (WebWorker inline) ---------- */
+const workerSrc = `
+const K=${JSON.stringify([...K])};
+const H0=${JSON.stringify(H0)};
+${rotr.toString()}
+${sha256.toString()}
+${sha256d.toString()}
+${bytesToHex.toString()}
+onmessage = function(e){
+  const {prefixHex, targetHex, poolTargetHex, startNonce, stride} = e.data;
+  const prefix = (h=>{const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;})(prefixHex);
+  const tgt = BigInt('0x'+targetHex);
+  const ptgt = poolTargetHex ? BigInt('0x'+poolTargetHex) : null;
+  const shares = [];
+  const hdr = new Uint8Array(80); hdr.set(prefix);
+  const dv = new DataView(hdr.buffer);
+  let c = 0;
+  for(let n=startNonce;n<0xFFFFFFFF;n+=stride,c++){
+    dv.setUint32(76, n>>>0, true);
+    const d = sha256d(hdr);
+    const rev = new Uint8Array(32); for(let i=0;i<32;i++) rev[i]=d[31-i];
+    const hv = BigInt('0x'+bytesToHex(rev));
+    if (hv <= tgt){
+      if(shares.length) postMessage({shares:shares.splice(0)});
+      postMessage({found:n}); return;
+    }
+    if (ptgt && hv <= ptgt){
+      shares.push(n);
+      if(shares.length>=16) postMessage({shares:shares.splice(0)});
+    }
+    if((c & 0x3FFF)===0) postMessage({progress:c});
+  }
+  if(shares.length) postMessage({shares});
+  postMessage({exhausted:true});
+};`;
+
+let workers = [], totalHashes = 0, found = 0, t0 = 0, roundDone = false, miningOn = false;
+let workid = null, addr = null, blobUrl = null, earnedSats = 0;
+const counts = new Map();   // worker -> hashes done this round
+const lastCounts = new Map();
+let NET = { hash: 0, diff: 1, height: 0, subsidy: 50 };
+const $ = id => document.getElementById(id);
+const MAXT = Math.min(16, navigator.hardwareConcurrency || 4);
+$('threads').max = MAXT;
+$('threadLabel').textContent = 'auto ('+MAXT+' cores)';
+$('threads').oninput = () => {
+  $('threadLabel').textContent = $('threads').value === '0'
+    ? 'auto ('+MAXT+' cores)' : $('threads').value+' threads';
+};
+function nThreads(){
+  const v = parseInt($('threads').value);
+  return v === 0 ? MAXT : v;
+}
+function spawnWorkers(work){
+  const n = nThreads();
+  roundDone = false; counts.clear(); lastCounts.clear();
+  for(let i=0;i<n;i++){
+    const w = new Worker(blobUrl);
+    w.onmessage = onWorkerMsg;
+    w.postMessage({prefixHex: work.data, targetHex: work.target,
+                   poolTargetHex: work.pool_target || null,
+                   startNonce: i, stride: n});
+    workers.push(w);
+  }
+  $('status').textContent = 'Mining… '+n+' thread'+(n>1?'s':'')+
+    ' · '+MAXT+' cores available';
+  log('round started: '+n+' threads, stride '+n);
+}
+function killWorkers(){ workers.forEach(w=>w.terminate()); workers = []; }
+async function mineRound(){
+  if(!addr) return;
+  let work;
+  try { work = await getWork(addr); }
+  catch(e){ log('getwork failed: node unavailable — retrying'); $('status').textContent='node syncing — retrying';
+    if(miningOn) setTimeout(mineRound,30000); return; }
+  workid = work.workid;
+  if (typeof work.subsidy === 'number') NET.subsidy = work.subsidy;
+  log(`new work: height ${work.height} target ${work.target.slice(0,20)}…`);
+  spawnWorkers(work);
+}
+async function onWorkerMsg(e){
+  const w = e.target, d = e.data;
+  if(roundDone) return;
+  if(d.found !== undefined){
+    roundDone = true;
+    found++; $('found').textContent = found;
+    log('VALID HASH FOUND! nonce='+d.found+' — submitting…','found');
+    killWorkers();
+    const r = await submit(workid, d.found);
+    if(r.accepted){
+      const rewardSats = (r.reward_sats != null) ? r.reward_sats
+        : Math.round((r.reward != null ? r.reward : NET.subsidy) * 1e8);
+      earnedSats += rewardSats;
+      $('earned').textContent = fmt(earnedSats / 1e8);
+      log(`BLOCK ACCEPTED! ${r.hash.slice(0,20)}… +${fmt(rewardSats / 1e8)} α → your address`,'found');
+    } else log('rejected: '+(r.error || 'stale template — try again'));
+    mineRound();
+  } else if(d.shares && d.shares.length){
+    submitShares(workid, d.shares);
+  } else if(d.progress !== undefined){
+    counts.set(w, d.progress);
+    let sum = 0; for(const v of counts.values()) sum += v;
+    totalHashes = sum;
+    $('hashes').textContent = totalHashes.toLocaleString();
+    const secs = (Date.now()-t0)/1000;
+    $('hashrate').textContent = Math.round(totalHashes/secs).toLocaleString();
+    updateEstimates();
+  } else if(d.exhausted){
+    counts.delete(w);
+    if(counts.size === 0 && !roundDone){ log('nonce space exhausted — new work'); mineRound(); }
+  }
+}
+function log(msg, cls){
+  const el = $('log');
+  el.innerHTML += `<div class="${cls||''}">[${new Date().toLocaleTimeString()}] ${esc(msg)}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+async function getWork(addr){
+  const r = await fetch('/api/minework?address='+encodeURIComponent(addr)+'&pool=1');
+  const j = await r.json();
+  if(j.error) throw new Error(j.error);
+  return j;
+}
+async function submit(workid, nonce){
+  const r = await fetch(`/api/submitwork?workid=${workid}&nonce=${nonce}`);
+  return r.json();
+}
+async function submitShares(workid, nonces){
+  try{
+    const r = await fetch(`/api/submitwork?workid=${workid}&nonces=${nonces.join(',')}`);
+    const j = await r.json();
+    if(j.stale && miningOn){ log('work stale — refreshing template');
+      roundDone = true; killWorkers(); mineRound(); }
+  }catch(e){ /* transient — shares are best-effort */ }
+}
+$('start').onclick = async () => {
+  const a = $('addr').value.trim();
+  if(!a || a.length < 20){ alert('Enter a valid ALPHA payout address'); return; }
+  addr = a; miningOn = true;
+  if(!blobUrl) blobUrl = URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'}));
+  t0 = Date.now(); totalHashes = 0; earnedSats = 0;
+  $('earned').textContent = '0';
+  $('start').disabled = true; $('stop').disabled = false;
+  $('dot').classList.add('on');
+  log('miner started → '+a+' · threads='+nThreads());
+  mineRound();
+};
+$('stop').onclick = () => {
+  miningOn = false;
+  killWorkers(); roundDone = true;
+  $('start').disabled = false; $('stop').disabled = true;
+  $('dot').classList.remove('on');
+  $('status').textContent = 'Stopped';
+  log('miner stopped');
+};
+function updateEstimates(){
+  const mine = parseFloat($('hashrate').textContent.replace(/,/g,'')) || 0;
+  const net = NET.hash || 0;
+  const secs = t0 ? (Date.now() - t0) / 1000 : 0;
+  if(!net){   // network stats unavailable (node syncing) — don't show NaN/100%
+    $('yourshare').textContent = '—';
+    $('estday').textContent = '—';
+    $('estpend').textContent = '—';
+    return;
+  }
+  const share = mine / (mine + net);
+  $('yourshare').textContent = mine ? (share*100).toExponential(2)+'%' : '—';
+  // 144 blocks/day × subsidy, weighted by your share of total hashrate
+  const perDay = share * 144 * NET.subsidy;
+  $('estday').textContent = mine ? (perDay < 0.001 ? perDay.toExponential(1) : perDay.toFixed(4)) + ' α' : '—';
+  // estimated pending earnings: your share of block rewards over elapsed time
+  // (pool mode — real reward arrives pro-rata when pool blocks are found)
+  const estSats = share * (NET.subsidy * 1e8) * (secs / 600);
+  $('estpend').textContent = mine ? fmt(estSats / 1e8) : '0';
+}
+async function refreshNet(){
+  const s = await fetch('/api/stats').then(r=>r.json()).catch(()=>null);
+  if(!s) return;
+  NET = { hash: s.hashrate||0, diff: s.difficulty||1, height: s.height||0,
+          subsidy: 50 / Math.pow(2, Math.floor((s.height||0)/210000)) };
+  $('nethr').textContent = fmtHash(s.hashrate);
+  $('netdiff').textContent = fmt(s.difficulty);
+  $('subsidy').textContent = fmt(NET.subsidy)+' α';
+  $('etaReward').textContent = fmt(NET.subsidy)+' α';
+  // next-block ETA: last block age vs 10-min target
+  const bs = await fetch('/api/blocks?n=1').then(r=>r.json()).catch(()=>[]);
+  if(bs && bs[0]){
+    const elapsed = Date.now()/1000 - bs[0].time;
+    const rem = 600 - elapsed;
+    $('eta').textContent = rem <= 0 ? 'any moment'
+      : rem > 90 ? '~'+Math.round(rem/60)+' min' : '<'+Math.round(rem)+'s';
+  }
+  updateEstimates();
+  if(addr){
+    fetch('/api/poolinfo?address='+encodeURIComponent(addr))
+      .then(r=>r.json()).then(p=>{
+        if(p && p.pending_alpha!=null)
+          $('poolpend').textContent = fmt(p.pending_alpha);
+      }).catch(()=>{});
+  }
+}
+refreshNet(); setInterval(refreshNet, 30000);
+</script>
+</body></html>

@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alpha Blockchain — Build. Own. Participate.</title>
+  <meta name="description" content="Alpha Blockchain: a Bitcoin-grade decentralized ecosystem — ALPHA coin, tokens, explorer, wallet, APIs and the platform for DeFi, payments, identity, RWA, Web3 and enterprise.">
+  <link rel="canonical" href="http://68.178.163.58">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="http://68.178.163.58">
+  <meta property="og:title" content="Alpha Blockchain — Build. Own. Participate.">
+  <meta property="og:description" content="Alpha Blockchain: a Bitcoin-grade decentralized ecosystem — ALPHA coin, tokens, explorer, wallet, APIs and the platform for DeFi, payments, identity, RWA, Web3 and enterprise.">
+  <meta property="og:image" content="http://68.178.163.58/logo.svg">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#f7931a">
+  <link rel="icon" type="image/svg+xml" href="coin.svg">
+  <link rel="apple-touch-icon" href="coin.svg"><link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Alpha Blockchain","url":"http://68.178.163.58","logo":"http://68.178.163.58/logo.svg","description":"Bitcoin-spec decentralized PoW blockchain — ALPHA coin, tokens, DeFi, identity, Web3 and enterprise."}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Alpha Blockchain","url":"http://68.178.163.58","potentialAction":{"@type":"SearchAction","target":"http://68.178.163.58/explorer.html?q={q}","query-input":"required name=q"}}</script>
+  <style>
+    .eco { padding: 30px 0 10px; }
+    .eco-num { color: var(--gold); font-family: var(--mono); font-size: 13px;
+      letter-spacing: 3px; font-weight: 700; }
+    .eco h2 { font-size: 36px; margin: 6px 0 8px; }
+    .eco .eco-sub { color: var(--dim); font-size: 16px; max-width: 640px; margin-bottom: 30px; }
+    .tag-live { display:inline-block; padding:3px 12px; border-radius:12px; font-size:11px;
+      font-weight:800; letter-spacing:.5px; }
+    .tag-live.live { background: rgba(61,220,151,.14); color: var(--green); }
+    .tag-live.coming { background: rgba(139,147,168,.14); color: var(--dim); }
+    .card .status { margin-top: 14px; }
+    .feat { padding-left: 18px; margin-top: 10px; }
+    .feat li { list-style: none; position: relative; padding-left: 16px;
+      color: var(--dim); font-size: 14px; margin-bottom: 4px; }
+    .feat li::before { content: "•"; color: var(--gold); position: absolute; left: 0; }
+    .hero-links { display:flex; gap:14px; flex-wrap:wrap; margin-top:6px; }
+    .cta-banner { text-align:center; padding:70px 20px 50px; }
+    .cta-banner h2 { font-size:36px; margin-bottom:10px; }
+    .cta-banner p { color:var(--dim); margin-bottom:28px; max-width:520px; margin-left:auto;margin-right:auto;}
+    .dl-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+      gap:18px; margin:28px 0 20px; }
+    .dl-card { background:var(--card); border:1px solid var(--border); border-radius:16px;
+      padding:28px 20px 24px; text-align:center; color:var(--text);
+      display:flex; flex-direction:column; align-items:center; transition:.25s; }
+    .dl-card:hover { transform:translateY(-4px); border-color:var(--gold); }
+    .dl-os { font-size:36px; line-height:1; margin-bottom:12px; }
+    .dl-card h3 { font-size:19px; margin:0 0 6px; }
+    .dl-file { font-family:var(--mono); font-size:11.5px; color:var(--dim);
+      word-break:break-all; margin-bottom:10px; }
+    .dl-run { font-size:13px; color:var(--dim); margin-bottom:20px; }
+    .dl-run b { color:var(--text); }
+    .dl-btn { margin-top:auto; background:linear-gradient(135deg,#ffd968,#e8a92e);
+      color:#241a03; font-weight:700; font-size:14.5px; padding:11px 30px;
+      border-radius:10px; box-shadow:0 6px 18px rgba(232,169,46,.22); }
+    .dl-card:hover .dl-btn { filter:brightness(1.06); }
+    .dl-meta { display:flex; gap:20px; flex-wrap:wrap; justify-content:center;
+      font-size:13px; color:var(--dim); }
+    .dl-meta span::before { content:"✔ "; color:var(--green); }
+    .dl-meta a { color:var(--gold); }
+  </style>
+</head>
+<body>
+<nav></nav>
+
+<div class="hero">
+  <div>
+    <h1>The Future of<br><span class="g">Decentralized Ecosystem</span></h1>
+    <p>A comprehensive blockchain engineered to the Bitcoin specification —
+       powering DeFi, payments, identity, Web3, AI and enterprise on one secure
+       proof-of-work network. <b style="color:var(--green)">Core network: LIVE.</b></p>
+    <div class="hero-links">
+      <a class="btn btn-gold" href="https://github.com/alphacoin-network/alpha-blockchain/releases/latest">⬇ Download Node</a>
+      <a class="btn btn-ghost" href="guide.html">Get Started</a>
+      <a class="btn btn-ghost" href="explorer.html">Explorer</a>
+      <a class="btn btn-ghost" href="whitepaper.html">Whitepaper</a>
+      <a class="btn btn-ghost" href="roadmap.html">Roadmap</a>
+    </div>
+  </div>
+  <div class="coin-scene">
+    <div class="coin-glow"></div>
+    <div class="coin">
+      <div class="rim"></div>
+      <div class="face front"></div>
+      <div class="face back"></div>
+    </div>
+    <div class="coin-shadow"></div>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <div class="grid stats" id="stats"><div class="loading">loading…</div></div>
+</div></section>
+
+<!-- DOWNLOAD — one-click binaries -->
+<section class="eco" id="download"><div class="wrap">
+  <div class="eco-num">⬇ DOWNLOAD</div>
+  <h2>Alpha Node <span class="g">v1.0.0</span></h2>
+  <p class="eco-sub">Download, unzip, run — a full validating node in under a minute.
+     No Python, no Git, no technical knowledge needed.</p>
+  <div class="dl-grid">
+    <a class="dl-card" href="https://github.com/alphacoin-network/alpha-blockchain/releases/latest/download/alphad-windows-latest.zip">
+      <div class="dl-os">🪟</div>
+      <h3>Windows</h3>
+      <div class="dl-file">alphad-windows-latest.zip</div>
+      <div class="dl-run">Unzip → double-click<br><b>Start-Alpha-Node.bat</b></div>
+      <span class="dl-btn">Download ↓</span>
+    </a>
+    <a class="dl-card" href="https://github.com/alphacoin-network/alpha-blockchain/releases/latest/download/alphad-ubuntu-latest.zip">
+      <div class="dl-os">🐧</div>
+      <h3>Linux</h3>
+      <div class="dl-file">alphad-ubuntu-latest.zip</div>
+      <div class="dl-run">Unzip → run<br><b>./start-node.sh</b></div>
+      <span class="dl-btn">Download ↓</span>
+    </a>
+    <a class="dl-card" href="https://github.com/alphacoin-network/alpha-blockchain/releases/latest/download/alphad-macos-latest.zip">
+      <div class="dl-os">🍎</div>
+      <h3>macOS</h3>
+      <div class="dl-file">alphad-macos-latest.zip</div>
+      <div class="dl-run">Unzip → run<br><b>./start-node.sh</b></div>
+      <span class="dl-btn">Download ↓</span>
+    </a>
+  </div>
+  <div class="dl-meta">
+    <span>~50 MB disk</span><span>2 GB RAM</span>
+    <span>Any PC, laptop or VPS</span><span>Auto-connects to seeds or build from source →</span>
+    <a href="https://github.com/alphacoin-network/alpha-blockchain">GitHub repo →</a>
+  </div>
+  <p class="eco-sub" style="margin-top:14px;font-size:13px">
+    ⚡ <b>Fast sync:</b> fresh nodes auto-download the chain bootstrap
+    (<a href="bootstrap.tar.gz" style="color:var(--gold)">bootstrap.tar.gz</a>, ~2 MB)
+    and start near the tip — no days-long sync. Manual:
+    <code>tar xzf bootstrap.tar.gz -C &lt;datadir&gt;</code> before first start.
+  </p>
+</div></section>
+
+<!-- HOW IT WORKS — tx lifecycle -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">◆ HOW IT WORKS</div>
+  <h2>A payment's life on Alpha</h2>
+  <p class="eco-sub">From signature to settlement — every step verified by every node,
+     exactly like Bitcoin.</p>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 14px 8px;overflow-x:auto">
+    <svg viewBox="0 0 900 150" xmlns="http://www.w3.org/2000/svg" font-size="11" style="display:block;margin:0 auto;max-width:100%;font-family:var(--mono)">
+      <defs><marker id="fa" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 z" fill="#f5c542"/></marker></defs>
+      <g>
+        <rect x="10" y="45" width="120" height="60" rx="10" fill="#141829" stroke="#4f7cff"/>
+        <text x="70" y="70" fill="#4f7cff" text-anchor="middle">1 · SIGN</text>
+        <text x="70" y="90" fill="#8a93b2" text-anchor="middle" font-size="9.5">wallet signs tx</text>
+      </g>
+      <g>
+        <rect x="165" y="45" width="120" height="60" rx="10" fill="#141829" stroke="#4f7cff"/>
+        <text x="225" y="70" fill="#4f7cff" text-anchor="middle">2 · BROADCAST</text>
+        <text x="225" y="90" fill="#8a93b2" text-anchor="middle" font-size="9.5">to P2P peers</text>
+      </g>
+      <g>
+        <rect x="320" y="45" width="120" height="60" rx="10" fill="#141829" stroke="#4f7cff"/>
+        <text x="380" y="70" fill="#4f7cff" text-anchor="middle">3 · MEMPOOL</text>
+        <text x="380" y="90" fill="#8a93b2" text-anchor="middle" font-size="9.5">validated, queued</text>
+      </g>
+      <g>
+        <rect x="475" y="45" width="120" height="60" rx="10" fill="#141829" stroke="#f5c542"/>
+        <text x="535" y="70" fill="#f5c542" text-anchor="middle">4 · MINED</text>
+        <text x="535" y="90" fill="#8a93b2" text-anchor="middle" font-size="9.5">PoW ~10 min</text>
+      </g>
+      <g>
+        <rect x="630" y="45" width="120" height="60" rx="10" fill="#141829" stroke="#3ddc97"/>
+        <text x="690" y="70" fill="#3ddc97" text-anchor="middle">5 · CONFIRMED</text>
+        <text x="690" y="90" fill="#8a93b2" text-anchor="middle" font-size="9.5">in a block</text>
+      </g>
+      <g>
+        <rect x="775" y="45" width="115" height="60" rx="10" fill="#141829" stroke="#3ddc97" stroke-width="2"/>
+        <text x="832" y="70" fill="#3ddc97" text-anchor="middle" font-weight="bold">FINAL</text>
+        <text x="832" y="90" fill="#8a93b2" text-anchor="middle" font-size="9.5">6+ conf = safe</text>
+      </g>
+      <line x1="130" y1="75" x2="160" y2="75" stroke="#f5c542" stroke-width="1.5" marker-end="url(#fa)"/>
+      <line x1="285" y1="75" x2="315" y2="75" stroke="#f5c542" stroke-width="1.5" marker-end="url(#fa)"/>
+      <line x1="440" y1="75" x2="470" y2="75" stroke="#f5c542" stroke-width="1.5" marker-end="url(#fa)"/>
+      <line x1="595" y1="75" x2="625" y2="75" stroke="#f5c542" stroke-width="1.5" marker-end="url(#fa)"/>
+      <line x1="750" y1="75" x2="772" y2="75" stroke="#f5c542" stroke-width="1.5" marker-end="url(#fa)"/>
+      <text x="450" y="135" fill="#5a6484" text-anchor="middle">irreversible — no bank, no chargebacks, no trusted third party</text>
+    </svg>
+  </div>
+</div></section>
+
+<!-- JOIN THE NETWORK -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">◆ LIVE NETWORK</div>
+  <h2>Join the Alpha Network</h2>
+  <p class="eco-sub">Anyone can run a node and mine ALPHA — permissionless,
+     like Bitcoin. Your node auto-connects to public seed nodes — and to
+     local LAN peers via UDP discovery, so it works even without internet.</p>
+  <div class="grid cards">
+    <div class="card"><h3>Run a node</h3>
+      <ul class="feat"><li>Download ready-made binary — no install needed</li>
+        <li>Windows · Linux · macOS · VPS · Raspberry Pi</li>
+        <li>Auto-connects to public seeds + LAN discovery</li></ul>
+      <div class="status"><a class="btn btn-gold" style="padding:9px 20px;font-size:14px" href="https://github.com/alphacoin-network/alpha-blockchain/releases/latest">⬇ Download node</a>
+        <span class="tag-live live" style="margin-left:10px">any PC</span></div></div>
+    <div class="card"><h3>Mine ALPHA</h3>
+      <ul class="feat"><li><b>Browser mining</b> — no install, works on mobile</li>
+        <li><b>CPU/GPU mining</b> via node + <code>mine_alpha.py</code></li>
+        <li>Rewards paid directly to your address</li></ul>
+      <div class="status"><a class="btn btn-gold" style="padding:9px 20px;font-size:14px" href="mine.html">⛏ Mine in browser</a>
+        <span class="tag-live live" style="margin-left:10px">live hashrate feed</span></div></div>
+    <div class="card"><h3>Public explorer</h3>
+      <ul class="feat"><li>Live blocks, transactions &amp; tokens</li>
+        <li>Address balances &amp; UTXOs</li>
+        <li>Seeds: 68.178.163.58 + 68.178.163.58</li></ul>
+      <div class="status"><a class="btn btn-ghost" style="padding:9px 20px;font-size:14px" href="explorer.html">Open explorer</a>
+        <span class="tag-live live" style="margin-left:10px">LIVE</span></div></div>
+    <div class="card"><h3>Community &amp; rewards</h3>
+      <ul class="feat"><li>Telegram bot — stats, wallet &amp; support</li>
+        <li>Discord community — chat, mining help &amp; dev talk</li>
+        <li>Refer &amp; Earn — up to 500 α per referral</li></ul>
+      <div class="status"><a class="btn btn-gold" style="padding:9px 20px;font-size:14px" href="https://t.me/alpha_blockchain_bot" target="_blank" rel="noopener">💬 Telegram Bot</a>
+        <a class="btn btn-ghost" style="padding:9px 20px;font-size:14px" href="https://discord.gg/p89Z2SsCeg" target="_blank" rel="noopener">🎮 Discord</a>
+        <a class="btn btn-ghost" style="padding:9px 20px;font-size:14px" href="referral.html">🎁 Refer &amp; Earn</a></div></div>
+  </div>
+</div></section>
+
+<!-- 01 ALPHA CORE -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">01</div>
+  <h2>ALPHA CORE</h2>
+  <p class="eco-sub">The foundation — a Bitcoin-grade decentralized network with
+     proof-of-work consensus, a full Script engine and every developer tool.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">⛓</div><h3>Alpha Blockchain</h3>
+      <ul class="feat"><li>Decentralized PoW network</li><li>SHA-256d consensus</li>
+        <li>UTXO + reorgs</li><li>Fast transactions</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">◈</div><h3>Alpha Coin</h3>
+      <ul class="feat"><li>21M supply</li><li>Network fees</li>
+        <li>Miner rewards</li><li>Ecosystem utility</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">◉</div><h3>Alpha Explorer</h3>
+      <ul class="feat"><li>Block explorer</li><li>Tx + address search</li>
+        <li>Token views</li><li>Live network stats</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">⌘</div><h3>Alpha RPC & API</h3>
+      <ul class="feat"><li>65+ JSON-RPC methods</li><li>REST API</li>
+        <li>SPV proofs</li><li>Full docs</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">⌘</div><h3>Alpha SDK</h3>
+      <ul class="feat"><li>alpha_cli client</li><li>JSON-RPC helper</li>
+        <li>PSBT + descriptors</li><li>Documentation</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">◆</div><h3>Alpha Validators</h3>
+      <ul class="feat"><li>PoW miner network</li><li>Consensus participation</li>
+        <li>Reward distribution</li><li>Network security</li></ul>
+      <div class="status"><span class="tag-live live">LIVE (mining)</span></div></div>
+  </div>
+</div></section>
+
+<!-- 02 WALLET -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">02</div>
+  <h2>ALPHA WALLET</h2>
+  <p class="eco-sub">Your gateway — a secure, non-custodial wallet for managing
+     assets and interacting with the Alpha ecosystem.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">◈</div><h3>Alpha Wallet</h3>
+      <ul class="feat"><li>Send &amp; receive</li><li>Multi-address (legacy→taproot)</li>
+        <li>Tx history</li><li>AES-256 encryption</li><li>BIP32 HD</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">◈</div><h3>Web Wallet</h3>
+      <ul class="feat"><li>Browser wallet UI</li><li>QR payments</li>
+        <li>Send &amp; receive on-chain</li><li>Keys never leave your device</li></ul>
+      <div class="status"><a href="wallet.html"><span class="tag-live live">LIVE</span></a></div></div>
+    <div class="card"><div class="icon">◈</div><h3>Mobile Wallet</h3>
+      <ul class="feat"><li>iOS / Android</li><li>Push notifications</li>
+        <li>Biometric lock</li></ul>
+      <div class="status"><span class="tag-live coming">COMING SOON</span></div></div>
+  </div>
+</div></section>
+
+<!-- 03 DEFI -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">03</div>
+  <h2>ALPHA DEFI</h2>
+  <p class="eco-sub">Decentralized finance built on Alpha — the token layer is
+     live, the rest of DeFi is next.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">₳</div><h3>Alpha Tokens (ALP)</h3>
+      <ul class="feat"><li>Issue / send / mint / burn</li><li>On-chain registry</li>
+        <li>Holder lists</li><li>Omni-style protocol</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">⇄</div><h3>Alpha Swap / DEX</h3>
+      <ul class="feat"><li>Order book + AMM pools</li><li>Atomic swaps ✓</li>
+        <li>Fast market swaps</li><li>Slippage protection</li></ul>
+      <div class="status"><a href="tokens.html"><span class="tag-live live">LIVE</span></a></div></div>
+    <div class="card"><div class="icon">◇</div><h3>Alpha Staking</h3>
+      <ul class="feat"><li>Real CLTV time-locks</li><li>Pro-rata rewards</li>
+        <li>Flexible lock duration</li><li>Public position tracking</li></ul>
+      <div class="status"><a href="stake.html"><span class="tag-live live">LIVE</span></a></div></div>
+    <div class="card"><div class="icon">$</div><h3>Alpha Stablecoin</h3>
+      <ul class="feat"><li>ALPHA-backed · 1 AUSD = 10 ALPHA</li><li>ALPHA → AUSD swap</li>
+        <li>P2P send/receive like ALPHA</li><li>Payment infra</li></ul>
+      <div class="status"><a href="ausd.html"><span class="tag-live live">LIVE</span></a></div></div>
+    <div class="card"><div class="icon">₳</div><h3>Alpha Lending &amp; Escrow</h3>
+      <ul class="feat"><li>On-chain collateral</li><li>Escrow contracts</li>
+        <li>Interest rates</li><li>Auto release</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 04 PAY -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">04</div>
+  <h2>ALPHA PAY</h2>
+  <p class="eco-sub">Payments without borders — blockchain-powered payments for
+     individuals, businesses and merchants.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">₳</div><h3>Alpha Pay</h3>
+      <ul class="feat"><li>P2P payments</li><li>Merchant API</li>
+        <li>Payment links</li><li>Tx tracking</li></ul>
+      <div class="status"><span class="tag-live live">LIVE (core)</span></div></div>
+    <div class="card"><div class="icon">↗</div><h3>QR &amp; Merchant</h3>
+      <ul class="feat"><li>QR payments</li><li>Invoice links</li>
+        <li>Checkout API</li><li>Merchant tools</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">↗</div><h3>Alpha Remittance</h3>
+      <ul class="feat"><li>Cross-border payments</li><li>International settlement</li>
+        <li>Low fees</li><li>Fast transfers</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">🔒</div><h3>Alpha Escrow</h3>
+      <ul class="feat"><li>Secure P2P escrow</li><li>Business transactions</li>
+        <li>Automated release</li><li>Dispute handling</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 05 IDENTITY -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">05</div>
+  <h2>ALPHA IDENTITY</h2>
+  <p class="eco-sub">Your identity, your control — decentralized identity and
+     verifiable credentials.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">◎</div><h3>Alpha ID</h3>
+      <ul class="feat"><li>Portable identity</li><li>User-controlled</li>
+        <li>Privacy-first</li><li>Sign-in to apps</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">ID</div><h3>Alpha DID</h3>
+      <ul class="feat"><li>did:alpha: identity</li><li>Verifiable credentials</li>
+        <li>Self-sovereign</li><li>On-chain DID docs</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">✓</div><h3>Alpha KYC</h3>
+      <ul class="feat"><li>Reusable verification</li><li>Business integration</li>
+        <li>Privacy-preserving</li><li>Compliance</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 06 RWA -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">06</div>
+  <h2>ALPHA RWA</h2>
+  <p class="eco-sub">Bringing real-world assets on-chain — tokenization of
+     eligible real-world assets.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">◈</div><h3>Alpha RWA</h3>
+      <ul class="feat"><li>Asset tokenization</li><li>KYC-gated transfers</li>
+        <li>Clawback + dividends</li><li>ALP-powered</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">⌂</div><h3>Real Estate &amp; Gold</h3>
+      <ul class="feat"><li>Property/gold tokens</li><li>Fractional ownership</li>
+        <li>Rental income (dividends)</li><li>Physical backing</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">♻</div><h3>Alpha Carbon</h3>
+      <ul class="feat"><li>Carbon credits</li><li>On-chain retirement</li>
+        <li>Public certificates</li><li>Impact tracking</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 07 WEB3 -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">07</div>
+  <h2>ALPHA WEB3</h2>
+  <p class="eco-sub">Build, own, participate — NFTs, gaming, marketplaces and
+     domains on Alpha.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">◆</div><h3>Alpha NFT</h3>
+      <ul class="feat"><li>Create &amp; manage</li><li>Digital collectibles</li>
+        <li>On-chain ownership</li><li>Transfer assets</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">🎮</div><h3>Alpha Gaming</h3>
+      <ul class="feat"><li>NFT game items</li><li>Token economies</li>
+        <li>On-chain achievements</li><li>Play-to-earn</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">◇</div><h3>Alpha Marketplace</h3>
+      <ul class="feat"><li>NFT buy/sell</li><li>Token trading</li>
+        <li>Escrow orders</li><li>P2P trading</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">🌐</div><h3>Alpha Domains</h3>
+      <ul class="feat"><li>Blockchain domains</li><li>Decentralized naming</li>
+        <li>e.g. vikas.alpha</li><li>Web3 identity</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 08 AI -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">08</div>
+  <h2>ALPHA AI</h2>
+  <p class="eco-sub">Where artificial intelligence meets blockchain.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">✦</div><h3>Alpha AI Agents</h3>
+      <ul class="feat"><li>Agent registry</li><li>M2M payments</li>
+        <li>Payment receipts</li><li>HTLC escrow</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">◉</div><h3>Alpha Oracle</h3>
+      <ul class="feat"><li>External data feeds</li><li>Verified sources</li>
+        <li>Real-time updates</li><li>On-chain apps</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 09 ENTERPRISE -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">09</div>
+  <h2>ALPHA ENTERPRISE</h2>
+  <p class="eco-sub">Blockchain for real-world businesses — supply chain,
+     certificates, audit and registry.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">📦</div><h3>Supply Chain</h3>
+      <ul class="feat"><li>Product tracking</li><li>Shipment verification</li>
+        <li>Transparency</li><li>Event history</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">✓</div><h3>Certificates &amp; Audit</h3>
+      <ul class="feat"><li>Digital certificates</li><li>Tamper-evident</li>
+        <li>Verifiable records</li><li>Immutable logs</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">🏢</div><h3>Business Registry</h3>
+      <ul class="feat"><li>Corporate registry</li><li>Verifiable records</li>
+        <li>On-chain info</li><li>Compliance</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+  </div>
+</div></section>
+
+<!-- 10 DEVELOPERS -->
+<section class="eco"><div class="wrap">
+  <div class="eco-num">10</div>
+  <h2>ALPHA DEVELOPERS</h2>
+  <p class="eco-sub">Everything developers need to build the next generation
+     of decentralized applications.</p>
+  <div class="grid cards">
+    <div class="card"><div class="icon">⌘</div><h3>Developer Portal</h3>
+      <ul class="feat"><li>Documentation</li><li>APIs</li>
+        <li>Tutorials</li><li>Network resources</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">🧪</div><h3>Alpha Testnet</h3>
+      <ul class="feat"><li>Regtest environment</li><li>App testing</li>
+        <li>Mainnet prep</li><li>Dev tools</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">💧</div><h3>Alpha Faucet</h3>
+      <ul class="feat"><li>Testnet assets</li><li>Dev support</li>
+        <li>Free coins</li><li>Testing resources</li></ul>
+      <div class="status"><span class="tag-live live">LIVE</span></div></div>
+    <div class="card"><div class="icon">📊</div><h3>Alpha Status</h3>
+      <ul class="feat"><li>Real-time status</li><li>Network monitoring</li>
+        <li>Uptime tracking</li><li>Infra health</li></ul>
+      <div class="status"><span class="tag-live live">LIVE (stats API)</span></div></div>
+  </div>
+</div></section>
+
+<div class="cta-banner wrap">
+  <h2>The Alpha Ecosystem Is Just Beginning</h2>
+  <p>From decentralized finance and payments to AI, Web3, identity and real-world
+     assets — Alpha Blockchain is building the infrastructure for the next
+     generation of decentralized applications.</p>
+  <a class="btn btn-gold" href="explorer.html">Explore Alpha Blockchain</a>
+  <a class="btn btn-ghost" href="roadmap.html" style="margin-left:12px">View Roadmap</a>
+</div>
+
+<footer>Alpha Blockchain · Build on Alpha. Connect to the Future.</footer>
+<script src="app.js"></script><script>nav('home'); loadStats('stats'); setInterval(()=>loadStats('stats'),30000);</script>
+</body></html>
