@@ -18,11 +18,14 @@ from .utils import encode_script_num, now
 
 def create_coinbase(height: int, params, payout_script: bytes, fees: int,
                     extra_data: bytes = b"", reserved: bytes | None = None,
-                    with_commitment: bytes | None = None) -> Transaction:
+                    with_commitment: bytes | None = None,
+                    subsidy: int | None = None) -> Transaction:
     """Build the block's coinbase transaction.
 
     Follows Bitcoin layout: BIP34 height push + arbitrary coinbase data;
     optional segwit reserved-value witness + commitment output.
+    `subsidy` overrides the computed subsidy (pass chain.subsidy(height) so
+    last_issuance_height truncation is honored).
     """
     script_sig = script.push_data(encode_script_num(height))
     script_sig += script.push_data(extra_data[:96])
@@ -33,8 +36,10 @@ def create_coinbase(height: int, params, payout_script: bytes, fees: int,
         sequence=constants.SEQUENCE_FINAL,
         witness=[reserved] if reserved is not None else [],
     )
-    reward = params.initial_subsidy >> (
-        min(height // params.halving_interval, constants.MAX_HALVINGS))
+    if subsidy is None:
+        subsidy = params.initial_subsidy >> (
+            min(height // params.halving_interval, constants.MAX_HALVINGS))
+    reward = subsidy
     vout = [TxOut(reward + fees, payout_script)]
     if with_commitment is not None:
         commitment_script = (bytes([script.OP_RETURN, 0x24])
@@ -72,10 +77,11 @@ def create_block_template(chain: Blockchain, mempool: Mempool | None,
 
     # extranonce makes each miner's template unique (no duplicate grinding)
     coinbase_data = extra_data + extranonce.to_bytes(4, "little")
+    subsidy = chain.subsidy(height)
 
     # first pass: build coinbase without commitment to compute wtxid root
     coinbase = create_coinbase(height, params, payout_script, fees,
-                               coinbase_data, reserved)
+                               coinbase_data, reserved, subsidy=subsidy)
     block_txs = [coinbase] + chosen
     block = Block(txs=block_txs)
 
@@ -83,7 +89,8 @@ def create_block_template(chain: Blockchain, mempool: Mempool | None,
         commitment = witness_commitment(block, reserved)
         # rebuild coinbase with the commitment output
         coinbase = create_coinbase(height, params, payout_script, fees,
-                                   coinbase_data, reserved, commitment)
+                                   coinbase_data, reserved, commitment,
+                                   subsidy=subsidy)
         block.txs[0] = coinbase
 
     header = BlockHeader(
@@ -112,7 +119,16 @@ def mine_block(block: Block, pow_limit_bits: int, max_tries: int | None = None,
     target = block.header.target()
     tb = target.to_bytes(32, "big")          # digest compare, no int alloc
     buf = bytearray(block.header.serialize())          # nonce LE @ offset 76
-    extranonce = extranonce_start
+    # extranonce lives in the last 4 bytes of the coinbase scriptSig
+    # (template layout: push(height) + push(extra_data + eno_u32le)).
+    # On nonce exhaustion we INCREMENT those 4 bytes in place — the old
+    # code appended a new push per cycle, growing scriptSig past the
+    # 100-byte consensus limit and producing invalid blocks.
+    cb = block.txs[0]
+    ss = cb.vin[0].script_sig
+    eno_off = len(ss) - 4
+    extranonce = (int.from_bytes(ss[eno_off:], "little")
+                  + extranonce_start) if eno_off >= 0 else 0
     tries = 0
     while True:
         n = int.from_bytes(buf[76:80], "little") + 1
@@ -130,10 +146,12 @@ def mine_block(block: Block, pow_limit_bits: int, max_tries: int | None = None,
                 return False
             n += 1
         # nonce exhausted: bump the coinbase extranonce -> new merkle root
-        extranonce += 1
-        cb = block.txs[0]
-        cb.vin[0].script_sig += script.push_data(
-            encode_script_num(extranonce))
+        if eno_off < 0:
+            return False                     # no extranonce space to grind
+        extranonce = (extranonce + 1) & 0xFFFFFFFF
+        cb.vin[0].script_sig = (ss[:eno_off]
+                                + extranonce.to_bytes(4, "little"))
         block.compute_merkle()
+        block._hash = None
         block.header.nonce = 0
         buf = bytearray(block.header.serialize())

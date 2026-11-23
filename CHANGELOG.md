@@ -29,5 +29,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - User decisions recorded: **AUSD → remove completely**; **web wallet → keep,
   fully hardened**; emission → simulate proposed params.
 
+### Phase 3 — Brand identity (2026-11-22)
+- Original SVG brand system in `brand/`: chain logo (mark, horizontal,
+  monochrome, favicon), ALPHA coin logo, design tokens (`tokens.css`),
+  `BRAND_GUIDELINES.md`. No old-theme assets reused.
+
+### Phase 4/7 — Consensus hardening + exact 21M emission (2026-11-22)
+- `alpha/blockchain.py`:
+  - **Reorg fix:** intra-block-created outputs are no longer recorded in
+    the disconnect undo set — they are removed by the "remove outputs"
+    pass. Previously they were resurrected as phantom UTXOs on reorg.
+  - Coinbase UTXOs created/spent intra-block now carry correct height +
+    median-time-past.
+  - CLTV/CSV script context now uses the parent-chain MTP
+    (`prev_mtp`), matching Bitcoin's `nLockTimeCutoff`.
+  - `subsidy()` honors `params.last_issuance_height` (hard truncation).
+  - Supply cap: cumulative issued subsidy tracked per connection and
+    asserted `<= MAX_MONEY` (21,000,000 ALPHA) on every block connect;
+    rolled back correctly on disconnect. Disabled (`None`) only for
+    assumeutxo snapshot loads where issuance is unknowable.
+- `alpha/constants.py`:
+  - New `ALPHA_*` emission constants: 10 ALPHA subsidy, 120 s spacing,
+    halving every 1,051,200 blocks, `last_issuance_height=10,334,400`,
+    difficulty retarget every 720 blocks (24 h timespan).
+  - MAINNET + TESTNET switched to the ALPHA schedule; REGTEST keeps
+    fast Bitcoin-like params for testing.
+  - MAINNET checkpoints cleared — the genesis block changed (10 ALPHA
+    coinbase), so pre-tokenomics checkpoint hashes are stale and must be
+    re-issued by operators.
+- `alpha/miner.py`:
+  - Coinbase subsidy now comes from `chain.subsidy(height)` so the
+    truncated final era is honored.
+  - `mine_block()` rewritten: serialized-header buffer with in-place
+    nonce patching; on nonce-space exhaustion the 4-byte coinbase
+    extranonce is incremented in place (was: appended a new push per
+    cycle, overflowing the 100-byte scriptSig consensus limit).
+    Falls back to nonce-only grinding when no extranonce space exists.
+- `alpha/stratum.py`: job subsidy now uses `chain.subsidy()` (was a
+  duplicated formula missing `last_issuance_height` truncation).
+- `alpha/psbt.py`: fixed `OutPoint.n` -> `OutPoint.vout` (2 sites).
+- `alpha/schnorr.py`: enforce BIP341 tapscript leaf version 0xc0.
+- `tests/test_reorg.py` (new): intra-block spend disconnect, real
+  side-branch reorg phantom-UTXO checks, subsidy truncation, supply
+  accounting.
+- `tests/test_consensus.py`: mainnet schedule tests updated to the ALPHA
+  emission; added exact-21M total-issuance test.
+
 ### Breaking changes
-- None yet (audit/planning phase only — no code modified).
+- **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
+  10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash
+  changes; existing chain data and checkpoints are invalid. Nodes must
+  be redeployed with fresh data dirs before the new schedule is used.

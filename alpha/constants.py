@@ -19,11 +19,23 @@ COIN = 100_000_000
 MAX_MONEY = 21_000_000 * COIN
 
 # ---------------------------------------------------------------------------
-# Issuance schedule (identical to Bitcoin)
+# Issuance schedule (identical to Bitcoin) -- used by REGTEST only
 # ---------------------------------------------------------------------------
 INITIAL_SUBSIDY = 50 * COIN          # 50 coins per block at genesis
 HALVING_INTERVAL = 210_000           # halve block subsidy every 210,000 blocks
 MAX_HALVINGS = 64                    # subsidy becomes 0 after enough shifts
+
+# ---------------------------------------------------------------------------
+# ALPHA emission schedule (approved tokenomics, see EMISSION_SCHEDULE.md)
+# 10 ALPHA subsidy, 120 s blocks, halvings every 1,051,200 blocks, hard
+# truncation at height 10,334,400 -> exactly 21,000,000 ALPHA, zero dust.
+# Difficulty retargets every 720 blocks (24 h at 120 s spacing).
+# ---------------------------------------------------------------------------
+ALPHA_INITIAL_SUBSIDY = 10 * COIN
+ALPHA_HALVING_INTERVAL = 1_051_200
+ALPHA_LAST_ISSUANCE_HEIGHT = 10_334_400
+ALPHA_POW_TARGET_SPACING = 120
+ALPHA_POW_TARGET_TIMESPAN = 86_400   # 720 blocks * 120 s
 
 # ---------------------------------------------------------------------------
 # Proof of work (identical to Bitcoin)
@@ -96,6 +108,9 @@ class ChainParams:
                                     # reorg protection (like early Bitcoin's
                                     # -checkpoint option); nodes reject any
                                     # block or reorg that conflicts.
+    last_issuance_height: int = 0     # subsidy = 0 at/after this height
+                                    # (0 = no truncation; used to make the
+                                    # emission schedule sum to exactly 21M)
 
     @property
     def pow_interval(self) -> int:
@@ -107,17 +122,21 @@ class ChainParams:
 
 
 # ---------------------------------------------------------------------------
-# MAINNET -- identical economics to Bitcoin mainnet
+# MAINNET -- ALPHA emission schedule (see EMISSION_SCHEDULE.md)
+# NOTE: changing economics changes the genesis block; stale checkpoints
+# from the pre-tokenomics chain are cleared and must be re-issued by the
+# network operators before relying on checkpoint-based reorg protection.
 # ---------------------------------------------------------------------------
 MAINNET = ChainParams(
     name="main",
     pow_limit_bits=0x1E0FFFFF,                       # CPU-friendly launch diff
                                                    # (~2^20 avg hashes; Bitcoin's
                                                    # own pow limit is 0x1D00FFFF)
-    pow_target_spacing=POW_TARGET_SPACING,           # 10 minutes
-    pow_target_timespan=POW_TARGET_TIMESPAN,         # 2 weeks
-    halving_interval=HALVING_INTERVAL,               # 210,000
-    initial_subsidy=INITIAL_SUBSIDY,                 # 50 coins
+    pow_target_spacing=ALPHA_POW_TARGET_SPACING,     # 120 seconds
+    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 720 blocks
+    halving_interval=ALPHA_HALVING_INTERVAL,         # 1,051,200 blocks
+    initial_subsidy=ALPHA_INITIAL_SUBSIDY,           # 10 ALPHA
+    last_issuance_height=ALPHA_LAST_ISSUANCE_HEIGHT, # exact 21M cap
     coinbase_maturity=COINBASE_MATURITY,             # 100
     base58_pubkey_address=0x00,                      # addresses start with '1' (same as BTC)
     base58_script_address=0x05,                      # P2SH addresses start with '3'
@@ -131,15 +150,7 @@ MAINNET = ChainParams(
     genesis_timestamp=1231006505,                    # same as Bitcoin genesis
     seed_nodes=("68.178.163.58", "seed.alphacoin.network",
                 "seed2.alphacoin.network"),  # DNS seeds + GoDaddy VPS (AWS joins via outbound mesh)
-    checkpoints={
-        0:    "3854a88f1dd4dad14cd4622b88b1e07c3107e2946e7105ad728275a630b5a2f4",
-        500:  "0000011ef4f73a29c8dc81c4cf9922160fee58875a604101a002a1272a855ff7",
-        1000: "00000b2f8225defa611a4170605d093e05ce55d02fe5f283eb67cda8d82862b7",
-        1500: "000007d1d5ecd3889a3319c0bf2fa6ccd5976ce3fd87853fe074aacd67720d0d",
-        2000: "00000c8f17061b896630e3b891a7def0d114370e2c87feb58a291b40bdd19ef8",
-        2500: "000009fc9069d33bb9db91f3c5bf048d9f82986106c168c44d53c7888f609cae",
-        3000: "00000ff057a4a08ea77a15933f71a5e5c9ad51b2b160821dc7a4fdb71d9e22dd",
-    },
+    checkpoints=None,   # cleared: pre-tokenomics chain checkpoints are stale
 )
 
 # ---------------------------------------------------------------------------
@@ -171,10 +182,11 @@ REGTEST = ChainParams(
 TESTNET = ChainParams(
     name="test",
     pow_limit_bits=0x1D00FFFF,
-    pow_target_spacing=POW_TARGET_SPACING,
-    pow_target_timespan=POW_TARGET_TIMESPAN,
-    halving_interval=HALVING_INTERVAL,
-    initial_subsidy=INITIAL_SUBSIDY,
+    pow_target_spacing=ALPHA_POW_TARGET_SPACING,
+    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,
+    halving_interval=ALPHA_HALVING_INTERVAL,
+    initial_subsidy=ALPHA_INITIAL_SUBSIDY,
+    last_issuance_height=ALPHA_LAST_ISSUANCE_HEIGHT,
     coinbase_maturity=COINBASE_MATURITY,
     base58_pubkey_address=0x6F,
     base58_script_address=0xC4,

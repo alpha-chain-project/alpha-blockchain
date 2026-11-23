@@ -64,12 +64,33 @@ class TestHalving(unittest.TestCase):
         self.assertEqual(c.subsidy(150 * 33), 0)
 
     def test_mainnet_schedule(self):
+        """ALPHA emission: 10 ALPHA, halving every 1,051,200 blocks,
+        hard truncation at last_issuance_height (exact 21M cap)."""
         c = Blockchain(constants.MAINNET)
-        self.assertEqual(c.subsidy(0), 50 * constants.COIN)
-        self.assertEqual(c.subsidy(209_999), 50 * constants.COIN)
-        self.assertEqual(c.subsidy(210_000), 25 * constants.COIN)
-        self.assertEqual(c.subsidy(420_000), 1_250_000_000)
-        self.assertEqual(c.subsidy(630_000), 625_000_000)
+        self.assertEqual(c.subsidy(0), 10 * constants.COIN)
+        self.assertEqual(c.subsidy(1_051_199), 10 * constants.COIN)
+        self.assertEqual(c.subsidy(1_051_200), 5 * constants.COIN)
+        self.assertEqual(c.subsidy(2_102_400), 250_000_000)  # 2.5 ALPHA
+        self.assertEqual(
+            c.subsidy(constants.ALPHA_LAST_ISSUANCE_HEIGHT - 1),
+            constants.ALPHA_INITIAL_SUBSIDY >> 9)   # era 9, truncated era
+        self.assertEqual(
+            c.subsidy(constants.ALPHA_LAST_ISSUANCE_HEIGHT), 0)
+        self.assertEqual(c.subsidy(20_000_000), 0)
+
+    def test_mainnet_total_issuance_exactly_21m(self):
+        """Integer-exact: sum of all subsidies == MAX_MONEY, no dust."""
+        c = Blockchain(constants.MAINNET)
+        era_blocks = constants.ALPHA_HALVING_INTERVAL
+        last = constants.ALPHA_LAST_ISSUANCE_HEIGHT
+        total = 0
+        for era in range(10):
+            era_start = era * era_blocks
+            era_end = min((era + 1) * era_blocks, last)
+            if era_end <= era_start:
+                break
+            total += (era_end - era_start) * c.subsidy(era_start)
+        self.assertEqual(total, constants.MAX_MONEY)
 
 
 class TestFractionalSubsidy(unittest.TestCase):

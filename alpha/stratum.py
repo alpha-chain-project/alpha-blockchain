@@ -110,7 +110,6 @@ class StratumSession:
     # -- job construction -------------------------------------------------
     def _build_job(self):
         """Create a template for this session's payout address."""
-        params = self.node.params
         tip = self.node.chain.tip
         height = tip.height + 1
         eno1 = int.from_bytes(self.sid, "big")
@@ -124,8 +123,7 @@ class StratumSession:
                                            extra_data=b"/S/" + extra,
                                            reserved=reserved)
         # fees = coinbase reward - subsidy (vout[0] carries reward+fees)
-        subsidy = params.initial_subsidy >> min(
-            height // params.halving_interval, constants.MAX_HALVINGS)
+        subsidy = self.node.chain.subsidy(height)
         fees = blk.txs[0].vout[0].value - subsidy
         txs = blk.txs[1:]
         cb = blk.txs[0]

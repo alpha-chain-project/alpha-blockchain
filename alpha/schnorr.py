@@ -150,6 +150,9 @@ def verify_script_path(control: bytes, output_key_x: bytes,
         raise ValueError("bad control block size")
     cb = control[0]
     leaf_version = cb & 0xFE
+    if leaf_version != 0xC0:
+        # BIP341: tapscript leaf version must be 0xc0 (odd bit = parity)
+        raise ValueError("bad tapscript leaf version")
     parity = cb & 1
     internal_x = control[1:33]
     path = [control[33 + 32 * i:33 + 32 * (i + 1)]

@@ -115,7 +115,7 @@ class PSBT:
         raw = inp.get(bytes([PSBT_IN_NON_WITNESS_UTXO]))
         if raw:
             prev = Transaction.deserialize(raw)
-            return prev.vout[self.tx.vin[n_in].prevout.n]
+            return prev.vout[self.tx.vin[n_in].prevout.vout]
         return None
 
     def input_value(self, n_in: int) -> int:
@@ -127,7 +127,7 @@ class PSBT:
         raw = inp.get(bytes([PSBT_IN_NON_WITNESS_UTXO]))
         if raw:
             prev = Transaction.deserialize(raw)
-            return prev.vout[self.tx.vin[n_in].prevout.n].value
+            return prev.vout[self.tx.vin[n_in].prevout.vout].value
         return 0
 
     def add_partial_sig(self, n_in: int, pubkey: bytes, sig: bytes) -> None:
