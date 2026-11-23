@@ -7,11 +7,11 @@ Ordered by priority. Nothing here has been executed — awaiting approval.
 
 ## REMOVE (or quarantine) — with justification
 
-### R-1. AUSD stablecoin live issuance — **REMOVE from launch scope**
-- **Why:** Operator-custodied fractional-reserve token with admin-set price oracle (`ausdsetprice`). Directly contradicts "stablecoin issuance is postponed." Mint heuristic can misattribute sender during index catch-up (`_sender_addr` largest-output guess). Creates a centralized liability and a misleading "USD" claim.
-- **Files:** `alpha/ausd.py`, AUSD sections of `alpha/rpc.py` (`ausdinfo`, `ausdsetprice`, `ausdmintquote`, `ausdsync`, `mintausd`, `redeemausd`…), `website/ausd.html`, `tools/price_oracle.py`, `_scan_ausd.py`, `_scan.b64`, `alpha/node.py` (`self.ausd` wiring).
-- **Dependencies:** `node.py` instantiates `AUSD`; `rpc.py` exposes methods; website links it.
-- **Migration:** Gate behind `params.features.ausd = False` (default off) rather than deleting — preserves code for a future, properly-designed stablecoin. Remove `ausd.html` from nav/sitemap. Keep tests but mark skipped unless flag enabled.
+### R-1. AUSD stablecoin — **REMOVE completely** (user decision, Phase 2)
+- **Why:** Operator-custodied fractional-reserve token with admin-set price oracle (`ausdsetprice`). Directly contradicts "stablecoin issuance is postponed." Mint heuristic can misattribute sender during index catch-up (`_sender_addr` largest-output guess). Creates a centralized liability and a misleading "USD" claim. **User approved full removal, not gating.**
+- **Files:** `alpha/ausd.py` (delete), AUSD sections of `alpha/rpc.py` (`ausdinfo`, `ausdsetprice`, `ausdmintquote`, `ausdsync`, `mintausd`, `redeemausd`, related `_op`/helpers), `alpha/node.py` (`self.ausd` wiring + `ausd` attribute), `website/ausd.html` + nav/sitemap/app.js references, `tools/price_oracle.py`, `_scan_ausd.py`, `_scan.b64`, `alphaweb.py` `/api/ausd` route, tests touching ausd, `docs/USECASES.md` mentions.
+- **Dependencies:** `node.py` instantiates `AUSD(...)`; `rpc.py` calls `self.node.ausd.*`; `alphaweb.py` proxies `ausdinfo`; website links page.
+- **Migration:** Delete module + all call sites; keep git history for reference. Any on-chain AUSD meta-protocol state already indexed simply stops being served (indexer data is non-consensus; no chain migration needed). Add a `features` flag system anyway for future gated products.
 
 ### R-2. Referral payout engine — **REMOVE from launch scope**
 - **Why:** Pays real ALPHA from a hot wallet via RPC on a schedule — centralized treasury liability, sybil-able (referral farming), no on-chain enforcement. Not part of protocol.
