@@ -284,8 +284,6 @@ def make_handler(api: API):
                     out = api.address(route[8:])
                 elif route == "tokens":
                     out = api.tokens()
-                elif route == "ausd":
-                    out = api.call("ausdinfo")
                 elif route == "balances":
                     out = api.balances(qs.get("addrs", [""])[0])
                 elif route.startswith("token/"):

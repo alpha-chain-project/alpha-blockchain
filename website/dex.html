@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEX — Alpha Blockchain</title>
+<meta name="description" content="Alpha DEX — decentralized exchange architecture: swap engine, liquidity pools, market data. Status: in development.">
+<link rel="canonical" href="/dex.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Alpha DEX</h2>
+<p class="sub"><span class="pill warn">COMING SOON — NOT LIVE</span></p>
+<p class="sub">A decentralized exchange is planned as part of the product ecosystem.
+The architecture is specified; nothing trades today and no prices are shown.</p>
+<div class="grid g2">
+  <div class="card"><h3>Planned architecture</h3>
+    <ul>
+      <li>Token registry with verified metadata</li>
+      <li>Constant-product / concentrated liquidity pools</li>
+      <li>Deterministic swap engine, slippage protection</li>
+      <li>Trade indexing → OHLCV candles, volume, liquidity APIs</li>
+      <li>Reorg-safe indexer with rollback harness</li>
+    </ul></div>
+  <div class="card"><h3>Rules we commit to</h3>
+    <ul>
+      <li>No fake or unverified assets presented as official</li>
+      <li>Native assets clearly distinguished from bridged assets</li>
+      <li>No invented prices — market data only from real trades</li>
+      <li>Stablecoin issuance postponed; no peg or reserve system at launch</li>
+      <li>Security review before any mainnet DEX deployment</li>
+    </ul></div>
+</div>
+<div class="note">Current codebase contains OP_RETURN token/AMM indexers used for
+testing. The production DEX is a separate hardened module (Phase 11).</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('tok');footer();</script>
+</body></html>

@@ -1,31 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- monochrome chain mark — single ink color, for one-color contexts -->
-  <defs>
-    <mask id="ab-mono-counter">
-      <rect width="512" height="512" fill="#ffffff"/>
-      <circle cx="188" cy="314" r="32" fill="#000000"/>
-    </mask>
-  </defs>
+  <!-- monochrome chain mark — single ink color, for one-color contexts.
+       Mirrors the 3D hex tile + alpha constellation geometry. -->
+  <g fill="none" stroke="currentColor" stroke-width="8"
+     stroke-linejoin="round">
+    <!-- tile top face -->
+    <polygon points="256,148 386,223 386,373 256,448 126,373 126,223"/>
+    <!-- extruded sides hint -->
+    <polyline points="126,223 126,407 256,482" opacity=".55"/>
+    <polyline points="386,223 386,407 256,482" opacity=".55"/>
+  </g>
+  <g stroke="currentColor" stroke-width="6" stroke-linecap="round"
+     fill="none">
+    <line x1="256" y1="205" x2="205" y2="315"/>
+    <line x1="256" y1="205" x2="307" y2="315"/>
+    <line x1="205" y1="315" x2="307" y2="315"/>
+    <line x1="205" y1="315" x2="168" y2="395"/>
+    <line x1="307" y1="315" x2="344" y2="395"/>
+  </g>
   <g fill="currentColor">
-    <polygon points="256,50 433,154 433,358 256,462 79,358 79,154"
-             fill="none" stroke="currentColor" stroke-width="9"
-             stroke-linejoin="round"/>
-    <g stroke="currentColor" stroke-width="6" stroke-linecap="round">
-      <line x1="256" y1="92" x2="404" y2="170"/>
-      <line x1="404" y1="170" x2="404" y2="342"/>
-      <line x1="404" y1="342" x2="256" y2="420"/>
-      <line x1="256" y1="420" x2="108" y2="342"/>
-      <line x1="108" y1="342" x2="108" y2="170"/>
-      <line x1="108" y1="170" x2="256" y2="92"/>
-    </g>
-    <circle cx="256" cy="92"  r="16"/>
-    <circle cx="404" cy="170" r="16"/>
-    <circle cx="404" cy="342" r="16"/>
-    <circle cx="256" cy="420" r="16"/>
-    <circle cx="108" cy="342" r="16"/>
-    <circle cx="108" cy="170" r="16"/>
-    <circle cx="200" cy="298" r="82" fill="currentColor" mask="url(#ab-mono-counter)"/>
-    <rect x="266" y="158" width="38" height="222" rx="19"/>
-    <rect x="216" y="282" width="164" height="28" rx="14"/>
+    <circle cx="256" cy="205" r="14"/>
+    <circle cx="205" cy="315" r="12"/>
+    <circle cx="307" cy="315" r="12"/>
+    <circle cx="168" cy="395" r="11"/>
+    <circle cx="344" cy="395" r="11"/>
   </g>
 </svg>

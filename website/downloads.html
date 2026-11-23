@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Downloads — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status.">
+<link rel="canonical" href="/downloads.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Downloads</h2>
+<p class="sub">Software is source-available; signed releases arrive with the testnet launch.</p>
+<div class="grid g2">
+  <div class="card"><h3>🖥 Full node — alphad</h3>
+    <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">python alphad.py --chain regtest
+python alphaweb.py --port 8080</pre>
+    <p style="font-size:13px;color:var(--ink-faint)">Regtest for development; testnet params deploy in Phase 14.</p></div>
+  <div class="card"><h3>◈ Web wallet</h3>
+    <p>Self-custody browser wallet — no install needed.</p>
+    <a class="btn btn-primary btn-sm" href="wallet.html">Open web wallet →</a></div>
+  <div class="card"><span class="tag dev">In development</span><h3>📱 Mobile wallet</h3>
+    <p>Expo/React Native wallet exists in the repo (<code>mobile/</code>) — not yet
+    released; security review pending (Phase 9).</p></div>
+  <div class="card"><span class="tag dev">In development</span><h3>⛏ Mining software</h3>
+    <p><code>mine_alpha.py</code>, <code>pool_miner.py</code>, <code>stratum_miner.py</code>
+    ship with the node. GUI miners planned.</p></div>
+</div>
+<div class="note">Always verify downloads against signed release hashes once
+releases begin — unsigned binaries are not endorsed.</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('dev');footer();</script>
+</body></html>

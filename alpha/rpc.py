@@ -1691,24 +1691,6 @@ class RPCMethods:
         return {"success": True, "unspents": unspents,
                 "total_amount": coins(total)}
 
-    def ausdinfo(self):
-        return self.node.ausd.info()
-
-    def ausdprice(self, usd_per_alpha=None):
-        if usd_per_alpha is None:
-            return {"alpha_usd": self.node.ausd.alpha_usd_price()}
-        return self.node.ausd.set_price(float(usd_per_alpha))
-
-    def ausdmintquote(self, ausd_amount):
-        base = int(Decimal(str(ausd_amount)) * 100)
-        return {"ausd": str(ausd_amount),
-                "alpha_required": self.node.ausd.alpha_for_ausd(base) / 1e8,
-                "reserve": self.node.ausd.reserve,
-                "memo": f"AUSD-MINT:{base}"}
-
-    def ausdsync(self):
-        return self.node.ausd.sync()
-
     def addresshistory(self, addr: str):
         return {"address": addr,
                 "transactions": self.node.txindex.history(addr, 100)}
@@ -2287,8 +2269,10 @@ class RPCMethods:
 # HTTP server
 # ---------------------------------------------------------------------------
 def make_handler(rpc: RPCMethods, auth: str | None = None):
-    """HTTP handler. If `auth` ("user:pass") is set, HTTP Basic auth is
-    required -- same scheme bitcoind uses with its .cookie file."""
+    """HTTP handler. HTTP Basic auth is REQUIRED -- same scheme bitcoind
+    uses with its .cookie file. If `auth` is not configured the server
+    fails closed (every request gets 401): an unauthenticated RPC port
+    exposes wallet keys and mining methods to anyone who can reach it."""
     expected = ("Basic " + __import__("base64").b64encode(
         auth.encode()).decode()) if auth else None
 
@@ -2297,8 +2281,13 @@ def make_handler(rpc: RPCMethods, auth: str | None = None):
             pass
 
         def _authorized(self) -> bool:
+            # fail closed: no configured credentials => deny everything
             if expected is None:
-                return True
+                self.send_response(401)
+                self.send_header("WWW-Authenticate",
+                                 'Basic realm="alphad"')
+                self.end_headers()
+                return False
             if self.headers.get("Authorization") == expected:
                 return True
             self.send_response(401)

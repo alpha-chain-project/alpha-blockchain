@@ -1,6 +1,6 @@
 """Alpha Blockchain Telegram community bot.
 
-Features: network stats, wallet balance, blocks, AUSD price, referrals,
+Features: network stats, wallet balance, blocks, referrals,
 support ticket. Talks to the public alphaweb REST API — no RPC auth needed.
 
 Setup:
@@ -152,7 +152,6 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "/link alpha1...your_address\n\n"
         "/stats — network live stats\n"
         "/balance <address> — check ALPHA balance\n"
-        "/ausd — stablecoin info\n"
         "/blocks — latest blocks\n"
         "/ref — your referral stats\n"
         "/support — get help\n"
@@ -164,7 +163,6 @@ async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "Commands:\n"
         "/stats — live network stats\n"
         "/balance <address> — ALPHA balance\n"
-        "/ausd — AUSD stablecoin\n"
         "/blocks — latest blocks\n"
         "/ref [code] — set/see referral\n"
         "/link <address> — link wallet for rewards\n"
@@ -198,15 +196,6 @@ async def balance(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         f"💼 {ctx.args[0]}\n\nBalance: {a['balance']} α")
-
-
-async def ausd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    i = rpc("ausdinfo") if RPC else None
-    await update.message.reply_text(
-        "$ AUSD — Alpha Stablecoin\n\n"
-        "Peg: 1 AUSD = $1.00\n"
-        "Reserve-backed, mint/redeem on-chain.\n\n"
-        "68.178.163.58/ausd.html")
 
 
 async def blocks(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -334,7 +323,7 @@ def main():
            .job_queue(JobQueue()).build())
     for cmd, fn in [("start", start), ("help", help_cmd),
                     ("stats", stats), ("balance", balance),
-                    ("ausd", ausd), ("blocks", blocks),
+                    ("blocks", blocks),
                     ("ref", ref), ("link", link), ("wallet", wallet),
                     ("support", support), ("announce", announce)]:
         app.add_handler(CommandHandler(cmd, fn))

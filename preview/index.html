@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alpha Blockchain — Project Preview</title>
+<meta name="description" content="Alpha Blockchain development preview — brand identity, emission schedule, roadmap and security status.">
+<link rel="stylesheet" href="../brand/tokens.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg-0); color: var(--ink);
+    font-family: var(--font-body); line-height: 1.6;
+    background-image:
+      radial-gradient(900px 500px at 85% -10%, rgba(124,108,255,.14), transparent 60%),
+      radial-gradient(700px 420px at -10% 30%, rgba(94,230,255,.08), transparent 60%);
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 clamp(16px,4vw,32px); }
+  header { display:flex; align-items:center; justify-content:space-between; padding: 22px 0; gap:16px; flex-wrap:wrap; }
+  header img { height: 44px; }
+  nav a { color: var(--ink-dim); text-decoration:none; font-size:14px; margin-left:18px; }
+  nav a:hover { color: var(--accent-1); }
+  .hero { text-align:center; padding: 56px 0 40px; }
+  .hero .mark { width: 120px; height: 120px; margin: 0 auto 24px; filter: drop-shadow(0 12px 40px rgba(94,230,255,.25)); }
+  .hero h1 { font-family: var(--font-display); font-size: clamp(30px,5vw,52px); font-weight:700; letter-spacing:-.02em; }
+  .hero h1 .grad { background: var(--accent-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p { color: var(--ink-dim); max-width: 640px; margin: 16px auto 0; font-size: clamp(15px,2vw,18px); }
+  .badges { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:26px; }
+  .badge { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+    padding:6px 14px; border-radius:var(--r-pill); border:1px solid var(--line);
+    background:var(--glass); color:var(--ink-dim); }
+  .badge.done { color:var(--finality); border-color:rgba(52,224,161,.35); }
+  .badge.wip  { color:var(--warn); border-color:rgba(255,180,84,.35); }
+  .badge.todo { color:var(--ink-faint); }
+  section { padding: 48px 0; }
+  h2 { font-family:var(--font-display); font-size: clamp(22px,3vw,32px); margin-bottom: 8px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-dim); margin-bottom: 28px; max-width:700px; }
+  .grid { display:grid; gap:var(--gap); }
+  .g2 { grid-template-columns: repeat(auto-fit,minmax(300px,1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); padding:24px; }
+  .card h3 { font-family:var(--font-display); font-size:17px; margin-bottom:8px; }
+  .card p, .card li { color:var(--ink-dim); font-size:14.5px; }
+  .card ul { padding-left:18px; }
+  .card li { margin:4px 0; }
+  .logo-tile { display:flex; flex-direction:column; align-items:center; gap:14px; padding:28px 16px; }
+  .logo-tile .frame { width:100%; aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+    border-radius:14px; border:1px solid var(--line); }
+  .logo-tile .frame.dark { background:#0b0f18; }
+  .logo-tile .frame.light { background:#f4f6fb; }
+  .logo-tile img { max-width:72%; max-height:72%; }
+  .logo-tile span { font-size:12px; color:var(--ink-faint); font-family:var(--font-mono); }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); }
+  th { color:var(--ink-faint); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  td.num { font-family:var(--font-mono); }
+  .total td { color:var(--finality); font-weight:700; border-bottom:none; }
+  .phase { display:flex; gap:16px; padding:14px 0; border-bottom:1px solid var(--line-soft); align-items:flex-start; }
+  .phase:last-child { border-bottom:none; }
+  .pnum { font-family:var(--font-mono); font-size:12px; color:var(--ink-faint); min-width:86px; padding-top:3px; }
+  .phase .st { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 10px; border-radius:var(--r-pill); white-space:nowrap; margin-top:2px; }
+  .st.done { background:rgba(52,224,161,.12); color:var(--finality); }
+  .st.wip  { background:rgba(255,180,84,.12); color:var(--warn); }
+  .st.todo { background:rgba(139,150,171,.12); color:var(--ink-dim); }
+  .phase p { color:var(--ink-dim); font-size:14px; }
+  .doclist a { display:flex; justify-content:space-between; align-items:center; padding:11px 16px;
+    background:var(--surface); border:1px solid var(--line); border-radius:12px;
+    color:var(--ink); text-decoration:none; font-size:14px; margin-bottom:8px; }
+  .doclist a:hover { border-color:var(--accent-2); }
+  .doclist a span { color:var(--ink-faint); font-family:var(--font-mono); font-size:12px; }
+  .note { border-left:3px solid var(--warn); background:rgba(255,180,84,.07); padding:14px 18px; border-radius:0 12px 12px 0; color:var(--ink-dim); font-size:14px; margin-top:20px; }
+  .note b { color:var(--warn); }
+  footer { border-top:1px solid var(--line); padding:28px 0; color:var(--ink-faint); font-size:13px; text-align:center; }
+  .livecard { display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+  .livecard .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:12px; flex:1; min-width:280px; }
+  .stat { background:var(--surface-2); border-radius:12px; padding:14px; text-align:center; }
+  .stat b { display:block; font-family:var(--font-mono); font-size:20px; color:var(--accent-1); }
+  .stat span { font-size:11px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:.05em; }
+  a.btn { display:inline-block; background:var(--accent-grad); color:#0a0d14; font-weight:700;
+    padding:11px 22px; border-radius:var(--r-pill); text-decoration:none; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <img src="../brand/logo-horizontal.svg" alt="Alpha Blockchain">
+  <nav>
+    <a href="#live">Website</a>
+    <a href="#brand">Brand</a>
+    <a href="#emission">Emission</a>
+    <a href="#roadmap">Roadmap</a>
+    <a href="#security">Security</a>
+    <a href="#docs">Docs</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <img class="mark" src="../brand/logo-mark.svg" alt="Alpha mark">
+  <h1>Alpha <span class="grad">Blockchain</span></h1>
+  <p>Security-first hybrid PoW&nbsp;+&nbsp;PoS ecosystem. Exactly 21,000,000 ALPHA.
+     This page previews what has actually been built so far — nothing here is a mockup of
+     unfinished features.</p>
+  <div class="badges">
+    <span class="badge done">Audit complete</span>
+    <span class="badge done">Brand identity v2</span>
+    <span class="badge done">New website live</span>
+    <span class="badge done">AUSD removed</span>
+    <span class="badge done">RPC auth hardened</span>
+    <span class="badge wip">Consensus hardening</span>
+    <span class="badge todo">PoS validators — not started</span>
+  </div>
+</div>
+
+<section id="live">
+  <h2>New website — just rebuilt</h2>
+  <p class="sub">The old site was fully replaced: 21 pages on the new brand system,
+     responsive layout, SEO metadata, live explorer API wiring.
+     Node: regtest chain, served by <code>alphad</code> + <code>alphaweb</code>.</p>
+  <div class="card livecard">
+    <div class="stats">
+      <div class="stat"><b id="s-height">…</b><span>Height</span></div>
+      <div class="stat"><b id="s-supply">…</b><span>Supply (ALPHA)</span></div>
+      <div class="stat"><b id="s-diff">…</b><span>Difficulty</span></div>
+      <div class="stat"><b>regtest</b><span>Chain</span></div>
+    </div>
+    <a class="btn" href="http://127.0.0.1:8080/" target="_blank">Open new website →</a>
+  </div>
+</section>
+
+<section id="brand">
+  <h2>New brand identity — v2</h2>
+  <p class="sub">Original SVG masters — 3D-style hex tile with alpha constellation
+     (chain), beveled 3D coin (ALPHA), variants and favicon. No old-theme assets reused.</p>
+  <div class="grid g3">
+    <div class="card logo-tile"><div class="frame dark"><img src="../brand/logo-mark.svg" alt="logo mark"></div><span>logo-mark.svg</span></div>
+    <div class="card logo-tile"><div class="frame dark"><img src="../brand/logo-horizontal.svg" alt="logo horizontal"></div><span>logo-horizontal.svg</span></div>
+    <div class="card logo-tile"><div class="frame dark"><img src="../brand/logo-mark-mono.svg" alt="mono mark"></div><span>logo-mark-mono.svg</span></div>
+    <div class="card logo-tile"><div class="frame dark"><img src="../brand/coin.svg" alt="ALPHA coin"></div><span>coin.svg — ALPHA coin</span></div>
+    <div class="card logo-tile"><div class="frame light"><img src="../brand/logo-mark.svg" alt="logo mark light"></div><span>light background</span></div>
+    <div class="card logo-tile"><div class="frame dark"><img src="../brand/favicon.svg" alt="favicon"></div><span>favicon.svg</span></div>
+  </div>
+</section>
+
+<section id="emission">
+  <h2>ALPHA emission — verified, in consensus</h2>
+  <p class="sub">10 ALPHA subsidy · 120&nbsp;s blocks · halving every 1,051,200 blocks ·
+     hard truncation at height 10,334,400. Integer-exact: <b>21,000,000 ALPHA, zero dust</b>.</p>
+  <div class="card" style="overflow-x:auto">
+  <table>
+    <tr><th>Era</th><th>Start height</th><th>Blocks</th><th>Subsidy</th><th>Era issued</th><th>Cumulative</th></tr>
+    <tr><td>0</td><td class="num">0</td><td class="num">1,051,200</td><td class="num">10.00000000</td><td class="num">10,512,000.00</td><td class="num">10,512,000.00</td></tr>
+    <tr><td>1</td><td class="num">1,051,200</td><td class="num">1,051,200</td><td class="num">5.00000000</td><td class="num">5,256,000.00</td><td class="num">15,768,000.00</td></tr>
+    <tr><td>2</td><td class="num">2,102,400</td><td class="num">1,051,200</td><td class="num">2.50000000</td><td class="num">2,628,000.00</td><td class="num">18,396,000.00</td></tr>
+    <tr><td>3</td><td class="num">3,153,600</td><td class="num">1,051,200</td><td class="num">1.25000000</td><td class="num">1,314,000.00</td><td class="num">19,710,000.00</td></tr>
+    <tr><td>4</td><td class="num">4,204,800</td><td class="num">1,051,200</td><td class="num">0.62500000</td><td class="num">657,000.00</td><td class="num">20,367,000.00</td></tr>
+    <tr><td>5</td><td class="num">5,256,000</td><td class="num">1,051,200</td><td class="num">0.31250000</td><td class="num">328,500.00</td><td class="num">20,695,500.00</td></tr>
+    <tr><td>6</td><td class="num">6,307,200</td><td class="num">1,051,200</td><td class="num">0.15625000</td><td class="num">164,250.00</td><td class="num">20,859,750.00</td></tr>
+    <tr><td>7</td><td class="num">7,358,400</td><td class="num">1,051,200</td><td class="num">0.07812500</td><td class="num">82,125.00</td><td class="num">20,941,875.00</td></tr>
+    <tr><td>8</td><td class="num">8,409,600</td><td class="num">1,051,200</td><td class="num">0.03906250</td><td class="num">41,062.50</td><td class="num">20,982,937.50</td></tr>
+    <tr><td>9</td><td class="num">9,460,800</td><td class="num"><b>873,600</b></td><td class="num">0.01953125</td><td class="num">17,062.50</td><td class="num">—</td></tr>
+    <tr class="total"><td colspan="3">Issuance complete @ height 10,334,400 (~39.3 yrs)</td><td></td><td class="num">17,062.50</td><td class="num">21,000,000.00</td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="roadmap">
+  <h2>Development roadmap — 15 phases</h2>
+  <p class="sub">Per the master spec. Status reflects what is <i>actually</i> done and tested.</p>
+  <div class="card">
+    <div class="phase"><span class="pnum">Phase 1</span><span class="st done">Done</span><div><b>Codebase audit</b><p>Full repository inspection; 12 audit/planning documents; git baseline checkpoint.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 2</span><span class="st done">Done</span><div><b>Threat models &amp; emission simulation</b><p>Per-component threat models; verified 21M emission simulation; AUSD removal decided.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 3</span><span class="st wip">Partial</span><div><b>Brand identity</b><p>v2 3D-style SVG masters done (chain + coin + variants + favicon + tokens). Raster/PNG exports pending.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 4/7</span><span class="st wip">Partial</span><div><b>Core PoW + 21M supply</b><p>Reorg/UTXO bug fixed, miner extranonce fix, PSBT/Schnorr fixes, emission live in consensus, supply-cap assertion.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 5</span><span class="st todo">Pending</span><div><b>Mining security &amp; reward verification</b><p>Share verification hardening, pool DB persistence, stratum vardiff, adversarial mining tests.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 6</span><span class="st todo">Pending</span><div><b>PoS validator &amp; staking</b><p>Greenfield: registry, bonds, committee selection, votes, finality, slashing, unbonding.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 8</span><span class="st todo">Pending</span><div><b>High-performance execution</b><p>Profiling first, then parallel sig-verify, UTXO cache, batched DB writes.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 9</span><span class="st todo">Pending</span><div><b>Wallet &amp; key-management security</b><p>Crypto backend swap to reviewed libraries, encrypted-only seed persistence.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 10</span><span class="st wip">Partial</span><div><b>Explorer, RPC &amp; REST APIs</b><p>RPC fail-closed auth done; method ACL tiers, rate limits, API docs pending.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 11</span><span class="st todo">Pending</span><div><b>Multi-product ecosystem</b><p>Wallet, Explorer, Mining, Validator, DEX, Payments, Dev Platform modules.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 12</span><span class="st wip">Partial</span><div><b>Website redesign &amp; SEO</b><p>New site live — 21 pages, responsive, SEO metadata, live API. Polish + a11y audit pending.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 13</span><span class="st todo">Pending</span><div><b>Adversarial testing</b><p>Consensus attacks, eclipse, pool fraud, equivocation, fuzzing, load testing.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 14</span><span class="st todo">Pending</span><div><b>Public testnet</b><p>Deploy, faucet, monitoring, backup/DR runbooks, soak period.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 15</span><span class="st todo">Pending</span><div><b>Independent audit &amp; mainnet readiness</b><p>External audit, readiness checklist, signed release. No mainnet before this passes.</p></div></div>
+  </div>
+</section>
+
+<section id="security">
+  <h2>Security status — honest list</h2>
+  <p class="sub">What is fixed vs. what is still open.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="color:var(--finality)">Fixed in code (tested)</h3>
+      <ul>
+        <li>Reorg bug — phantom UTXOs after intra-block spends</li>
+        <li>Miner extranonce overflow of 100-byte scriptSig limit</li>
+        <li>Coinbase subsidy uses chain.subsidy() (truncation-aware)</li>
+        <li>Supply-cap assertion on every block connect</li>
+        <li>PSBT outpoint indexing; Schnorr leaf-version; CSV/CLTV MTP</li>
+        <li><b>RPC auth fail-closed</b> — was optional, now denies all without credentials</li>
+        <li><b>AUSD removed</b> — module, RPC, API route, bot command, tools</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--danger)">Still open — critical</h3>
+      <ul>
+        <li><b>Exposed secrets</b> — VPS password + WIF keys in local files; rotation required</li>
+        <li><b>Wallet seed plaintext default</b> — encryption-by-default hardening pending</li>
+        <li><b>Custom crypto</b> — needs swap to reviewed libraries</li>
+        <li><b>P2P eclipse/DoS gaps</b> — peer banning, unverified-header getdata</li>
+        <li><b>PoS validators</b> — does not exist yet</li>
+        <li><b>Old chain data</b> — data-mainnet/regtest must be reset for new params</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="docs">
+  <h2>Documentation index</h2>
+  <p class="sub">All audit, threat-model, plan and schedule documents (raw markdown).</p>
+  <div class="doclist">
+    <a href="../PROJECT_AUDIT.md">PROJECT_AUDIT.md <span>audit</span></a>
+    <a href="../EXISTING_FEATURES.md">EXISTING_FEATURES.md <span>inventory</span></a>
+    <a href="../KEEP_MODIFY_REMOVE.md">KEEP_MODIFY_REMOVE.md <span>classifications</span></a>
+    <a href="../TARGET_ARCHITECTURE.md">TARGET_ARCHITECTURE.md <span>architecture</span></a>
+    <a href="../SECURITY_RISK_REPORT.md">SECURITY_RISK_REPORT.md <span>security</span></a>
+    <a href="../MINING_SECURITY_REPORT.md">MINING_SECURITY_REPORT.md <span>mining</span></a>
+    <a href="../VALIDATOR_SECURITY_REPORT.md">VALIDATOR_SECURITY_REPORT.md <span>validators</span></a>
+    <a href="../WALLET_SECURITY_REPORT.md">WALLET_SECURITY_REPORT.md <span>wallet</span></a>
+    <a href="../WEBSITE_REDESIGN_PLAN.md">WEBSITE_REDESIGN_PLAN.md <span>website</span></a>
+    <a href="../BRAND_IDENTITY_PLAN.md">BRAND_IDENTITY_PLAN.md <span>brand</span></a>
+    <a href="../DEVELOPMENT_ROADMAP.md">DEVELOPMENT_ROADMAP.md <span>roadmap</span></a>
+    <a href="../DATABASE_AND_MIGRATION_PLAN.md">DATABASE_AND_MIGRATION_PLAN.md <span>data</span></a>
+    <a href="../THREAT_MODELS.md">THREAT_MODELS.md <span>threat models</span></a>
+    <a href="../EMISSION_SCHEDULE.md">EMISSION_SCHEDULE.md <span>emission</span></a>
+    <a href="../brand/BRAND_GUIDELINES.md">brand/BRAND_GUIDELINES.md <span>brand guide</span></a>
+    <a href="../CHANGELOG.md">CHANGELOG.md <span>changelog</span></a>
+  </div>
+</section>
+
+<footer>Alpha Blockchain — local development preview · nothing here is a live-mainnet claim</footer>
+</div>
+
+<script>
+fetch('http://127.0.0.1:8080/api/stats').then(r=>r.json()).then(s=>{
+  document.getElementById('s-height').textContent = s.height;
+  document.getElementById('s-supply').textContent = (s.supply||0).toLocaleString();
+  document.getElementById('s-diff').textContent = (s.difficulty||0).toFixed(2);
+}).catch(()=>{ document.getElementById('s-height').textContent='offline'; });
+</script>
+</body>
+</html>

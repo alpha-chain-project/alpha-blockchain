@@ -1,129 +1,73 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Block Explorer — Alpha Blockchain</title>
-  <meta name="description" content="Alpha Blockchain explorer: search blocks, transactions, addresses and tokens on the ALPHA network in real time.">
-  <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#f7931a">
-  <link rel="canonical" href="http://68.178.163.58/explorer.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Alpha Blockchain Explorer">
-  <meta property="og:description" content="Search blocks, txs, addresses and ALP tokens live.">
-  <meta property="og:image" content="http://68.178.163.58/logo.svg">
-  <link rel="icon" type="image/svg+xml" href="coin.svg">
-  <link rel="apple-touch-icon" href="coin.svg">
-  <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explorer — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain explorer: blocks, transactions, addresses, mempool and network stats.">
+<link rel="canonical" href="/explorer.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
-<nav></nav>
+<body><nav></nav><main>
 <section><div class="wrap">
-  <h2 class="title">Block Explorer</h2>
-  <p class="sub">Search by height, block hash, txid or address.</p>
-  <div class="search">
-    <input id="q" placeholder="block height / block hash / txid / address">
-    <button onclick="search()">Search</button>
-  </div>
-  <div id="result"></div>
-  <div class="two-col">
-    <div>
-      <h3 style="margin-bottom:14px">Latest blocks</h3>
-      <div class="tbl-wrap"><table>
-        <tr><th>Height</th><th>Hash</th><th>Txs</th><th>Age</th></tr>
-        <tbody id="blocks"></tbody>
-      </table></div>
-    </div>
-    <div>
-      <h3 style="margin-bottom:14px">Mempool</h3>
-      <div class="tbl-wrap"><table>
-        <tr><th>Txid</th></tr><tbody id="mempool"></tbody>
-      </table></div>
-    </div>
-  </div>
-  <h3 style="margin:26px 0 14px">Latest transactions</h3>
-  <div class="tbl-wrap"><table>
-    <tr><th>Txid</th><th>Type</th><th class="num">Block</th><th class="num">α</th><th>Age</th></tr>
-    <tbody id="txs"></tbody>
-  </table></div>
+<h2>Explorer</h2>
+<p class="sub">Live chain data from the node API.</p>
+<div class="expl-head">
+  <input class="field" id="q" placeholder="Block hash / txid / address" spellcheck="false">
+  <button class="btn btn-primary" onclick="doSearch()">Search</button>
+</div>
+<div class="stats" id="netstats" style="margin-bottom:24px"></div>
+<div id="detail"></div>
+<h3 style="margin:28px 0 12px">Latest blocks</h3>
+<div class="card tablecard"><table id="blocks"><tbody></tbody></table></div>
+<h3 style="margin:28px 0 12px">Latest transactions</h3>
+<div class="card" id="txs"><div class="txrow">loading…</div></div>
 </div></section>
-<footer>Alpha Blockchain explorer</footer>
-<script src="app.js"></script>
+</main>
+<script src="assets/site.js"></script>
 <script>
-nav('expl');
-function showBlock(b) {
-  el('result').innerHTML = `<div class="detail flash"><h3>Block ${b.height}</h3><div class="kv">
-    <div class="k">Hash</div><div class="v">${b.hash}</div>
-    <div class="k">Previous</div><div class="v">${b.previousblockhash||'—'}</div>
-    <div class="k">Merkle root</div><div class="v">${b.merkleroot}</div>
-    <div class="k">Time</div><div class="v">${time(b.time)}</div>
-    <div class="k">Bits / Nonce</div><div class="v">${b.bits} / ${b.nonce}</div>
-    <div class="k">Difficulty</div><div class="v">${fmt(b.difficulty)}</div>
-    <div class="k">Size / Weight</div><div class="v">${fmt(b.size)} B / ${fmt(b.weight)} WU</div>
-    <div class="k">Confirmations</div><div class="v">${fmt(b.confirmations)}</div>
-    <div class="k">Transactions</div><div class="v">${b.tx.length}</div></div>
-    <div class="tbl-wrap" style="margin-top:18px"><table><tr><th>txid</th><th>Type</th><th class="num">α</th></tr>
-      ${b.tx.map(t => {
-        const id = typeof t === 'string' ? t : t.txid;
-        const cb = typeof t === 'object' && t.vin && t.vin[0].coinbase;
-        const val = typeof t === 'object' && t.vout ? t.vout.reduce((s,v)=>s+v.value,0) : '';
-        return `<tr><td class="hash"><a href="#" onclick="showTx('${id}');return false">${id}</a></td>
-          <td>${cb ? 'coinbase' : 'transfer'}</td><td class="num">${val===''?'—':fmt(val)}</td></tr>`;
-      }).join('')}
-    </table></div></div>`;
+nav('expl'); footer(); loadStats('netstats');
+function row(label,val){return `<div class="blk-row"><span>${label}</span><span class="h">${val}</span></div>`;}
+async function doSearch(){
+  const q=el('q').value.trim(); if(!q)return;
+  const d=el('detail'); d.innerHTML='<div class="card">searching…</div>';
+  try{
+    let j=await api('search?q='+encodeURIComponent(q));
+    if(j.error){d.innerHTML=`<div class="card note">${esc(j.error)}</div>`;return;}
+    if(j.block){showBlock(j.block);return;}
+    if(j.tx){showTx(j.tx);return;}
+    if(j.address!==undefined){d.innerHTML=`<div class="card"><h3>Address</h3><dl class="kv"><dt>Address</dt><dd>${esc(q)}</dd><dt>Balance</dt><dd>${j.balance} ALPHA</dd><dt>Transactions</dt><dd>${(j.transactions||[]).length}</dd></dl></div>`;return;}
+    d.innerHTML='<div class="card">no result</div>';
+  }catch(e){d.innerHTML='<div class="card note">search unavailable</div>';}
 }
-function showTx(t) {
-  api('tx/'+t).then(d => {
-    el('result').innerHTML = `<div class="detail flash"><h3>Transaction</h3><div class="kv">
-      <div class="k">Txid</div><div class="v">${d.txid}</div>
-      <div class="k">Size / vsize</div><div class="v">${d.size} / ${d.vsize}</div>
-      <div class="k">Confirmations</div><div class="v">${d.confirmations||0}</div>
-      <div class="k">Locktime</div><div class="v">${d.locktime}</div></div>
-      <div class="two-col" style="margin-top:18px">
-        <div class="tbl-wrap"><table><tr><th>Inputs</th></tr>
-          ${d.vin.map(v => `<tr><td class="hash">${v.coinbase ? 'coinbase' : short(v.txid)+':'+v.vout}</td></tr>`).join('')}
-        </table></div>
-        <div class="tbl-wrap"><table><tr><th>Outputs</th><th class="num">α</th></tr>
-          ${d.vout.map(v => `<tr><td class="hash">${v.scriptPubKey.address||v.scriptPubKey.type}</td>
-            <td class="num">${fmt(v.value)}</td></tr>`).join('')}
-        </table></div>
-      </div></div>`;
-    window.scrollTo(0,0);
-  });
+function showBlock(b){
+  el('detail').innerHTML=`<div class="card"><h3>Block #${b.height}</h3><dl class="kv">
+    <dt>Hash</dt><dd>${esc(b.hash)}</dd><dt>Prev</dt><dd>${esc(b.previousblockhash||'—')}</dd>
+    <dt>Time</dt><dd>${time(b.time)}</dd><dt>Txs</dt><dd>${b.nTx??(b.tx||[]).length}</dd>
+    <dt>Merkle</dt><dd>${esc(b.merkleroot||'')}</dd><dt>Bits</dt><dd>${esc(b.bits||'')}</dd>
+    <dt>Nonce</dt><dd>${b.nonce??''}</dd></dl></div>`;
 }
-async function search() {
-  const q = el('q').value.trim(); if (!q) return;
-  const r = await api('search?q='+encodeURIComponent(q));
-  if (r.type === 'block') api('block/'+r.id).then(showBlock).catch(() => el('result').innerHTML='<div class="detail">not found</div>');
-  else if (r.type === 'tx') showTx(r.id);
-  else api('address/'+r.id).then(a => {
-    el('result').innerHTML = `<div class="detail flash"><h3>Address</h3><div class="kv">
-      <div class="k">Address</div><div class="v">${a.address}</div>
-      <div class="k">Balance</div><div class="v">${fmt(a.balance)} α</div>
-      <div class="k">UTXOs</div><div class="v">${a.utxo_count}</div></div>
-      ${a.tokens.length ? `<div class="tbl-wrap" style="margin-top:16px"><table><tr><th>Token</th><th class="num">Balance</th></tr>
-        ${a.tokens.map(t=>`<tr><td>${esc(t.name)}</td><td class="num">${fmt(t.display_balance)}</td></tr>`).join('')}</table></div>`:''}
-      </div>`;
-  }).catch(() => el('result').innerHTML='<div class="detail">not found</div>');
+function showTx(t){
+  const ins=(t.vin||[]).map(i=>`<div class="txrow">${short(i.txid)}:${i.vout} → ${(i.scriptSig||'').slice(0,60)}</div>`).join('');
+  const outs=(t.vout||[]).map(o=>`<div class="txrow">${(o.value/1e8).toFixed(8)} ALPHA → ${esc((o.scriptPubKey&&o.scriptPubKey.hex)||o.scriptPubKey||'')}</div>`).join('');
+  el('detail').innerHTML=`<div class="card"><h3>Transaction</h3><dl class="kv">
+    <dt>Txid</dt><dd>${esc(t.txid||'')}</dd><dt>Size</dt><dd>${t.size||''}</dd>
+    <dt>Version</dt><dd>${t.version??''}</dd><dt>Locktime</dt><dd>${t.locktime??''}</dd></dl>
+    <h4 style="margin:14px 0 6px">Inputs</h4>${ins}<h4 style="margin:14px 0 6px">Outputs</h4>${outs}</div>`;
 }
-async function refresh() {
-  const bs = await api('blocks?n=12').catch(()=>[]);
-  el('blocks').innerHTML = bs.map(b =>
-    `<tr><td><a href="#" onclick="showBlockHeight(${b.height});return false">${b.height}</a></td>
-     <td class="hash">${short(b.hash)}</td><td class="num">${b.nTx}</td><td>${ago(b.time)}</td></tr>`).join('');
-  const m = await api('mempool').catch(()=>({txids:[]}));
-  el('mempool').innerHTML = m.txids.length
-    ? m.txids.slice(0,12).map(t=>`<tr><td class="hash"><a href="#" onclick="showTx('${t}');return false">${t}</a></td></tr>`).join('')
-    : '<tr><td class="hash">empty</td></tr>';
-  const txs = await api('txs?n=15').catch(()=>[]);
-  el('txs').innerHTML = txs.map(t =>
-    `<tr><td class="hash"><a href="#" onclick="showTx('${t.txid}');return false">${short(t.txid)}</a></td>
-     <td>${t.coinbase ? '<span style="color:var(--gold)">coinbase</span>' : 'transfer'}</td>
-     <td class="num"><a href="#" onclick="showBlockHeight(${t.height});return false">${t.height}</a></td>
-     <td class="num">${fmt(t.value)}</td><td>${ago(t.time)}</td></tr>`).join('');
-}
-function showBlockHeight(h){ api('block/'+h).then(showBlock); }
-el('q').addEventListener('keydown', e => { if (e.key==='Enter') search(); });
-refresh(); setInterval(refresh, 15000);
+api('blocks?n=15').then(bs=>{
+  document.querySelector('#blocks tbody').innerHTML=(bs||[]).map(b=>`
+    <tr><td class="num"><a href="#" onclick="showBlockHash('${b.hash}');return false">${b.height}</a></td>
+    <td class="mono-s">${short(b.hash)}</td><td>${time(b.time)}</td>
+    <td class="num">${b.nTx}</td><td class="num">${ago(b.time)}</td></tr>`).join('');
+}).catch(()=>{});
+async function showBlockHash(h){const b=await api('block/'+h);if(b)showBlock(b);}
+api('txs?n=15').then(ts=>{
+  el('txs').innerHTML=(ts||[]).map(t=>`<div class="txrow"><a href="#" onclick="showTxHash('${t.txid}');return false">${short(t.txid)}</a>
+    · ${t.vout?t.vout.length:0} out · ${ago(t.time||Date.now()/1000)}</div>`).join('')||'<div class="txrow">none</div>';
+}).catch(()=>{el('txs').innerHTML='<div class="txrow">node offline</div>';});
+async function showTxHash(h){const t=await api('tx/'+h);if(t)showTx(t);}
+// deep link: explorer.html#block/<hash>
+if(location.hash){const p=location.hash.slice(1).split('/');if(p[0]==='block'&&p[1])showBlockHash(p[1]);}
 </script>
 </body></html>

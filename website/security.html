@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Security — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain security: threat models, fixed vulnerabilities, open critical items, and our no-overclaim security policy.">
+<link rel="canonical" href="/security.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Security</h2>
+<p class="sub">Defense in depth. We publish what is fixed <i>and</i> what is still open.
+No system is "unhackable" — our goal is layered resistance, continuous testing,
+and safe failure.</p>
+<div class="grid g2">
+  <div class="card"><h3 style="color:var(--finality)">Fixed &amp; tested</h3>
+    <ul>
+      <li>Reorg bug — phantom UTXOs after intra-block spends (regression-tested)</li>
+      <li>Miner extranonce overflow past the 100-byte scriptSig limit</li>
+      <li>Coinbase subsidy truncation awareness (exact 21M emission)</li>
+      <li>Consensus supply-cap assertion on every block connect</li>
+      <li>PSBT outpoint indexing; Schnorr/Taproot leaf-version check</li>
+      <li>CLTV/CSV median-time-past context fix</li>
+      <li>RPC authentication now fail-closed (was optional → wide open)</li>
+      <li>AUSD custodial stablecoin removed entirely</li>
+    </ul></div>
+  <div class="card"><h3 style="color:var(--danger)">Open — tracked criticals</h3>
+    <ul>
+      <li>Exposed secrets in local files (VPS password, WIF keys) — rotation required</li>
+      <li>Wallet seed encryption-by-default still being hardened</li>
+      <li>Custom crypto (secp256k1/ECDSA/Schnorr/AES) — migration to reviewed libs planned (Phase 9)</li>
+      <li>P2P eclipse/DoS hardening incomplete</li>
+      <li>PoS validator layer not yet implemented</li>
+      <li>No independent audit yet — required before mainnet</li>
+    </ul></div>
+</div>
+<h3 style="margin-top:36px">Security program</h3>
+<div class="grid g3" style="margin-top:16px">
+  <div class="card"><h3>Threat models</h3><p>Per-component models: consensus, mining, validators, wallet, P2P, RPC, data, website, ops, ecosystem — in THREAT_MODELS.md.</p></div>
+  <div class="card"><h3>Testing</h3><p>Unit + integration + consensus regression tests (56 passing), emission verification, reorg tests. Fuzzing &amp; adversarial suites planned (Phase 13).</p></div>
+  <div class="card"><h3>Disclosure</h3><p>Report vulnerabilities privately via the community channels; we aim for coordinated disclosure.</p></div>
+</div>
+<div class="note"><b>Honest status:</b> Alpha is pre-release software under active
+hardening. Testnet coins have no value. Mainnet will not launch until critical
+vulnerabilities are resolved and an independent audit completes.</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('sec');footer();</script>
+</body></html>

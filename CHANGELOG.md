@@ -75,6 +75,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tests/test_consensus.py`: mainnet schedule tests updated to the ALPHA
   emission; added exact-21M total-issuance test.
 
+### Phase 9/12 — AUSD removal + RPC fail-closed + website rebuild (2026-11-24)
+- **AUSD removed completely** (user-approved): deleted `alpha/ausd.py`,
+  `tools/price_oracle.py`; stripped AUSD wiring from `alpha/node.py`,
+  `alpha/rpc.py`, `alphaweb.py` (`/api/ausd` route), `tools/alpha_tg_bot.py`.
+- **RPC auth hardened:** `alpha/rpc.py` + `alpha/node.py` — requests without
+  valid credentials are now denied (fail-closed) instead of served
+  unauthenticated when auth is configured off/missing.
+- **Website fully rebuilt** (`website/`): 21 new pages on the v2 brand —
+  index, technology, architecture, coin, tokenomics, mining, validators,
+  explorer, wallet, developers, api, whitepaper, roadmap, security,
+  tokens, dex, ecosystem, downloads, news, about, community, contact —
+  plus `robots.txt` + `sitemap.xml`. All old pages/assets deleted
+  (`app.html`, `ausd.html`, `guide.html`, `stake.html`, `referral.html`,
+  `mine.html`, `support.html`, old css/js/manifest/sw). Design system in
+  `website/assets/site.css|site.js`; wallet logic in `wallet-core.js` +
+  `wallet-scan.js`.
+- `preview/index.html` — local project preview hub (brand, emission,
+  roadmap, security status, live regtest stats).
+- Tests: 56/56 pass.
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

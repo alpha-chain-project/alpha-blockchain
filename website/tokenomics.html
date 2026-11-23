@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tokenomics — Alpha Blockchain</title>
+<meta name="description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.">
+<link rel="canonical" href="/tokenomics.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Tokenomics &amp; supply</h2>
+<p class="sub">The emission schedule is enforced in consensus and verified
+integer-exact in alphasats — <b>exactly 21,000,000 ALPHA, zero dust</b>.</p>
+<div class="grid g4" style="margin-bottom:28px">
+  <div class="stat"><b>21,000,000</b><span>max ALPHA</span></div>
+  <div class="stat"><b>10 ALPHA</b><span>initial subsidy</span></div>
+  <div class="stat"><b>120s</b><span>block time</span></div>
+  <div class="stat"><b>1,051,200</b><span>halving interval</span></div>
+</div>
+<div class="card tablecard"><table>
+<tr><th>Era</th><th>Start height</th><th>Blocks</th><th>Subsidy</th><th>Era issued (ALPHA)</th><th>Cumulative</th></tr>
+<tr><td>0</td><td class="num">0</td><td class="num">1,051,200</td><td class="num">10.00000000</td><td class="num">10,512,000.00</td><td class="num">10,512,000.00</td></tr>
+<tr><td>1</td><td class="num">1,051,200</td><td class="num">1,051,200</td><td class="num">5.00000000</td><td class="num">5,256,000.00</td><td class="num">15,768,000.00</td></tr>
+<tr><td>2</td><td class="num">2,102,400</td><td class="num">1,051,200</td><td class="num">2.50000000</td><td class="num">2,628,000.00</td><td class="num">18,396,000.00</td></tr>
+<tr><td>3</td><td class="num">3,153,600</td><td class="num">1,051,200</td><td class="num">1.25000000</td><td class="num">1,314,000.00</td><td class="num">19,710,000.00</td></tr>
+<tr><td>4</td><td class="num">4,204,800</td><td class="num">1,051,200</td><td class="num">0.62500000</td><td class="num">657,000.00</td><td class="num">20,367,000.00</td></tr>
+<tr><td>5</td><td class="num">5,256,000</td><td class="num">1,051,200</td><td class="num">0.31250000</td><td class="num">328,500.00</td><td class="num">20,695,500.00</td></tr>
+<tr><td>6</td><td class="num">6,307,200</td><td class="num">1,051,200</td><td class="num">0.15625000</td><td class="num">164,250.00</td><td class="num">20,859,750.00</td></tr>
+<tr><td>7</td><td class="num">7,358,400</td><td class="num">1,051,200</td><td class="num">0.07812500</td><td class="num">82,125.00</td><td class="num">20,941,875.00</td></tr>
+<tr><td>8</td><td class="num">8,409,600</td><td class="num">1,051,200</td><td class="num">0.03906250</td><td class="num">41,062.50</td><td class="num">20,982,937.50</td></tr>
+<tr><td>9</td><td class="num">9,460,800</td><td class="num"><b>873,600</b></td><td class="num">0.01953125</td><td class="num">17,062.50</td><td class="num">21,000,000.00</td></tr>
+<tr class="total"><td colspan="4">Issuance complete at height 10,334,400 (~39.3 years) — fees only after</td><td class="num">—</td><td class="num">21,000,000.00</td></tr>
+</table></div>
+<div class="grid g2" style="margin-top:28px">
+  <div class="card"><h3>Reward allocation (proposed)</h3>
+    <ul>
+      <li><b>Subsidy:</b> 95% miner / 5% validator reward pool</li>
+      <li><b>Fees:</b> 80% miner / 20% validator reward pool</li>
+      <li>Validator rewards come from the same 21M supply — never new issuance</li>
+      <li>Split activates with the PoS layer (Phase 6)</li>
+    </ul></div>
+  <div class="card"><h3>Why the cap needed truncation</h3>
+    <p>The naive geometric series (10 ALPHA × 2 × 1,051,200 blocks) sums to
+    <b>21,024,000 ALPHA — 24,000 over the cap</b>. The final era is therefore
+    truncated to 873,600 blocks so cumulative issuance equals exactly
+    21,000,000 ALPHA with zero dust — enforced by consensus, not by policy.</p></div>
+</div>
+<div class="note green"><b>Verifiable:</b> <code>tools/emission_sim.py</code> reproduces this
+schedule in integer alphasats; <code>tests/test_consensus.py::test_mainnet_total_issuance_exactly_21m</code>
+asserts the total equals MAX_MONEY; the supply-cap check runs on every block connect.</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('tok');footer();</script>
+</body></html>

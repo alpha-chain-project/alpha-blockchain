@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain layered architecture: P2P network, PoW chain, PoS finality, execution layer, product ecosystem.">
+<link rel="canonical" href="/architecture.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Blockchain architecture</h2>
+<p class="sub">A layered design: each layer has its own security boundary and can be
+audited, upgraded and replaced independently.</p>
+<div class="card" style="overflow-x:auto"><table>
+<tr><th>Layer</th><th>Responsibility</th><th>Status</th></tr>
+<tr><td class="num">L4</td><td>Products: Wallet, Explorer, Mining, Validator, DEX, Payments, Dev Platform</td><td><span class="pill info">in progress</span></td></tr>
+<tr><td class="num">L3</td><td>Execution: mempool, UTXO index, parallel sig-verify, fee market</td><td><span class="pill warn">partial</span></td></tr>
+<tr><td class="num">L2</td><td>PoS finality: validator registry, votes, checkpoints, slashing</td><td><span class="pill warn">spec only</span></td></tr>
+<tr><td class="num">L1</td><td>PoW chain: UTXO, Script, SHA-256d, subsidy &amp; 21M cap</td><td><span class="pill ok">live (regtest)</span></td></tr>
+<tr><td class="num">L0</td><td>P2P: peer discovery, headers sync, relay, eclipse resistance</td><td><span class="pill warn">partial</span></td></tr>
+</table></div>
+<h3 style="margin-top:36px">Fork choice &amp; finality</h3>
+<div class="grid g2" style="margin-top:16px">
+<div class="card"><h3>Today (PoW only)</h3><p>Longest-chain (most-work) fork choice, like Bitcoin. Reorgs possible but bounded by accumulated work; coinbase maturity = 100 blocks.</p></div>
+<div class="card"><h3>Target (PoW + PoS)</h3><p>PoW selects candidate chains; PoS attestations finalize checkpoints. A finalized checkpoint cannot be silently reverted by an ordinary PoW reorg — recovery rules for validator-quorum outages are specified in THREAT_MODELS.md.</p></div>
+</div>
+<div class="note"><b>No overclaiming:</b> until Phase 6 ships and is audited, Alpha's security
+story is "hardened PoW" — not yet hybrid-finality secure.</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('arch');footer();</script>
+</body></html>

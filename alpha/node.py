@@ -12,7 +12,7 @@ import time
 
 from . import constants, miner, net
 from .txindex import TxIndex
-from .ausd import Ausd
+from .pool import Pool
 from .block import Block
 from .blockchain import Blockchain, ChainError
 from .mempool import Mempool, MempoolError
@@ -25,7 +25,6 @@ from .ai import AiDB
 from .enterprise import EntDB
 from .escrow import EscrowDB
 from .staking import StakeDB
-from .pool import Pool
 from .transaction import Transaction
 from .wallet import Wallet
 
@@ -93,7 +92,6 @@ class Node:
         self.mempool = Mempool(self.chain)
         wallet_path = os.path.join(data_dir, "wallet.json") if data_dir else None
         self.wallet = Wallet(self.params, wallet_path)
-        self.ausd = Ausd(self)
         self.pool = Pool(self, data_dir)
         self.peers: list = []
         self.peers_lock = threading.RLock()
@@ -106,7 +104,6 @@ class Node:
             self.server = net.PeerServer(self, "0.0.0.0", self.port)
             self.server.start()
         threading.Thread(target=self._addr_maintainer, daemon=True).start()
-        threading.Thread(target=self._ausd_maintainer, daemon=True).start()
         threading.Thread(target=self._pool_maintainer, daemon=True).start()
         # seed the addr pool with public seeds so the maintainer has targets
         try:
@@ -137,18 +134,6 @@ class Node:
             except Exception:
                 pass
             time.sleep(60)
-
-    def _ausd_maintainer(self):
-        """Periodically run the AUSD mint engine — scans new blocks for
-        AUSD-MINT deposits and issues the token transfer (issuer node only)."""
-        import time
-        time.sleep(30)   # let chain load / wallet init settle first
-        while not self.stopped:
-            try:
-                self.ausd.sync()
-            except Exception:
-                pass
-            time.sleep(30)
 
     def _addr_maintainer(self):
         """Keep outbound connections topped up from the learned addr pool."""

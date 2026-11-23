@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mining — Alpha Blockchain</title>
+<meta name="description" content="How to mine ALPHA: SHA-256d, solo mining, getwork pools, stratum server, block rewards and security guarantees.">
+<link rel="canonical" href="/mining.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Mining ALPHA</h2>
+<p class="sub">SHA-256d proof-of-work. Rewards are defined by consensus — your software
+can never claim more than the protocol allows.</p>
+<div class="grid g3">
+  <div class="card"><h3>⛏ Solo mining</h3>
+    <p>Run a full node and mine to your own address:</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python mine_alpha.py --address alpha1…
+# or via RPC:
+generatetoaddress 1 alpha1…</pre>
+    <p style="margin-top:10px">You keep 100% of subsidy + fees.</p></div>
+  <div class="card"><h3>🏊 Pool mining (getwork)</h3>
+    <p>The node exposes <code>getwork</code>/<code>submitwork</code> JSON-RPC.
+    External miners submit shares; the pool validates every share independently
+    before crediting payouts.</p></div>
+  <div class="card"><h3>📡 Stratum mining</h3>
+    <p>TCP stratum server (<code>--stratum</code>) for standard mining software.
+    Per-session extranonce, vardiff and rate-limited submits.</p></div>
+</div>
+<div class="grid g2" style="margin-top:28px">
+  <div class="card"><h3>Block reward rules</h3>
+    <ul>
+      <li>Coinbase may pay <b>at most</b> subsidy + collected fees — verified by every node</li>
+      <li>Excessive coinbase rewards → block rejected</li>
+      <li>Subsidy follows the emission schedule; fees are separate</li>
+      <li>Coinbase outputs mature after <b>100 blocks</b></li>
+    </ul></div>
+  <div class="card"><h3>Mining security guarantees</h3>
+    <ul>
+      <li>Modified clients cannot inflate rewards — consensus re-checks everything</li>
+      <li>Duplicate/fake shares are rejected at the pool layer</li>
+      <li>Nonce grinding cannot exceed the 100-byte coinbase scriptSig limit</li>
+      <li>Timestamp/difficulty manipulation is consensus-checked</li>
+    </ul></div>
+</div>
+<div class="note"><b>Testnet:</b> mine on regtest/testnet today. Mainnet parameters are set;
+launch waits for the security program (Phases 5, 13, 15).</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('mine');footer();</script>
+</body></html>

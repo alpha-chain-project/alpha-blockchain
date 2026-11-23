@@ -1,115 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tokens — Alpha Blockchain</title>
-  <meta name="description" content="Tokens issued on Alpha Blockchain via the ALP protocol — anyone can create, mint, send and burn assets secured by proof-of-work.">
-  <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#f7931a">
-  <link rel="canonical" href="http://68.178.163.58/tokens.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Tokens on Alpha Blockchain">
-  <meta property="og:description" content="Create and manage ALP tokens secured by proof-of-work.">
-  <meta property="og:image" content="http://68.178.163.58/logo.svg">
-  <link rel="icon" type="image/svg+xml" href="coin.svg">
-  <link rel="apple-touch-icon" href="coin.svg">
-  <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tokens — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain token layer: OP_RETURN-based token issuance, transfers and registry.">
+<link rel="canonical" href="/tokens.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
-<nav></nav>
+<body><nav></nav><main>
 <section><div class="wrap">
-  <h2 class="title">Tokens on Alpha</h2>
-  <p class="sub">Assets issued on-chain via the ALP protocol — anyone can create
-     one permissionlessly, secured by proof-of-work.</p>
-
-  <div class="card" style="border:1px solid #f5c54255">
-    <h3 style="margin:0 0 6px">✦ Issue a Token (ALP)</h3>
-    <p class="sub" style="margin:0 0 12px;font-size:13px">Create an on-chain asset — name, decimals, supply.
-      Your token appears here and in the web wallet's "My Tokens" after 1 confirmation.</p>
-    <div class="wrow" style="max-width:460px">
-      <input id="it_name" class="field" placeholder="Token name" maxlength="64" style="margin:4px">
-      <input id="it_dec" class="field" placeholder="Decimals (0-8)" type="number" min="0" max="8" value="0" style="margin:4px;max-width:110px">
-      <input id="it_sup" class="field" placeholder="Total supply" type="number" step="any" min="1" style="margin:4px">
-    </div>
-    <button class="btn btn-gold" onclick="issueToken()" style="margin-top:8px">Issue Token →</button>
-    <div id="it_status" style="margin-top:8px;font-size:13px;color:var(--dim)"></div>
-  </div>
-
-  <div class="note" style="background:rgba(79,124,255,.08);border-left:3px solid var(--accent);padding:12px 18px;border-radius:0 8px 8px 0;font-size:13px;color:var(--dim);margin:18px 0">
-     <b style="color:var(--text)">How ALP works:</b> a token's ID is the txid of its
-     issuance transaction — reference it in <code>sendtoken</code>, <code>dexsell</code>,
-     <code>ammcreate</code>. ALPHA is the native coin (like BTC) — it has no token contract.</div>
-
-  <div style="display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#14142a,#1d1d3d);border:1px solid #f5c54255;border-radius:14px;padding:20px 24px;margin:18px 0">
-    <img src="img/ausd-logo.svg" alt="AUSD" style="width:72px;height:72px;flex-shrink:0">
-    <div>
-      <div style="font-size:20px;font-weight:800;color:#f5c542;letter-spacing:1px">AUSD — Alpha USD Stablecoin</div>
-      <div style="color:var(--dim);font-size:13px;margin-top:4px">The ecosystem's dollar-pegged stable asset — payments, DeFi, invoices and remittances without volatility.</div>
-      <div style="margin-top:8px"><a href="ausd.html" style="color:#f7c948;font-weight:700;font-size:13px">Learn more → ausd.html</a></div>
-    </div>
-  </div>
-
-  <div class="tbl-wrap"><table>
-    <tr><th>Name</th><th>Token ID</th><th>Decimals</th><th class="num">Supply</th><th>Issuer</th><th>Height</th></tr>
-    <tbody id="tokens"><tr><td colspan="6" class="loading">loading…</td></tr></tbody>
-  </table></div>
-  <div id="holders" style="margin-top:24px"></div>
-
-  <h2 class="title" style="margin-top:44px">⇄ DEX — Open Orders</h2>
-  <p class="sub">On-chain order book — sell tokens for ALPHA, trustless, no middleman.</p>
-  <div class="tbl-wrap"><table>
-    <tr><th>Order</th><th>Token</th><th class="num">Amount</th><th class="num">Price (ALPHA)</th><th>Seller</th><th>Height</th></tr>
-    <tbody id="orders"><tr><td colspan="6" class="loading">loading…</td></tr></tbody>
-  </table></div>
+<h2>Tokens</h2>
+<p class="sub">Alpha supports user-issued tokens via OP_RETURN metadata —
+issuance, transfers and balances are indexed by full nodes.</p>
+<div class="card tablecard"><table id="tokens"><thead><tr><th>Name</th><th>ID</th><th>Issuer</th><th>Supply</th></tr></thead><tbody><tr><td colspan="4" class="txrow">loading…</td></tr></tbody></table></div>
+<div class="note"><b>Asset safety:</b> tokens are separate assets from native ALPHA.
+Verify token metadata before trading — the registry does not endorse any token.
+Official bridged assets will be clearly labeled when supported.</div>
 </div></section>
+</main>
+<script src="assets/site.js"></script>
 <script>
-function issueToken(){
-  const n=document.getElementById("it_name").value.trim();
-  const d=document.getElementById("it_dec").value||"0";
-  const s=document.getElementById("it_sup").value;
-  const st=document.getElementById("it_status");
-  if(!n){st.textContent="enter a token name";return;}
-  if(!s||s<=0){st.textContent="enter a supply";return;}
-  st.textContent="opening wallet…";
-  location.href="wallet.html?mint=1&n="+encodeURIComponent(n)+"&d="+d+"&s="+s;
-}
-</script>
-</div></section>
-<footer>Alpha Blockchain · ALP token protocol</footer>
-<script src="app.js"></script>
-<script>
-nav('tok');
-async function load() {
-  const ts = await api('tokens').catch(()=>[]);
-  el('tokens').innerHTML = ts.length ? ts.map(t =>
-    `<tr><td><b>${esc(t.name)}</b></td>
-     <td class="hash"><a href="#" onclick="holders('${t.token_id}');return false">${short(t.token_id)}</a></td>
-     <td>${t.decimals}</td><td class="num">${fmt(t.display_supply)}</td>
-     <td class="hash">${short(t.issuer||'—')}</td><td>${t.created_height}</td></tr>`).join('')
-    : '<tr><td colspan="6" class="loading">no tokens issued yet</td></tr>';
-}
-async function holders(tid) {
-  const d = await api('token/'+tid).catch(()=>null);
-  if (!d || !d.info) { el('holders').innerHTML = '<div class="detail">not found</div>'; return; }
-  el('holders').innerHTML = `<div class="detail flash"><h3>${esc(d.info.name)} — holders</h3>
-    <div class="tbl-wrap"><table><tr><th>Address</th><th class="num">Balance</th></tr>
-    ${d.holders.length ? d.holders.map(h =>
-      `<tr><td class="hash">${h.address||'—'}</td><td class="num">${fmt(h.display_balance)}</td></tr>`).join('')
-      : '<tr><td colspan="2" class="loading">no holders</td></tr>'}
-    </table></div></div>`;
-}
-async function loadOrders() {
-  const os = await api('dexorders').catch(()=>[]);
-  const ts = await api('tokens').catch(()=>[]);
-  const names = {}; ts.forEach(t => names[t.token_id] = t.name);
-  el('orders').innerHTML = os.length ? os.map(o =>
-    `<tr><td class="hash">${short(o.order_id)}</td>
-     <td><b>${esc(names[o.token_id]||short(o.token_id))}</b></td>
-     <td class="num">${fmt(o.amount)}</td><td class="num">${o.total_alpha.toFixed(4)}</td>
-     <td class="hash">${short(o.seller||'—')}</td><td>${o.height}</td></tr>`).join('')
-    : '<tr><td colspan="6" class="loading">no open orders</td></tr>';
-}
-load(); loadOrders(); setInterval(()=>{load();loadOrders();}, 20000);
+nav('tok');footer();
+api('tokens').then(ts=>{
+  const list=ts.tokens||ts||[];
+  document.querySelector('#tokens tbody').innerHTML=list.length?list.map(t=>`
+    <tr><td>${esc(t.name||'—')}</td><td class="mono-s">${short(t.token_id||t.id||'')}</td>
+    <td class="mono-s">${short(t.issuer||'')}</td><td class="num">${t.supply??'—'}</td></tr>`).join('')
+    :'<tr><td colspan="4" class="txrow">no tokens issued yet</td></tr>';
+}).catch(()=>{document.querySelector('#tokens tbody').innerHTML='<tr><td colspan="4" class="txrow">node offline</td></tr>';});
 </script>
 </body></html>

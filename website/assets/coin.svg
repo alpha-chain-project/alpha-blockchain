@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- 3D rim: lit top-left, deep shadow bottom-right -->
+    <linearGradient id="ac-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%"  stop-color="#c8fbff"/>
+      <stop offset="18%" stop-color="#5ee6ff"/>
+      <stop offset="48%" stop-color="#6f7bff"/>
+      <stop offset="78%" stop-color="#4a3aa8"/>
+      <stop offset="100%" stop-color="#241a5e"/>
+    </linearGradient>
+    <!-- face: deep space disc with top-left light falloff -->
+    <radialGradient id="ac-face" cx="36%" cy="28%" r="90%">
+      <stop offset="0%"  stop-color="#27324e"/>
+      <stop offset="45%" stop-color="#161e30"/>
+      <stop offset="100%" stop-color="#080b13"/>
+    </radialGradient>
+    <!-- embossed alpha: bright crown -> cool base -->
+    <linearGradient id="ac-alpha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"  stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#dfe8ff"/>
+      <stop offset="100%" stop-color="#8fa4ff"/>
+    </linearGradient>
+    <linearGradient id="ac-alpha-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"  stop-color="#5b6cff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#3a2f8f" stop-opacity=".55"/>
+    </linearGradient>
+    <!-- specular streak -->
+    <radialGradient id="ac-spec" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ac-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5ee6ff" stop-opacity=".5"/>
+      <stop offset="100%" stop-color="#5ee6ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ac-blur8" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="ac-blur3" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <filter id="ac-emboss" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000000"
+                   flood-opacity=".55"/>
+    </filter>
+  </defs>
+
+  <!-- soft floor shadow (floating coin) -->
+  <ellipse cx="256" cy="486" rx="180" ry="20" fill="#000000"
+           opacity=".5" filter="url(#ac-blur8)"/>
+
+  <!-- ===== coin body ===== -->
+  <circle cx="256" cy="252" r="238" fill="url(#ac-rim)"/>
+  <!-- reeded edge -->
+  <circle cx="256" cy="252" r="224" fill="none" stroke="#0b0f18"
+          stroke-width="7" stroke-opacity=".30"
+          stroke-dasharray="3 9"/>
+  <!-- rim bevel highlight (top-left arc) -->
+  <path d="M 256 14 A 238 238 0 0 1 470 160" fill="none"
+        stroke="#eafcff" stroke-width="10" stroke-opacity=".65"
+        stroke-linecap="round" filter="url(#ac-blur3)"/>
+  <!-- rim shadow (bottom-right arc) -->
+  <path d="M 256 490 A 238 238 0 0 1 42 344" fill="none"
+        stroke="#0a0620" stroke-width="12" stroke-opacity=".6"
+        stroke-linecap="round" filter="url(#ac-blur3)"/>
+
+  <!-- ===== face ===== -->
+  <circle cx="256" cy="252" r="204" fill="url(#ac-face)"/>
+  <!-- inner machined groove -->
+  <circle cx="256" cy="252" r="186" fill="none" stroke="#5ee6ff"
+          stroke-opacity=".16" stroke-width="2"/>
+  <circle cx="256" cy="252" r="180" fill="none" stroke="#000000"
+          stroke-opacity=".4" stroke-width="3"/>
+
+  <!-- binary hash ring (subtle PoW texture) -->
+  <g fill="#5ee6ff" fill-opacity=".38">
+    <circle cx="256" cy="76" r="4.5"/><circle cx="288" cy="81" r="4.5"/>
+    <circle cx="320" cy="92" r="4.5"/><circle cx="350" cy="109" r="4.5"/>
+    <circle cx="377" cy="133" r="4.5"/><circle cx="399" cy="163" r="4.5"/>
+    <circle cx="414" cy="197" r="4.5"/><circle cx="423" cy="233" r="4.5"/>
+    <circle cx="423" cy="271" r="4.5"/><circle cx="414" cy="307" r="4.5"/>
+    <circle cx="399" cy="341" r="4.5"/><circle cx="377" cy="371" r="4.5"/>
+    <circle cx="350" cy="395" r="4.5"/><circle cx="320" cy="412" r="4.5"/>
+    <circle cx="288" cy="423" r="4.5"/><circle cx="256" cy="427" r="4.5"/>
+    <circle cx="224" cy="423" r="4.5"/><circle cx="192" cy="412" r="4.5"/>
+    <circle cx="162" cy="395" r="4.5"/><circle cx="135" cy="371" r="4.5"/>
+    <circle cx="113" cy="341" r="4.5"/><circle cx="98"  cy="307" r="4.5"/>
+    <circle cx="89"  cy="271" r="4.5"/><circle cx="80"  cy="233" r="4.5"/>
+    <circle cx="89"  cy="197" r="4.5"/><circle cx="98"  cy="163" r="4.5"/>
+    <circle cx="113" cy="133" r="4.5"/><circle cx="135" cy="109" r="4.5"/>
+    <circle cx="162" cy="92"  r="4.5"/><circle cx="192" cy="81"  r="4.5"/>
+  </g>
+
+  <!-- specular sheen -->
+  <ellipse cx="196" cy="158" rx="120" ry="58" fill="url(#ac-spec)"
+           transform="rotate(-24 196 158)"/>
+
+  <!-- ===== embossed alpha monogram ===== -->
+  <g filter="url(#ac-emboss)">
+    <!-- glow under symbol -->
+    <circle cx="256" cy="285" r="120" fill="url(#ac-glow)"/>
+    <!-- bowl (alpha loop) -->
+    <circle cx="212" cy="322" r="66" fill="url(#ac-alpha)"/>
+    <circle cx="212" cy="322" r="66" fill="url(#ac-alpha-shade)"/>
+    <!-- bowl counter -->
+    <circle cx="212" cy="330" r="30" fill="#0b0f18"/>
+    <circle cx="212" cy="330" r="30" fill="none" stroke="#5ee6ff"
+            stroke-opacity=".55" stroke-width="3"/>
+    <!-- stem -->
+    <rect x="272" y="168" width="34" height="206" rx="17"
+          fill="url(#ac-alpha)"/>
+    <rect x="272" y="168" width="34" height="206" rx="17"
+          fill="url(#ac-alpha-shade)"/>
+    <!-- finality bar -->
+    <rect x="196" y="292" width="176" height="30" rx="15"
+          fill="url(#ac-alpha)"/>
+    <rect x="196" y="292" width="176" height="30" rx="15"
+          fill="url(#ac-alpha-shade)"/>
+    <!-- apex node -->
+    <circle cx="289" cy="168" r="14" fill="#5ee6ff"/>
+    <circle cx="289" cy="168" r="14" fill="none" stroke="#eafcff"
+            stroke-width="3"/>
+  </g>
+
+  <!-- wordmark ring text is intentionally omitted: clean silhouette wins
+       at favicon sizes; "ALPHA" wordmark lives in logo-horizontal.svg -->
+</svg>

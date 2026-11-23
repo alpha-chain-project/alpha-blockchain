@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Developers — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, testnet tools and node software.">
+<link rel="canonical" href="/developers.html"><meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Developer platform</h2>
+<p class="sub">Everything you need to build on Alpha: node software, JSON-RPC, REST API,
+and wallet integration resources.</p>
+<div class="grid g3">
+  <div class="card"><span class="icon">🖥</span><h3>Full node</h3>
+    <p><code>alphad</code> — the reference node. PoW validation, mempool, wallet,
+    P2P, JSON-RPC and stratum mining in one daemon.</p></div>
+  <div class="card"><span class="icon">🔌</span><h3>JSON-RPC</h3>
+    <p>Bitcoin-style RPC: <code>getblock</code>, <code>sendrawtransaction</code>,
+    <code>getwork</code>, wallet methods. Cookie-file auth, fail-closed.</p>
+    <a href="api.html">API reference →</a></div>
+  <div class="card"><span class="icon">🌐</span><h3>REST + explorer API</h3>
+    <p><code>alphaweb</code> serves the site plus <code>/api/*</code> JSON endpoints
+    for stats, blocks, txs, addresses and tokens.</p>
+    <a href="api.html">Endpoints →</a></div>
+  <div class="card"><span class="icon">🧰</span><h3>Mining tools</h3>
+    <p><code>mine_alpha.py</code> (solo), <code>pool_miner.py</code> (getwork pool),
+    <code>stratum_miner.py</code> + built-in stratum server.</p></div>
+  <div class="card"><span class="icon">🔐</span><h3>Wallet SDK</h3>
+    <p>BIP32/39 HD keys, WIF, bech32/legacy addresses, PSBT — usable from the
+    web wallet code or your own integration. Trust Wallet readiness docs planned.</p></div>
+  <div class="card"><span class="icon">🧪</span><h3>Testnet</h3>
+    <p>Regtest chain for local development; public testnet deployment is Phase 14.</p></div>
+</div>
+<div class="note blue"><b>Build status:</b> core node, RPC and API are functional on
+regtest. Public testnet endpoints, SDK packages and faucet arrive in Phase 14.</div>
+</div></section>
+</main>
+<script src="assets/site.js"></script><script>nav('dev');footer();</script>
+</body></html>
