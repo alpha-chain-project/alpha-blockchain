@@ -65,7 +65,11 @@ Intended launch sequence: public **testnet** (live) → audit → mainnet.
 
 ## 4. Prior testing (evidence, not a substitute for audit)
 
-- **120 unit/integration tests** — `python -m unittest discover -s tests`
+Raw command output for all of the below is in `AUDIT_EVIDENCE.md`,
+captured at the pinned baseline tag `audit-baseline-2026-11-25`.
+Outreach workflow + firm shortlist: `AUDITOR_OUTREACH.md`.
+
+- **121 unit/integration tests** — `python -m unittest discover -s tests`
   (consensus, reorg, adversarial mutations, PoS incl. claims/rotation,
   pool, wallet encryption, mempool cap/eviction/package limits).
 - **Fuzzing** — `tools/fuzz.py`: 100k iterations × 4 surfaces
@@ -108,7 +112,7 @@ Intended launch sequence: public **testnet** (live) → audit → mainnet.
 ```bash
 git clone <repo> && cd alpha-blockchain
 pip install -r requirements.txt        # cryptography==50.0.2 only
-python -m unittest discover -s tests   # 120 tests, ~45 s
+python -m unittest discover -s tests   # 121 tests, ~50 s
 python tools/fuzz.py --iters 20000     # fuzz smoke
 python alphad.py --chain regtest --datadir ./data-audit --rpcport 18499
 ```
