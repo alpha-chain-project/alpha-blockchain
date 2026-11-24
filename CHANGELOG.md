@@ -289,6 +289,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (~1.9 KB/UTXO, linear); connect stays flat.
 - Tests: +1 regtest-difficulty case. Suite: **121/121** (1 skip).
 
+### Website — professional nav + SEO meta pass (2026-11-25)
+- `site.js`/`site.css`: nav rebuilt — 7 primary links + "More"
+  dropdown (15 secondary pages + socials), "Open Wallet" CTA, live
+  netchip. Removed horizontal-scroll hack; fixed 68px bar, subtle
+  hover lift, logo glow, active states inside dropdown, proper mobile
+  menu (absolute panel, Escape/outside-close, aria-expanded).
+- All 21 non-index pages: OG + Twitter card meta injected from
+  title/description (og:type/title/description/image, twitter:card/
+  title/description). Canonical/robots already present site-wide.
+- Responsive: burger breakpoint 1024px, full-width dropdown panel,
+  netchip hidden <420px, focus-visible outlines added.
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

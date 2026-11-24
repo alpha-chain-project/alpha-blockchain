@@ -20,20 +20,20 @@ const ago = t => { const s = Math.max(0, Date.now() / 1000 - t);
 const NAV = [
   ['index.html','Home','home'],
   ['technology.html','Technology','tech'],
-  ['architecture.html','Architecture','arch'],
   ['coin.html','ALPHA Coin','coin'],
-  ['tokenomics.html','Tokenomics','tok'],
-  ['mining.html','Mining','mine'],
-  ['validators.html','Validators','val'],
   ['explorer.html','Explorer','expl'],
   ['wallet.html','Wallet','wallet'],
   ['developers.html','Developers','dev'],
-  ['api.html','API','api'],
-  ['whitepaper.html','Whitepaper','wp'],
   ['roadmap.html','Roadmap','rm'],
-  ['security.html','Security','sec'],
 ];
 const MORE = [
+  ['architecture.html','Architecture','arch'],
+  ['tokenomics.html','Tokenomics','tok'],
+  ['mining.html','Mining','mine'],
+  ['validators.html','Validators','val'],
+  ['api.html','API','api'],
+  ['whitepaper.html','Whitepaper','wp'],
+  ['security.html','Security','sec'],
   ['tokens.html','Tokens'],
   ['dex.html','DEX'],
   ['ecosystem.html','Ecosystem'],
@@ -47,7 +47,9 @@ const MORE = [
 function nav(active) {
   const links = NAV.map(([h,t,k]) =>
     `<a class="nl${k===active?' active':''}" href="${h}">${t}</a>`).join('');
-  const more = MORE.map(([h,t]) => `<a href="${h}">${t}</a>`).join('') +
+  const moreActive = MORE.some(([, , k]) => k === active);
+  const more = MORE.map(([h,t,k]) =>
+    `<a${k===active?' class="active"':''} href="${h}">${t}</a>`).join('') +
     `<a href="https://t.me/alpha_blockchain_official" target="_blank" rel="noopener">Telegram</a>` +
     `<a href="https://discord.gg/p89Z2SsCeg" target="_blank" rel="noopener">Discord</a>`;
   const n = document.querySelector('nav.top') || document.querySelector('nav');
@@ -55,16 +57,31 @@ function nav(active) {
   n.classList.add('top');
   n.innerHTML = `
     <div class="wrap">
-      <a class="brand" href="index.html"><img src="assets/logo-mark.svg" alt="Alpha">Alpha</a>
-      <button class="burger" id="burger" aria-label="menu">☰</button>
-      <div class="nl-links" id="nl-links" style="display:contents">
+      <a class="brand" href="index.html"><img src="assets/logo-mark.svg" alt="Alpha Blockchain" width="34" height="34">Alpha</a>
+      <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="nl-links">☰</button>
+      <div class="nl-links" id="nl-links">
         ${links}
-        <details class="navmore"><summary>More ▾</summary><div class="navdrop">${more}</div></details>
+        <details class="navmore${moreActive ? ' hasactive' : ''}"><summary>More</summary><div class="navdrop">${more}</div></details>
+        <a class="btn btn-primary btn-sm navcta" href="wallet.html">Open Wallet</a>
       </div>
       <span class="netchip" id="netchip">…</span>
     </div>`;
   const b = el('burger');
-  if (b) b.onclick = () => n.classList.toggle('open');
+  const close = () => {
+    n.classList.remove('open');
+    if (b) b.setAttribute('aria-expanded', 'false');
+    const d = n.querySelector('.navmore');
+    if (d) d.removeAttribute('open');
+  };
+  if (b) b.onclick = () => {
+    const open = n.classList.toggle('open');
+    b.setAttribute('aria-expanded', String(open));
+  };
+  n.querySelectorAll('.nl-links a').forEach(a =>
+    a.addEventListener('click', close));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') close();
+  });
   api('stats').then(s => {
     const c = el('netchip');
     if (c) c.textContent = `● ${s.chain} · ${fmt(s.height)} blocks`;
