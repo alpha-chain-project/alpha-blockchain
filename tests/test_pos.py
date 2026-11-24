@@ -8,8 +8,7 @@ equivocation slashing, and chain replay/undo integrity.
 import unittest
 from dataclasses import replace
 
-from alpha import constants, crypto, miner, pos, script, staking as _stk, \
-    utils
+from alpha import constants, crypto, miner, pos, script, utils
 from alpha.block import Block, BlockHeader
 from alpha.blockchain import Blockchain, ChainError
 from alpha.transaction import OutPoint, Transaction, TxIn, TxOut
@@ -19,8 +18,8 @@ BOND = 100_000_000          # 1 ALPHA
 FEE = 2000
 
 
-def fresh_chain():
-    return Blockchain(constants.REGTEST)
+def fresh_chain(params=constants.REGTEST):
+    return Blockchain(params)
 
 
 def sign_tx(prev_txid, vout, outputs, sign_key):
@@ -67,19 +66,25 @@ def mine_on(chain, entry, key):
     return blk
 
 
-def mature_coinbases(chain):
+def mature_coinbases(chain, spk=None):
+    """Mature coinbase UTXOs. `spk` filters to a specific payout script —
+    needed on pool-split chains where coinbases have a 2nd pool output."""
     return [(k, c) for k, c in chain.utxo.items()
-            if c.is_coinbase and chain.height - c.height >= 100]
+            if c.is_coinbase and chain.height - c.height >= 100
+            and (spk is None or c.txout.script_pubkey == spk)]
 
 
 class PosFixture(unittest.TestCase):
     """Regtest chain at height 102: val bonded (1 ALPHA) + registered."""
 
+    PARAMS = constants.REGTEST
+    UNLOCK_OFFSET = 5000
     val = WalletKey(22)
 
     def setUp(self):
-        self.chain = fresh_chain()
-        self.pos = pos.PosDB(constants.REGTEST, self.chain)
+        self.chain = Blockchain(self.PARAMS)
+        self.pos = pos.PosDB(self.PARAMS, self.chain)
+        self.chain.posdb = self.pos   # consensus bond-seizure rule
         self.chain.on_block_connected = (
             lambda b, e, lookup: self.pos.apply_block(b, e.height, lookup))
         self.chain.on_block_disconnected = (
@@ -89,30 +94,54 @@ class PosFixture(unittest.TestCase):
         self.funder = WalletKey(11)
         for _ in range(105):
             mine_block(self.chain, self.funder)
-        self._add_validator(self.val)          # -> height 106
+        self.unlock = self._add_validator(
+            self.val, unlock_offset=self.UNLOCK_OFFSET)
 
-    def _add_validator(self, key):
-        """Bond `key` with BOND sats (stake 5000 blocks) + register pubkey.
-        One tx carries the STK stake payload and the POS register payload."""
+    def _mine_block_txs(self, txs, fees, connect=True):
+        """Mine a block carrying `txs` with an exact-fee coinbase.
+
+        Needed because create_block_template only knows mempool fees —
+        hand-appended txs would leave the coinbase (and the PoS pool
+        share) stale. Mirrors mine_on()'s header construction.
+        `connect=False` returns the mined block without adding it."""
         chain = self.chain
-        coins = mature_coinbases(chain)
+        _SIDE_TAG[0] += 1
+        height = chain.height + 1
+        cb = miner.create_coinbase(
+            height, chain.params, self.funder.script_p2pkh, fees,
+            extra_data=b"/Alpha/" + _SIDE_TAG[0].to_bytes(4, "little"),
+            subsidy=chain.subsidy(height))
+        blk = Block(txs=[cb] + list(txs))
+        blk.header = BlockHeader(
+            version=constants.BLOCK_VERSION, prev_hash=chain.tip.hash,
+            merkle=b"\x00" * 32,
+            timestamp=max(utils.now(), chain.tip.median_time_past() + 1),
+            bits=chain.next_work_required(chain.tip), nonce=0)
+        blk.compute_merkle()
+        assert miner.mine_block(blk, chain.params.pow_limit_bits)
+        if connect:
+            chain.add_block(blk)
+        return blk
+
+    def _add_validator(self, key, unlock_offset=5000):
+        """Bond `key` with BOND sats (POSBOND, unlock=tip+offset) +
+        register pubkey. One tx carries the bond payload and register."""
+        chain = self.chain
+        coins = mature_coinbases(chain, self.funder.script_p2pkh)
         assert coins, "need a mature coinbase"
         (coin_key, coin), = coins[:1]
-        unlock = chain.height + 5000
+        unlock = chain.height + unlock_offset
         pkh = key.pubkey_hash
         pub = crypto.serialize_pubkey(key.pubkey_point, True)
         tx = sign_tx(coin_key[0], coin_key[1], [
-            (_stk.stake_spk(unlock, pkh), BOND),
-            (script.script_op_return(_stk.encode_stake(unlock, pkh)), 0),
+            (pos.posbond_spk(unlock), BOND),
+            (script.script_op_return(pos.encode_bond(unlock, pkh)), 0),
             (script.script_op_return(pos.encode_register(pub)), 0),
             (script.script_p2pkh(self.funder.pubkey_hash),
              coin.txout.value - BOND - FEE),
         ], self.funder)
-        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
-        b.txs.append(tx)
-        b.compute_merkle()
-        assert miner.mine_block(b, chain.params.pow_limit_bits)
-        chain.add_block(b)
+        self._mine_block_txs([tx], FEE)
+        return unlock
 
     def _vote(self, key, height, block_hash):
         return pos.make_vote(key.priv, self.chain.params, height, block_hash)
@@ -177,22 +206,19 @@ class TestAttestations(PosFixture):
         voting weight — prevents bond-then-instant-exit."""
         chain = self.chain
         key = WalletKey(44)
-        (ck, coin), = mature_coinbases(chain)[:1]
+        (ck, coin), = mature_coinbases(
+            chain, self.funder.script_p2pkh)[:1]
         unlock = chain.height + self.pos.unbond_delay   # == horizon: excluded
         pkh = key.pubkey_hash
         pub = crypto.serialize_pubkey(key.pubkey_point, True)
         tx = sign_tx(ck[0], ck[1], [
-            (_stk.stake_spk(unlock, pkh), BOND),
-            (script.script_op_return(_stk.encode_stake(unlock, pkh)), 0),
+            (pos.posbond_spk(unlock), BOND),
+            (script.script_op_return(pos.encode_bond(unlock, pkh)), 0),
             (script.script_op_return(pos.encode_register(pub)), 0),
             (script.script_p2pkh(self.funder.pubkey_hash),
              coin.txout.value - BOND - FEE),
         ], self.funder)
-        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
-        b.txs.append(tx)
-        b.compute_merkle()
-        assert miner.mine_block(b, chain.params.pow_limit_bits)
-        chain.add_block(b)
+        self._mine_block_txs([tx], FEE)
         # registered + bonded, but weight is zero inside the delay window
         self.assertEqual(self.pos._eligible_bond(pkh), 0)
         e = chain.get_block_index(110 if chain.height >= 110 else
@@ -271,19 +297,15 @@ class TestCommittedVotes(PosFixture):
     def _commit_votes(self, votes):
         """Mine a block carrying `votes` in a POSV OP_RETURN tx."""
         chain = self.chain
-        (ck, coin), = mature_coinbases(chain)[:1]
+        (ck, coin), = mature_coinbases(
+            chain, self.funder.script_p2pkh)[:1]
         tx = sign_tx(ck[0], ck[1], [
             (script.script_op_return(
                 pos.encode_votes_payload(votes)), 0),
             (script.script_p2pkh(self.funder.pubkey_hash),
              coin.txout.value - FEE),
         ], self.funder)
-        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
-        b.txs.append(tx)
-        b.compute_merkle()
-        assert miner.mine_block(b, chain.params.pow_limit_bits)
-        chain.add_block(b)
-        return b
+        return self._mine_block_txs([tx], FEE)
 
     def test_committed_vote_finalizes(self):
         while self.chain.height < 110:
@@ -332,18 +354,129 @@ class TestCommittedVotes(PosFixture):
 
     def test_garbage_posv_payload_ignored(self):
         chain = self.chain
-        (ck, coin), = mature_coinbases(chain)[:1]
+        (ck, coin), = mature_coinbases(
+            chain, self.funder.script_p2pkh)[:1]
         tx = sign_tx(ck[0], ck[1], [
             (script.script_op_return(b"POS" + b"\x01\x03" + b"\xff" * 40), 0),
             (script.script_p2pkh(self.funder.pubkey_hash),
              coin.txout.value - FEE),
         ], self.funder)
-        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
-        b.txs.append(tx)
-        b.compute_merkle()
-        assert miner.mine_block(b, chain.params.pow_limit_bits)
-        chain.add_block(b)                          # must not raise
+        self._mine_block_txs([tx], FEE)             # must not raise
         self.assertFalse(self.pos.votes_for())
+
+
+class TestCommittee(PosFixture):
+    """Deterministic committee sampling (pos_committee_size > 0)."""
+
+    PARAMS = replace(constants.REGTEST, pos_committee_size=1)
+
+    def test_only_committee_member_can_finalize(self):
+        self._add_validator(WalletKey(33))
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        com = self.pos._committee(110)
+        self.assertEqual(len(com), 1)
+        keys = {crypto.serialize_pubkey(k.pubkey_point, True): k
+                for k in (self.val, WalletKey(33))}
+        accepted = rejected = 0
+        for pub, key in keys.items():
+            res = self.pos.add_vote(self._vote(key, 110, cp.hash))
+            if pub in com:
+                self.assertTrue(res["accepted"])
+                accepted += 1
+            else:
+                self.assertFalse(res["accepted"])
+                rejected += 1
+        self.assertEqual((accepted, rejected), (1, 1))
+        # committee member's bond IS the whole committee weight -> quorum
+        self.assertEqual(self.pos.finalized.get(110), cp.hash)
+
+
+class TestBondSeizure(PosFixture):
+    """Consensus bond spends: owner-only, pool-only-when-slashed."""
+
+    POOL_KEY = WalletKey(77)
+    PARAMS = replace(constants.REGTEST,
+                     validator_pool_spk=POOL_KEY.script_p2pkh)
+    UNLOCK_OFFSET = 15          # short lock so tests can reach unlock
+
+    def _bond_spend_tx(self, unlock, dest_spk, fee=FEE, locktime=None):
+        """Anyone-can-spend CLTV spend of the tracked bond outpoint."""
+        (key, posn), = self.pos.positions.items()
+        amount = posn["amount"]
+        tx = Transaction(version=2)
+        tx.vin = [TxIn(OutPoint(key[0], key[1]), script_sig=b"",
+                       sequence=0xFFFFFFFD)]
+        tx.vout = [TxOut(amount - fee, dest_spk)]
+        tx.locktime = unlock if locktime is None else locktime
+        return tx
+
+    def _mine_with_tx(self, tx):
+        # mined but NOT connected — caller decides accept/reject
+        return self._mine_block_txs([tx], FEE, connect=False)
+
+    def _mine_past_unlock(self):
+        while self.chain.height <= self.unlock:
+            mine_block(self.chain, self.funder)
+
+    def test_owner_unstake_allowed(self):
+        self._mine_past_unlock()
+        tx = self._bond_spend_tx(
+            self.unlock, script.script_p2pkh(self.val.pubkey_hash))
+        self.chain.add_block(self._mine_with_tx(tx))
+        self.assertFalse(self.pos.positions)   # position closed
+
+    def test_early_spend_fails_cltv(self):
+        # locktime below unlock -> CLTV rejects regardless of outputs
+        tx = self._bond_spend_tx(
+            self.unlock, script.script_p2pkh(self.val.pubkey_hash),
+            locktime=self.chain.height)   # final, but < unlock
+        b = self._mine_with_tx(tx)
+        with self.assertRaises(ChainError):
+            self.chain.add_block(b)
+
+    def test_thief_destination_rejected(self):
+        self._mine_past_unlock()
+        thief = WalletKey(99)
+        tx = self._bond_spend_tx(self.unlock,
+                                 script.script_p2pkh(thief.pubkey_hash))
+        with self.assertRaises(ChainError):
+            self.chain.add_block(self._mine_with_tx(tx))
+
+    def test_pool_payment_rejected_before_slash(self):
+        self._mine_past_unlock()
+        tx = self._bond_spend_tx(self.unlock, self.PARAMS.validator_pool_spk)
+        with self.assertRaises(ChainError):
+            self.chain.add_block(self._mine_with_tx(tx))
+
+    def test_slashed_bond_seized_to_pool(self):
+        pub = crypto.serialize_pubkey(self.val.pubkey_point, True)
+        self.pos._slash(pub, self.chain.height, "test-equivocation", {})
+        self._mine_past_unlock()
+        tx = self._bond_spend_tx(self.unlock, self.PARAMS.validator_pool_spk)
+        self.chain.add_block(self._mine_with_tx(tx))
+        self.assertFalse(self.pos.positions)
+
+    def test_mixed_bond_spends_rejected(self):
+        # second bond for another owner; combining both in one tx must fail
+        self._add_validator(WalletKey(44), unlock_offset=15)
+        self._mine_past_unlock()
+        mine_block(self.chain, self.funder)      # tip > both unlocks
+        (k1, p1), (k2, p2) = list(self.pos.positions.items())[:2]
+        locktime = max(p1["unlock"], p2["unlock"])
+        self.assertLess(locktime, self.chain.height)   # tx stays final
+        tx = Transaction(version=2)
+        tx.vin = [
+            TxIn(OutPoint(k1[0], k1[1]), script_sig=b"",
+                 sequence=0xFFFFFFFD),
+            TxIn(OutPoint(k2[0], k2[1]), script_sig=b"",
+                 sequence=0xFFFFFFFD)]
+        tx.vout = [TxOut(p1["amount"] + p2["amount"] - 2000,
+                         script.script_p2pkh(self.val.pubkey_hash))]
+        tx.locktime = locktime
+        with self.assertRaises(ChainError):
+            self.chain.add_block(self._mine_with_tx(tx))
 
 
 class TestSlashAccounting(PosFixture):

@@ -51,10 +51,17 @@ next steps) and a `CHANGELOG.md` entry. **No mainnet until Phase 15 passes.**
   5%/20% bps params — off until pool spk is set), **slash confiscation
   accounting** (`confiscated_sats`), inactivity tracking, unbonding-delay
   weight exclusion. 19 PoS tests.
-- Remaining (6d): on-chain bond seizure (needs consensus bond type),
-  committee sampling, delegation, reward distribution from pool,
-  long-range/partition recovery spec, validator key management product,
-  mainnet `validator_pool_spk` decision.
+- ✅ 6d landed (2026-11-25): **POSBOND consensus bonds** (bare-CLTV,
+  anyone-can-spend-after-unlock but consensus-restricted to owner/pool),
+  **on-chain bond seizure** for slashed validators (effective at unlock),
+  **committee sampling** (`pos_committee_size`, deterministic rotation),
+  **consensus reward split live on TESTNET** (`validator_pool_spk` set,
+  pool key in gitignored `testnet_pool.key`), `pool_share()` single-source
+  for miner+consensus. 26 PoS tests.
+- Remaining (6e): instant seizure (script-level slash flag), delegation,
+  on-chain pool→validator distribution, validator key rotation product,
+  long-range/partition recovery spec, mainnet pool spk + committee
+  decision, audit (Phase 15).
 
 ## Phase 7 — Exact 21M supply enforcement
 - Consensus-level supply invariant tests at every height

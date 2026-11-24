@@ -143,6 +143,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `test_pool.py` new. Wallet ResourceWarning fixed.
 - Tests: 90/90 pass (1 skip).
 
+### Phase 6d — bond seizure, committee, testnet pool (2026-11-25)
+- `alpha/pos.py`: new **POSBOND** instrument — `posbond_spk(unlock)` is a
+  bare-CLTV anyone-can-spend output; `encode_bond`/`find_pos_bond` wire
+  format (op 0x02). Consensus bonds are now distinct from the non-
+  consensus STK product (STK positions no longer count as validator bond).
+- `alpha/blockchain.py`: **bond-seizure consensus rule** — a spend of a
+  tracked POSBOND output may only pay the owner's p2pkh/p2wpkh, or
+  `validator_pool_spk` when `posdb.is_slashed_pkh(owner)`. Mixed-owner
+  bond spends rejected. CLTV still gates timing (seizure at unlock).
+- `alpha/pos.py`: deterministic **committee sampling** —
+  `pos_committee_size` N>0 restricts voting weight + quorum to the N
+  validators with smallest sha256(pubkey‖parent-hash) per checkpoint.
+  `pool_share()` is now the single source for miner + consensus math.
+- `alpha/constants.py`: `pos_committee_size` param; **TESTNET**
+  `validator_pool_spk` set (5%/20% split now consensus-live on testnet).
+- `testnet_pool.key`: testnet pool WIF (gitignored via `*.key`).
+- `alpha/node.py`: `chain.posdb` wired for the seizure rule.
+- Tests: test_pos 26 (seizure ×6, committee, POSBOND migration);
+  helpers now build exact-fee coinbases (`_mine_block_txs`) so pool
+  fee-share stays correct with appended txs.
+- `AUDIT_READINESS.md`: Phase 15 audit scope + known limitations.
+- `OPS_RUNBOOK.md`: backup/restore drill verified (105 blocks, exact
+  height/supply/UTXO match after reload).
+- Tests: 97/97 pass (1 skip).
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

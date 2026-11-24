@@ -138,6 +138,11 @@ class Blockchain:
         # Returning False rejects a reorg that would undo a finalized
         # checkpoint (alpha/pos.py wires this on the node).
         self.finality_guard = None
+        # optional PosDB reference (alpha/pos.py, wired by the node):
+        # enables the consensus bond-seizure rule — spends of tracked
+        # POSBOND outputs may only pay the owner, or the validator pool
+        # when the owner validator is slashed.
+        self.posdb = None
 
         genesis = make_genesis_block(self.params)
         self._init_chain(genesis)
@@ -544,6 +549,7 @@ class Blockchain:
 
             tx_in_sum = 0
             view = {}
+            bond_pkhs = set()
             # pass 1: resolve ALL input coins (BIP341 sighash needs every
             # prevout's amount + scriptPubKey before any script runs)
             for txin in tx.vin:
@@ -555,6 +561,10 @@ class Blockchain:
                         txmap, tx_i, key, height, mtp)
                 if coin is None:
                     raise ChainError("input spent or missing")
+                if self.posdb is not None:
+                    pos = self.posdb.positions.get(key)
+                    if pos is not None:
+                        bond_pkhs.add(pos["pkh"])
                 if coin.is_coinbase and (height - coin.height
                                          < self.params.coinbase_maturity):
                     raise ChainError("immature coinbase spend")
@@ -591,6 +601,26 @@ class Blockchain:
             if not self._sequence_locks_ok(tx, view, height, prev_mtp):
                 raise ChainError("sequence locks not satisfied")
 
+            # PoS bond-seizure rule: a spend of a tracked POSBOND output
+            # may only pay the bond owner's own scripts — or the validator
+            # pool when the owner is slashed (confiscation). The bare-CLTV
+            # bond script needs no signature, so without this rule a
+            # slashed (or even mature) bond could be stolen by anyone.
+            if bond_pkhs:
+                if len(bond_pkhs) > 1:
+                    raise ChainError("mixed bond spends in one tx")
+                pkh = next(iter(bond_pkhs))
+                allowed = {script.script_p2pkh(pkh),
+                           script.script_p2wpkh(pkh)}
+                pool = getattr(self.params, "validator_pool_spk", None)
+                if (pool is not None and self.posdb is not None
+                        and self.posdb.is_slashed_pkh(pkh)):
+                    allowed.add(pool)
+                for o in tx.vout:
+                    if o.script_pubkey not in allowed:
+                        raise ChainError(
+                            "bond spend must pay owner or pool")
+
             if tx_in_sum < tx.total_output_value():
                 raise ChainError("inputs less than outputs")
             fee = tx_in_sum - tx.total_output_value()
@@ -620,12 +650,8 @@ class Blockchain:
         # subsidy + fees to it (alpha/pos.py accounting).
         pool_spk = getattr(self.params, "validator_pool_spk", None)
         if pool_spk is not None:
-            pool_need = (subsidy
-                         * getattr(self.params, "pos_subsidy_share_bps", 0)
-                         // 10000
-                         + fees
-                         * getattr(self.params, "pos_fee_share_bps", 0)
-                         // 10000)
+            from .pos import pool_share
+            pool_need = pool_share(self.params, subsidy, fees)
             pool_paid = sum(o.value for o in block.txs[0].vout
                             if o.script_pubkey == pool_spk)
             if pool_paid < pool_need:

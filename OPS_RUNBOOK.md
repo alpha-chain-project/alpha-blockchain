@@ -34,12 +34,23 @@ python alphad.py --chain regtest --stratum --strataport 8335
 
 ## Backup / restore
 
-- Critical state: `<datadir>/chain/blocks.dat`, `wallet.json`,
+- Critical state: `<datadir>/blocks.dat`, `wallet.json`,
   `pool_state.json`, `pos.json`, `.cookie`, `stratum.secret`.
 - Backup = file copy while node stopped (or `cp` of small JSONs live;
   blocks.dat is append-only — safe to copy live, tail may truncate).
-- Restore drill (TODO Phase 14): stop node → restore files → start →
-  verify `getblockchaininfo` height matches.
+- **Drill verified 2026-11-25**: mined 105 regtest blocks to a temp
+  datadir, copied the dir, reloaded via `Blockchain(data_dir=...)` —
+  height, total_supply and UTXO count all matched exactly.
+
+## Validator pool (testnet)
+
+- `TESTNET.validator_pool_spk` is set — every testnet coinbase must pay
+  5% subsidy + 20% fees to it (consensus-enforced).
+- Pool key WIF: `testnet_pool.key` (gitignored, TESTNET ONLY — rotate
+  before mainnet; a fresh mainnet pool keypair must be generated at
+  launch and its spk set in MAINNET params).
+- Distribution to validators is an ops process for now: sweep pool UTXOs
+  per the published allocation policy. On-chain distribution is Phase 6e.
 
 ## Monitoring (TODO Phase 14)
 

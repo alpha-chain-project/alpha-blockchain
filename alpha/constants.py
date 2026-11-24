@@ -127,6 +127,9 @@ class ChainParams:
         # vacuous. Set only when the pool spend path is defined.
     pos_subsidy_share_bps: int = 500   # 5% of block subsidy -> pool
     pos_fee_share_bps: int = 2000      # 20% of tx fees -> pool
+    pos_committee_size: int = 0        # 0 = all eligible validators vote;
+                                    # N > 0 = deterministic committee of N
+                                    # (sha256(pubkey || parent hash))
 
     @property
     def pow_interval(self) -> int:
@@ -227,6 +230,11 @@ TESTNET = ChainParams(
     pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
     pos_finality_window=2000,
     pos_unbonding_delay=100,           # ~3.3 h at 120 s blocks
+    # validator reward pool: 5% subsidy + 20% fees must pay this script.
+    # Key lives in gitignored testnet_pool.key (testnet-only, rotate
+    # before mainnet; mainnet pool spk decided at launch).
+    validator_pool_spk=bytes.fromhex(
+        "76a9143537200797b77e65c588e3645f562b51dad9ab4788ac"),
 )
 
 NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST}

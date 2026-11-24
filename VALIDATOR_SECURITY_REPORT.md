@@ -66,9 +66,32 @@ What exists that is reusable:
 - Supply audit: total issued (miner + validator shares) ≤ 21,000,000 ALPHA at
   every height — consensus-enforced, not assumed.
 
+## Status update — Phase 6c/6d landed (2026-11-25)
+
+Implemented in `alpha/pos.py` + `alpha/blockchain.py` (97 tests passing):
+
+- Validator registry (OP_RETURN), **POSBOND consensus bonds** (bare-CLTV,
+  slashable — distinct from the non-consensus STK product).
+- Domain-separated ECDSA attestations; gossip + **committed in-block
+  POSV payloads** (reorg-journaled).
+- Stake-weighted 2/3 checkpoint quorum; `finality_guard` blocks reorgs
+  below finalized checkpoints.
+- Equivocation → permanent slash + `confiscated_sats` accounting.
+- **Bond seizure (consensus)**: bond spends may only pay owner p2pkh/
+  p2wpkh, or `validator_pool_spk` when the owner is slashed. Theft and
+  mixed-owner spends rejected. Seizure effective at bond unlock (CLTV);
+  instant seizure is Phase 6e.
+- **Reward split (consensus)**: coinbase must pay 5% subsidy + 20% fees
+  to `validator_pool_spk` when configured — set on TESTNET
+  (`testnet_pool.key`, gitignored); OFF on mainnet until launch decision.
+- Committee sampling (`pos_committee_size`, deterministic
+  sha256(pubkey‖parent-hash)); OFF everywhere pending review.
+- Inactivity tracking + unbonding-delay weight exclusion.
+
 ## Verdict
 
-Nothing to audit yet — the layer is absent. The existing CLTV staking product
-must not be marketed as "PoS staking." Phase 6 builds this from scratch on the
-hardened L1; all rows in the threat table need adversarial tests before
-mainnet.
+The layer now exists and is adversarially tested, but remains a
+**prototype**: no delegation, no on-chain reward distribution, no
+instant seizure, committee unreviewed, long-range policy unspecified.
+An independent audit (Phase 15, see AUDIT_READINESS.md) is mandatory
+before mainnet; the CLTV staking product is still not consensus staking.

@@ -59,20 +59,54 @@ import json
 import os
 import struct
 
-from . import crypto, script as _script, staking as _stk
-from .utils import hash160, hash_to_hex, sha256d
+from . import crypto, script as _script, utils
+from .utils import (encode_script_num, hash160, hash_to_hex, sha256d)
 
 MAGIC = b"POS"
 VERSION = 1
 OP_REGISTER = 0x01
+OP_BOND = 0x02        # consensus bond position (slashable)
 OP_VOTES = 0x03      # committed attestations carried inside a block
 # No unregister op: exiting = unstake (bond drops below min_bond and the
 # validator becomes ineligible automatically). Slashing is permanent.
+
+
+def posbond_spk(unlock_height: int) -> bytes:
+    """Bare-CLTV consensus bond output: `<unlock> CLTV`.
+
+    Anyone-can-spend once tx.locktime >= unlock_height — BUT the
+    consensus rule in Blockchain._connect_block restricts spend outputs
+    to the bond owner's p2pkh/p2wpkh, or to validator_pool_spk when the
+    owner is slashed (confiscation). The owner never needs to sign, so a
+    slashed bond can actually be seized; an un-slashed bond cannot be
+    stolen because consensus forces proceeds back to the owner.
+    """
+    return (_script.push_data(encode_script_num(unlock_height))
+            + bytes([_script.OP_CHECKLOCKTIMEVERIFY]))
+
+
+def encode_bond(unlock_height: int, pkh: bytes) -> bytes:
+    return (MAGIC + bytes([VERSION, OP_BOND])
+            + struct.pack("<I", unlock_height) + pkh)
 
 VOTE_DOMAIN = b"ALPHA-POS-VOTE-v1\x00"
 
 QUORUM_NUM = 2      # 2/3 of eligible bonded stake
 QUORUM_DEN = 3
+
+
+def pool_share(params, subsidy: int, fees: int) -> int:
+    """Validator pool share of a block reward (sats).
+
+    Single source of truth used by BOTH the coinbase builder
+    (miner.create_coinbase) and the consensus check
+    (Blockchain._connect_block) so the two can never diverge.
+    Returns 0 when no pool script is configured.
+    """
+    if getattr(params, "validator_pool_spk", None) is None:
+        return 0
+    return (subsidy * getattr(params, "pos_subsidy_share_bps", 0) // 10000
+            + fees * getattr(params, "pos_fee_share_bps", 0) // 10000)
 
 
 def encode_register(pubkey: bytes) -> bytes:
@@ -91,6 +125,8 @@ def parse_payload(data: bytes):
     op = data[4]
     if op == OP_REGISTER and len(data) == 5 + 33:
         return op, data[5:38]
+    if op == OP_BOND and len(data) == 5 + 4 + 20:
+        return op, data[5:29]
     if op == OP_VOTES:
         return op, data[5:]
     return None
@@ -130,6 +166,21 @@ def find_pos_payload(tx):
             p = parse_payload(ops[1].data)
             if p is not None and p[0] == OP_REGISTER:
                 return p
+    return None
+
+
+def find_pos_bond(tx):
+    """-> (unlock_height, owner_pkh) if tx carries a POS BOND payload."""
+    for txo in tx.vout:
+        typ, _ = _script.solver(txo.script_pubkey)
+        if typ != _script.TX_NULL_DATA:
+            continue
+        ops = _script.script_ops(txo.script_pubkey)
+        if len(ops) == 2 and ops[1].data is not None:
+            p = parse_payload(ops[1].data)
+            if p is not None and p[0] == OP_BOND:
+                arg = p[1]
+                return (struct.unpack("<I", arg[:4])[0], arg[4:24])
     return None
 
 
@@ -215,6 +266,12 @@ class PosDB:
         # blocks does NOT count toward voting weight
         self.unbond_delay = int(
             getattr(params, "pos_unbonding_delay", 0) or 0)
+        # committee sampling: 0 = every eligible validator counts;
+        # N > 0 = only the N validators with the smallest
+        # sha256(pubkey || parent-block-hash) for that checkpoint may
+        # vote or carry weight (deterministic set rotation).
+        self.committee_size = int(
+            getattr(params, "pos_committee_size", 0) or 0)
         # registry
         self.validators: dict[bytes, dict] = {}  # pubkey -> record
         # attestations: (height, blockhash) -> {pubkey: {"weight": int}}
@@ -328,21 +385,22 @@ class PosDB:
                     if (not was_final
                             and self.finalized.get(vheight) == vbh):
                         j.append(("cfinal", vheight, vbh))
-            # open stake positions (same rules as StakeDB)
-            sp = _stk.find_payload(tx)
-            if sp is None or not tx.vout:
-                continue
-            out0 = tx.vout[0]
-            if (out0.value > 0
-                    and out0.script_pubkey == _stk.stake_spk(
-                        sp["unlock"], sp["pkh"])):
-                key = (txid, 0)
-                self.positions[key] = {"pkh": sp["pkh"],
-                                       "amount": out0.value,
-                                       "unlock": sp["unlock"]}
-                self.bonded[sp["pkh"]] = \
-                    self.bonded.get(sp["pkh"], 0) + out0.value
-                j.append(("open", key))
+            # consensus bond positions (POSBOND payload + matching
+            # bare-CLTV output0). Regular STK stakes are NOT consensus
+            # bonds and can never be slashed.
+            bp = find_pos_bond(tx)
+            if bp is not None and tx.vout:
+                unlock, pkh = bp
+                out0 = tx.vout[0]
+                if (out0.value > 0
+                        and out0.script_pubkey == posbond_spk(unlock)):
+                    key = (txid, 0)
+                    self.positions[key] = {"pkh": pkh,
+                                           "amount": out0.value,
+                                           "unlock": unlock}
+                    self.bonded[pkh] = \
+                        self.bonded.get(pkh, 0) + out0.value
+                    j.append(("open", key))
         if j:
             self.journal[height] = j
         # a reorg may have replaced the block at this height: drop
@@ -402,20 +460,52 @@ class PosDB:
         return sum(p["amount"] for p in self.positions.values()
                    if p["pkh"] == pkh and p["unlock"] > horizon)
 
-    def _validator_for_pubkey(self, pub: bytes):
+    def _committee(self, height: int):
+        """Deterministic committee for checkpoint `height`: the
+        `committee_size` eligible validators with the smallest
+        sha256(pubkey || hash of block height-1). Returns None when
+        committee_size == 0 (every eligible validator counts)."""
+        if not self.committee_size:
+            return None
+        e = self.chain.get_block_index(height - 1) if height > 0 else None
+        seed = e.hash if e is not None else b"\x00" * 32
+        cands = []
+        for pub, v in self.validators.items():
+            if (v["active"] and not v["slashed"]
+                    and self._eligible_bond(v["pkh"])
+                    >= max(self.min_bond, 1)):
+                cands.append((sha256d(pub + seed), pub))
+        cands.sort()
+        return {pub for _, pub in cands[:self.committee_size]}
+
+    def _validator_for_pubkey(self, pub: bytes, height: int | None = None):
         v = self.validators.get(pub)
         if v is None or not v["active"] or v["slashed"]:
             return None
         if self._eligible_bond(v["pkh"]) < max(self.min_bond, 1):
             return None
+        if height is not None:
+            com = self._committee(height)
+            if com is not None and pub not in com:
+                return None
         return v
 
-    def eligible_bond_total(self) -> int:
+    def eligible_bond_total(self, height: int | None = None) -> int:
+        com = (self._committee(height)
+               if height is not None else None)
         total = 0
         for pub, v in self.validators.items():
             if v["active"] and not v["slashed"]:
+                if com is not None and pub not in com:
+                    continue
                 total += self._eligible_bond(v["pkh"])
         return total
+
+    def is_slashed_pkh(self, pkh: bytes) -> bool:
+        """True if any registered validator owning `pkh` is slashed —
+        used by the consensus bond-seizure rule."""
+        return any(v["slashed"] and v["pkh"] == pkh
+                   for v in self.validators.values())
 
     # -- attestations -------------------------------------------------------------
     def add_vote(self, raw: bytes) -> dict:
@@ -437,9 +527,10 @@ class PosDB:
         e = self.chain.get_block_index(height)
         if e is None or e.hash != bh:
             return {"accepted": False, "reason": "unknown checkpoint block"}
-        v = self._validator_for_pubkey(pub)
+        v = self._validator_for_pubkey(pub, height)
         if v is None:
-            return {"accepted": False, "reason": "not an eligible validator"}
+            return {"accepted": False,
+                    "reason": "not an eligible validator"}
 
         # equivocation: same validator, same height, different hash
         seen_key = (height, pub)
@@ -481,18 +572,20 @@ class PosDB:
 
     def _bucket_weight(self, height: int, bh: bytes) -> int:
         """Sum of weights of still-eligible validators in this bucket."""
+        com = self._committee(height)
         total = 0
         for pub, rec in self.votes.get((height, bh), {}).items():
             v = self.validators.get(pub)
             if (v is not None and v["active"] and not v["slashed"]
-                    and self._eligible_bond(v["pkh"]) > 0):
+                    and self._eligible_bond(v["pkh"]) > 0
+                    and (com is None or pub in com)):
                 total += rec["weight"]
         return total
 
     def _check_finality(self, height: int, bh: bytes) -> None:
         if height in self.finalized:
             return                      # already finalized (any hash)
-        total = self.eligible_bond_total()
+        total = self.eligible_bond_total(height)
         if total <= 0:
             return
         weight = self._bucket_weight(height, bh)
@@ -524,6 +617,7 @@ class PosDB:
             "checkpoint_interval": self.interval,
             "min_bond_sats": self.min_bond,
             "unbonding_delay": self.unbond_delay,
+            "committee_size": self.committee_size,
             "finality_window": self.window,
             "validators": sum(1 for v in self.validators.values()
                               if v["active"] and not v["slashed"]),

@@ -67,6 +67,7 @@ class Node:
             autoload=False)
         # PoS finality layer (validators, attestations, checkpoints)
         self.pos = PosDB(self.params, self.chain, data_dir)
+        self.chain.posdb = self.pos   # enables bond-seizure consensus rule
         self.chain.finality_guard = (
             lambda fork: self.pos.is_reorg_safe(fork.height))
         self.chain.on_block_connected = (
