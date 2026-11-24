@@ -178,34 +178,43 @@
       if (msg) { setStatus("getwork: " + msg + " — retrying"); setTimeout(refreshWork, 5000); return; }
       if (!w.workid) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
       loadWork(w);
+      setStatus("Mining — height " + w.height +
+                (poolMode ? " (pool shares)" : " (solo)"));
+      tick();
     });
   }
 
+  var ticking = false;
   function tick() {
-    if (!running || !work) return;
-    var CHUNK = 100000;
-    var end = nonce + CHUNK;
-    var winners = [], shareN = [];
-    for (; nonce < end; nonce++) {
-      var d = hashNonce(nonce);
-      hashes++;
-      if (cmpLE(d, targetBytes)) winners.push(nonce);
-      else if (poolMode && poolTargetBytes && cmpLE(d, poolTargetBytes))
-        shareN.push(nonce);
-    }
-    if (winners.length) {
-      submitNonces(winners, function () { refreshWork(); });
-      nonce = end;                    // skip rest of chunk, new work incoming
-    }
-    if (shareN.length) {
-      shareBatch = shareBatch.concat(shareN);
-      if (shareBatch.length >= 400) {
-        var batch = shareBatch.splice(0, 400);
-        submitNonces(batch);
+    if (!running || ticking) return;
+    ticking = true;
+    (function loop() {
+      if (!running) { ticking = false; return; }
+      if (!work) { setTimeout(loop, 200); return; }   // work still loading
+      var CHUNK = 100000;
+      var end = nonce + CHUNK;
+      var winners = [], shareN = [];
+      for (; nonce < end; nonce++) {
+        var d = hashNonce(nonce);
+        hashes++;
+        if (cmpLE(d, targetBytes)) winners.push(nonce);
+        else if (poolMode && poolTargetBytes && cmpLE(d, poolTargetBytes))
+          shareN.push(nonce);
       }
-    }
-    renderStats();
-    setTimeout(tick, 0);
+      if (winners.length) {
+        submitNonces(winners, function () { refreshWork(); });
+        nonce = end;                  // skip rest of chunk, new work incoming
+      }
+      if (shareN.length) {
+        shareBatch = shareBatch.concat(shareN);
+        if (shareBatch.length >= 400) {
+          var batch = shareBatch.splice(0, 400);
+          submitNonces(batch);
+        }
+      }
+      renderStats();
+      setTimeout(loop, 0);
+    })();
   }
 
   function renderStats() {
