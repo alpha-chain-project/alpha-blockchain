@@ -43,6 +43,9 @@ class Pool:
         self.round_shares: dict = {}
         self.credits: dict = {}          # addr -> [{"sats","vest"}]
         self.paid_total = 0
+        # reorg safety: height -> {"shares": {...}, "credits": [(addr,sats,vest)]}
+        # credited by on_block(); reversed by unapply_block() on disconnect
+        self.journal: dict = {}
         self._load()
 
     # -- persistence ---------------------------------------------------------
@@ -101,7 +104,8 @@ class Pool:
     # -- reward distribution ---------------------------------------------------
     def on_block(self, height: int, reward_sats: int):
         """A pool-mined block confirmed: split reward_sats pro-rata over the
-        shares accumulated this round, then reset the round."""
+        shares accumulated this round, then reset the round.
+        Journals everything so a later reorg can reverse the credits."""
         shares = self.round_shares
         self.round_shares = {}
         self.save()
@@ -111,10 +115,10 @@ class Pool:
         vest = height + constants.COINBASE_MATURITY
         payout = {}
         remaining = reward_sats
+        credited = []
         # largest-remainder style: floor each, give dust remainder to the
         # biggest shareholder so the total always equals reward_sats
         items = sorted(shares.items(), key=lambda kv: -kv[1])
-        acc = 0
         for i, (addr, n) in enumerate(items):
             if i == len(items) - 1:
                 sats = remaining
@@ -123,12 +127,33 @@ class Pool:
                 remaining -= sats
             if sats <= 0:
                 continue
-            self.credits.setdefault(addr, []).append(
-                {"sats": sats, "vest": vest})
+            entry = {"sats": sats, "vest": vest}
+            self.credits.setdefault(addr, []).append(entry)
+            credited.append((addr, sats, vest))
             payout[addr] = sats
-            acc += sats
+        self.journal[height] = {"shares": shares, "credits": credited}
         self.save()
         return payout
+
+    def unapply_block(self, height: int):
+        """Reverse credits issued by on_block() when `height` disconnects
+        in a reorg. Restores the round's shares so they count again."""
+        j = self.journal.pop(height, None)
+        if j is None:
+            return
+        for addr, sats, vest in j["credits"]:
+            ents = self.credits.get(addr, [])
+            # remove exactly one matching credit entry
+            for i, e in enumerate(ents):
+                if e["sats"] == sats and e["vest"] == vest:
+                    ents.pop(i)
+                    break
+            if not ents:
+                self.credits.pop(addr, None)
+        # restore the round shares that were consumed by this block
+        for addr, n in j["shares"].items():
+            self.round_shares[addr] = self.round_shares.get(addr, 0) + n
+        self.save()
 
     # -- payouts ---------------------------------------------------------------
     def due_payouts(self, chain) -> list:

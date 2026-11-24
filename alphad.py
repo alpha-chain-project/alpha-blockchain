@@ -98,6 +98,9 @@ def main() -> int:
                    help="stratum TCP port (default 8335)")
     p.add_argument("--nobootstrap", action="store_true",
                    help="don't download the chain bootstrap snapshot")
+    p.add_argument("--no-sensitive-rpc", action="store_true",
+                   help="disable key-export/wallet-config/block-generate "
+                        "RPC methods (for nodes near untrusted tooling)")
     args = p.parse_args()
 
     params = constants.NETWORKS[args.chain]
@@ -165,7 +168,8 @@ def main() -> int:
             _fatal(f"stratum port {args.strataport} is already in use: {e}")
 
     try:
-        rpc.serve(node, "127.0.0.1", rpcport, auth=auth)
+        rpc.serve(node, "127.0.0.1", rpcport, auth=auth,
+                  sensitive=not args.no_sensitive_rpc)
     except OSError as e:
         node.stop()
         _fatal(f"RPC port {rpcport} is already in use — another alphad "

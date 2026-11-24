@@ -152,14 +152,20 @@ class PosDB:
                           or (self.interval * 20 if self.interval else 0))
 
         # bond accounting (rebuilt by chain replay)
-        self.positions: dict[tuple, dict] = {}   # (txid,vout) -> {pkh,amount}
-        self.bonded: dict[bytes, int] = {}       # owner pkh -> sats
+        self.positions: dict[tuple, dict] = {}   # (txid,vout) -> {pkh,amount,unlock}
+        self.bonded: dict[bytes, int] = {}       # owner pkh -> total locked sats
+        # unbonding delay: stake that can be withdrawn within this many
+        # blocks does NOT count toward voting weight
+        self.unbond_delay = int(
+            getattr(params, "pos_unbonding_delay", 0) or 0)
         # registry
         self.validators: dict[bytes, dict] = {}  # pubkey -> record
         # attestations: (height, blockhash) -> {pubkey: {"weight": int}}
         self.votes: dict[tuple, dict] = {}
         # equivocation evidence: (height, pubkey) -> {blockhash, ...}
         self.seen_hashes: dict[tuple, set] = {}
+        # inactivity tracking: pubkey -> last attested checkpoint height
+        self.last_attested: dict[bytes, int] = {}
         self.finalized: dict[int, bytes] = {}    # height -> blockhash
         self.slash_events: list = []
         self.journal: dict[int, list] = {}
@@ -255,7 +261,8 @@ class PosDB:
                         sp["unlock"], sp["pkh"])):
                 key = (txid, 0)
                 self.positions[key] = {"pkh": sp["pkh"],
-                                       "amount": out0.value}
+                                       "amount": out0.value,
+                                       "unlock": sp["unlock"]}
                 self.bonded[sp["pkh"]] = \
                     self.bonded.get(sp["pkh"], 0) + out0.value
                 j.append(("open", key))
@@ -297,11 +304,20 @@ class PosDB:
         self._save()
 
     # -- eligibility ------------------------------------------------------------
+    def _eligible_bond(self, pkh: bytes) -> int:
+        """Bond weight counting only positions that stay locked beyond the
+        unbonding delay (stake exitable within `unbond_delay` blocks is
+        not skin-in-the-game for consensus)."""
+        tip = self.chain.height
+        horizon = tip + self.unbond_delay
+        return sum(p["amount"] for p in self.positions.values()
+                   if p["pkh"] == pkh and p["unlock"] > horizon)
+
     def _validator_for_pubkey(self, pub: bytes):
         v = self.validators.get(pub)
         if v is None or not v["active"] or v["slashed"]:
             return None
-        if self.bonded.get(v["pkh"], 0) < max(self.min_bond, 1):
+        if self._eligible_bond(v["pkh"]) < max(self.min_bond, 1):
             return None
         return v
 
@@ -309,7 +325,7 @@ class PosDB:
         total = 0
         for pub, v in self.validators.items():
             if v["active"] and not v["slashed"]:
-                total += self.bonded.get(v["pkh"], 0)
+                total += self._eligible_bond(v["pkh"])
         return total
 
     # -- attestations -------------------------------------------------------------
@@ -348,9 +364,10 @@ class PosDB:
             return {"accepted": False, "reason": "equivocation — slashed",
                     "slashed": True}
 
-        weight = self.bonded[v["pkh"]]
+        weight = self._eligible_bond(v["pkh"])
         bucket = self.votes.setdefault((height, bh), {})
         bucket[pub] = {"weight": weight}
+        self.last_attested[pub] = height
         self._check_finality(height, bh)
         return {"accepted": True, "height": height,
                 "block": hash_to_hex(bh), "weight": weight}
@@ -372,7 +389,7 @@ class PosDB:
         for pub, rec in self.votes.get((height, bh), {}).items():
             v = self.validators.get(pub)
             if (v is not None and v["active"] and not v["slashed"]
-                    and self.bonded.get(v["pkh"], 0) > 0):
+                    and self._eligible_bond(v["pkh"]) > 0):
                 total += rec["weight"]
         return total
 
@@ -397,13 +414,24 @@ class PosDB:
     def status(self) -> dict:
         fin = self.finalized
         tip_fin = max(fin) if fin else None
+        # inactivity: eligible validators with no attestation in the last
+        # 3 checkpoint intervals (reporting only — no slash in v1)
+        stale_after = (self.chain.height
+                       - 3 * self.interval if self.interval else 0)
+        inactive = sum(
+            1 for pub, v in self.validators.items()
+            if v["active"] and not v["slashed"]
+            and self._eligible_bond(v["pkh"]) >= max(self.min_bond, 1)
+            and self.last_attested.get(pub, -1) < stale_after)
         return {
             "enabled": self.enabled,
             "checkpoint_interval": self.interval,
             "min_bond_sats": self.min_bond,
+            "unbonding_delay": self.unbond_delay,
             "finality_window": self.window,
             "validators": sum(1 for v in self.validators.values()
                               if v["active"] and not v["slashed"]),
+            "inactive_validators": inactive,
             "slashed": sum(1 for v in self.validators.values()
                            if v["slashed"]),
             "total_eligible_bond_sats": self.eligible_bond_total(),
@@ -438,6 +466,7 @@ class PosDB:
                 "bond_sats": self.bonded.get(v["pkh"], 0),
                 "bond_alpha": self.bonded.get(v["pkh"], 0) / 1e8,
                 "registered_height": v["registered"],
+                "last_attested_height": self.last_attested.get(pub),
                 "active": v["active"],
                 "slashed": v["slashed"]})
         return out

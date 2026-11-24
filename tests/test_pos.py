@@ -171,6 +171,38 @@ class TestAttestations(PosFixture):
         self.assertFalse(self.pos.is_reorg_safe(109))
 
 
+    def test_unbonding_delay_excludes_short_lock(self):
+        """Stake exitable within pos_unbonding_delay blocks earns no
+        voting weight — prevents bond-then-instant-exit."""
+        chain = self.chain
+        key = WalletKey(44)
+        (ck, coin), = mature_coinbases(chain)[:1]
+        unlock = chain.height + self.pos.unbond_delay   # == horizon: excluded
+        pkh = key.pubkey_hash
+        pub = crypto.serialize_pubkey(key.pubkey_point, True)
+        tx = sign_tx(ck[0], ck[1], [
+            (_stk.stake_spk(unlock, pkh), BOND),
+            (script.script_op_return(_stk.encode_stake(unlock, pkh)), 0),
+            (script.script_op_return(pos.encode_register(pub)), 0),
+            (script.script_p2pkh(self.funder.pubkey_hash),
+             coin.txout.value - BOND - FEE),
+        ], self.funder)
+        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
+        b.txs.append(tx)
+        b.compute_merkle()
+        assert miner.mine_block(b, chain.params.pow_limit_bits)
+        chain.add_block(b)
+        # registered + bonded, but weight is zero inside the delay window
+        self.assertEqual(self.pos._eligible_bond(pkh), 0)
+        e = chain.get_block_index(110 if chain.height >= 110 else
+                                  chain.height)
+        # find a checkpoint height <= tip
+        h = (chain.height // 10) * 10
+        e = chain.get_block_index(h)
+        res = self.pos.add_vote(self._vote(key, h, e.hash))
+        self.assertFalse(res["accepted"])
+
+
 class TestEquivocation(PosFixture):
     def test_double_vote_slashes(self):
         # second validator halves val's weight share -> no finality yet

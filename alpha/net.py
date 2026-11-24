@@ -398,10 +398,18 @@ class Peer(threading.Thread):
         self.alive = True
         self.handshake_done = False
         self.peer_version = {}
-        self.nonce = int.from_bytes(sha256d(
-            f"{id(self)}{time.time()}".encode())[:8], "little")
+        # node-level nonce: every connection of this node shares it, so a
+        # remote nonce equal to ours reveals a self-connection
+        self.nonce = getattr(node, "p2p_nonce", None) or int.from_bytes(
+            sha256d(f"{id(self)}{time.time()}".encode())[:8], "little")
         self.send_lock = threading.Lock()
         self._file = sock.makefile("rb")
+        # rate-limit window (msgs + bytes per second)
+        self._rl_t = time.time()
+        self._rl_msgs = 0
+        self._rl_bytes = 0
+        self.MAX_MSGS_PER_SEC = 200
+        self.MAX_BYTES_PER_SEC = 4 * 1024 * 1024
 
     # -- sending ----------------------------------------------------------
     def send(self, command: str, payload: bytes = b"") -> None:
@@ -438,9 +446,23 @@ class Peer(threading.Thread):
                                                 self.node.params.network_magic)
                 if command is None:
                     break
+                # per-peer rate limit: floods cost CPU/bandwidth on every
+                # node; violators get banned, not just disconnected
+                now_t = time.time()
+                if now_t - self._rl_t >= 1.0:
+                    self._rl_t, self._rl_msgs, self._rl_bytes = \
+                        now_t, 0, 0
+                self._rl_msgs += 1
+                self._rl_bytes += HEADER_LEN + len(payload or b"")
+                if (self._rl_msgs > self.MAX_MSGS_PER_SEC
+                        or self._rl_bytes > self.MAX_BYTES_PER_SEC):
+                    self.node.peer_violation(self, "rate limit exceeded")
+                    break
                 self.node.on_message(self, command, payload)
+        except socket.timeout:
+            pass                        # idle peer — normal disconnect
         except (NetError, OSError, ValueError):
-            pass
+            self.node.peer_violation(self, "protocol error")
         finally:
             self.close()
 
@@ -478,6 +500,12 @@ class PeerServer(threading.Thread):
                 try:
                     conn, addr = self.sock.accept()
                 except socket.timeout:
+                    continue
+                if self.node.is_banned(addr[0]):
+                    try:
+                        conn.close()
+                    except OSError:
+                        pass
                     continue
                 peer = Peer(self.node, conn, addr, inbound=True)
                 peer.send_version()

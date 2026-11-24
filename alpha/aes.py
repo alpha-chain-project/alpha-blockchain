@@ -135,10 +135,28 @@ def decrypt_block(block: bytes, rkeys) -> bytes:
     return bytes(b ^ k for b, k in zip(s, rkeys[0]))
 
 
+def _cryptography_cbc(data: bytes, key: bytes, iv: bytes,
+                      encrypt: bool):
+    """AES-CBC via the audited `cryptography` package (raw CBC, no padding —
+    identical wire format to the pure-Python path). None if unavailable."""
+    try:
+        from cryptography.hazmat.primitives.ciphers import (
+            Cipher, algorithms, modes)
+    except ImportError:
+        return None
+    ctx = (Cipher(algorithms.AES(key), modes.CBC(iv)).encryptor()
+           if encrypt else
+           Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor())
+    return ctx.update(data) + ctx.finalize()
+
+
 def cbc_encrypt(data: bytes, key: bytes, iv: bytes) -> bytes:
     """AES-256-CBC on a multiple of 16 bytes (no padding)."""
     if len(data) % 16 or len(key) != 32 or len(iv) != 16:
         raise ValueError("bad CBC parameters")
+    fast = _cryptography_cbc(data, key, iv, True)
+    if fast is not None:
+        return fast
     rkeys = _expand_key(key)
     out, prev = b"", iv
     for i in range(0, len(data), 16):
@@ -149,6 +167,9 @@ def cbc_encrypt(data: bytes, key: bytes, iv: bytes) -> bytes:
 
 
 def cbc_decrypt(data: bytes, key: bytes, iv: bytes) -> bytes:
+    fast = _cryptography_cbc(data, key, iv, False)
+    if fast is not None:
+        return fast
     rkeys = _expand_key(key)
     out, prev = b"", iv
     for i in range(0, len(data), 16):

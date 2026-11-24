@@ -85,6 +85,7 @@ class Node:
         self.chain.on_block_disconnected = (
             lambda e: (
                 self.pos.unapply_block(e),
+                self.pool.unapply_block(e.height),
                 self.staking.unapply_block(e.height),
                 self.escrow.unapply_block(e.height, self.tokens),
                 self.enterprise.unapply_block(e.height),
@@ -103,6 +104,9 @@ class Node:
         self.peers: list = []
         self.peers_lock = threading.RLock()
         self.addr_pool: set = set()          # learned (ip,port) peers
+        self.banned: dict = {}               # ip -> ban-until epoch
+        self._violations: dict = {}          # ip -> strike count
+        self.p2p_nonce = int.from_bytes(os.urandom(8), "little")
         self._pending_compact: dict = {}
         self.stopped = False
         self.server = None
@@ -189,6 +193,36 @@ class Node:
             if peer in self.peers:
                 self.peers.remove(peer)
 
+    # -- peer banning / abuse -------------------------------------------------
+    BAN_SECONDS = 600
+    BAN_STRIKES = 3
+
+    def is_banned(self, ip: str) -> bool:
+        until = self.banned.get(ip, 0)
+        if until and until <= time.time():
+            self.banned.pop(ip, None)
+            return False
+        return bool(until)
+
+    def peer_violation(self, peer, reason: str) -> None:
+        """Record a peer offense; BAN_STRIKES within the window -> ban."""
+        ip = peer.addr[0] if peer.addr else ""
+        if not ip:
+            peer.close()
+            return
+        now_t = time.time()
+        with self.peers_lock:
+            strikes = self._violations.get(ip, [])
+            strikes = [t for t in strikes if now_t - t < 3600]
+            strikes.append(now_t)
+            self._violations[ip] = strikes
+            if len(strikes) >= self.BAN_STRIKES:
+                self.banned[ip] = now_t + self.BAN_SECONDS
+                self._violations.pop(ip, None)
+                print(f"banned {ip} for {self.BAN_SECONDS}s "
+                      f"({reason}, {len(strikes)} strikes)")
+        peer.close()
+
     def broadcast_peers(self, command: str, payload: bytes) -> None:
         with self.peers_lock:
             for p in self.peers:
@@ -257,6 +291,11 @@ class Node:
 
     def _msg_version(self, peer, payload: bytes) -> None:
         peer.peer_version = net.unpack_version(payload)
+        # self-connection: remote nonce equal to ours means we dialed
+        # ourselves (or a reflection) — drop it
+        if peer.peer_version.get("nonce") == peer.nonce:
+            peer.close()
+            return
         if not peer.handshake_done:
             peer.send("verack")
             if peer.inbound:
@@ -289,7 +328,8 @@ class Node:
         peer.getdata(want)
 
     def _msg_getdata(self, peer, payload: bytes) -> None:
-        for itype, h in net.unpack_inv(payload):
+        # cap items per request — an unbounded wishlist is a bandwidth DoS
+        for itype, h in list(net.unpack_inv(payload))[:1024]:
             if itype in (net.MSG_TX, net.MSG_WITNESS_TX):
                 entry = self.mempool.get(h)
                 if entry:

@@ -153,9 +153,20 @@ def difficulty(bits: int, params) -> float:
 # ---------------------------------------------------------------------------
 # RPC method implementations
 # ---------------------------------------------------------------------------
+# Methods that move keys, mint blocks or reconfigure the node. These are
+# disabled entirely when alphad runs with --no-sensitive-rpc (for nodes
+# exposed to less-trusted local tooling).
+SENSITIVE_METHODS = frozenset({
+    "dumpprivkey", "importprivkey", "encryptwallet", "walletpassphrase",
+    "walletpassphrasechange", "stop", "setpooladdress",
+    "generatetoaddress", "generate",
+})
+
+
 class RPCMethods:
     def __init__(self, node):
         self.node = node
+        self.sensitive_enabled = True
 
     # -- chain ------------------------------------------------------------
     def getblockcount(self):
@@ -1930,12 +1941,26 @@ class RPCMethods:
     # -- mining -------------------------------------------------------------------
     def generatetoaddress(self, nblocks: int, address: str,
                           extranonce: int = 0, maxtries: int = 0):
+        # synchronous PoW grinding — cap per call so one request can't pin
+        # the RPC thread forever on an easy-difficulty chain
+        nblocks = int(nblocks)
+        if nblocks < 1 or nblocks > 1000:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "nblocks must be 1..1000")
+        now_g = __import__("time").time()
+        hits = [t for t in self.__class__._gen_rl
+                if now_g - t < 60]
+        self.__class__._gen_rl = hits
+        if len(hits) >= 6:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "generatetoaddress rate limit (6/min)")
+        hits.append(now_g)
         try:
             spk = script.script_for_address(address, self.node.params)
         except ValueError:
             raise RPCError(RPC_INVALID_ADDRESS_OR_KEY, "invalid address")
         hashes = []
-        for _ in range(int(nblocks)):
+        for _ in range(nblocks):
             block = self.node.generate_block(
                 spk, extranonce=int(extranonce),
                 max_tries=int(maxtries) or None)
@@ -1949,6 +1974,8 @@ class RPCMethods:
     # -- remote/browser mining (getwork) ----------------------------------------
     _work_cache: dict = {}
     _work_rl: dict = {}   # address -> last getwork timestamp (rate limit)
+    _submit_rl: dict = {}  # address -> [submit timestamps] (rate limit)
+    _gen_rl: list = []     # generatetoaddress call timestamps
 
     def getwork(self, address: str, pool: bool = False):
         """Return a block template for external/browser mining.
@@ -2019,6 +2046,23 @@ class RPCMethods:
             raise RPCError(RPC_INVALID_PARAMS, "unknown/expired workid")
         block = entry["block"]
         nonces = nonce if isinstance(nonce, list) else [nonce]
+        # bound per-call work: each nonce costs a sha256d — an unbounded
+        # list is a CPU DoS vector
+        MAX_NONCES_PER_CALL = 8192
+        if len(nonces) > MAX_NONCES_PER_CALL:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           f"too many nonces (max {MAX_NONCES_PER_CALL})")
+        # per-address submit rate limit (shares spam costs hash checks)
+        now_s = __import__("time").time()
+        rl = self.__class__._submit_rl
+        hits = [t for t in rl.get(entry["addr"], []) if now_s - t < 60]
+        if len(hits) >= 30:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "submit rate limit exceeded")
+        hits.append(now_s)
+        rl[entry["addr"]] = hits
+        if len(rl) > 10000:
+            rl.clear()
         shares_accepted = 0
         shares_rejected = 0
         stale = (block.header.prev_hash != self.node.chain.tip.hash)
@@ -2074,8 +2118,9 @@ class RPCMethods:
             "reward": coins(reward_sats),
             "reward_sats": reward_sats,
         })
-        if entry.get("pool"):
-            # distribute the reward pro-rata over this round's shares
+        # credit pool shares ONLY if this block actually became the active
+        # tip — a valid-but-side-chain block must not pay out
+        if entry.get("pool") and self.node.chain.tip.hash == block.hash():
             payout = self.node.pool.on_block(new_height, reward_sats)
             out["pool_payouts"] = len(payout)
             out["pool_total_sats"] = sum(payout.values())
@@ -2453,6 +2498,14 @@ def make_handler(rpc: RPCMethods, auth: str | None = None):
             if not isinstance(params, (list, tuple)):
                 params = [params]
             fn = getattr(rpc, method, None)
+            if (method in SENSITIVE_METHODS
+                    and not getattr(rpc, "sensitive_enabled", True)):
+                err = {"code": RPC_METHOD_NOT_FOUND,
+                       "message": "method disabled on this node "
+                                  "(--no-sensitive-rpc)"}
+                self._reply({"jsonrpc": "2.0", "id": body.get("id"),
+                             "result": None, "error": err})
+                return
             if fn is None or method.startswith("_"):
                 err = {"code": RPC_METHOD_NOT_FOUND,
                        "message": "method not found"}
@@ -2498,8 +2551,10 @@ def make_handler(rpc: RPCMethods, auth: str | None = None):
 
 
 def serve(node, host: str, port: int,
-          auth: str | None = None) -> ThreadingHTTPServer:
+          auth: str | None = None,
+          sensitive: bool = True) -> ThreadingHTTPServer:
     rpc = RPCMethods(node)
+    rpc.sensitive_enabled = bool(sensitive)
     httpd = ThreadingHTTPServer((host, port), make_handler(rpc, auth))
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, daemon=True).start()

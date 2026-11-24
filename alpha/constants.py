@@ -117,6 +117,8 @@ class ChainParams:
     pos_checkpoint_interval: int = 0  # attest every N blocks (0 = off)
     pos_min_bond: int = 0             # minimum bond sats for eligibility
     pos_finality_window: int = 0      # votes accepted this many blocks deep
+    pos_unbonding_delay: int = 0      # stake exitable within N blocks
+                                    # doesn't count toward voting weight
 
     @property
     def pow_interval(self) -> int:
@@ -161,6 +163,7 @@ MAINNET = ChainParams(
     pos_checkpoint_interval=720,       # ~24 h at 120 s blocks (proposed)
     pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
     pos_finality_window=10000,
+    pos_unbonding_delay=100,
 )
 
 # ---------------------------------------------------------------------------
@@ -188,6 +191,7 @@ REGTEST = ChainParams(
     pos_checkpoint_interval=10,        # fast checkpoints for regtest
     pos_min_bond=1,                    # 1 sat — regtest permissive
     pos_finality_window=200,
+    pos_unbonding_delay=5,
 )
 
 # ---------------------------------------------------------------------------
@@ -214,6 +218,7 @@ TESTNET = ChainParams(
     pos_checkpoint_interval=100,
     pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
     pos_finality_window=2000,
+    pos_unbonding_delay=100,           # ~3.3 h at 120 s blocks
 )
 
 NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST}

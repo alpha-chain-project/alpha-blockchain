@@ -209,6 +209,10 @@ class StratumSession:
                 if not data:
                     break
                 self.buf += data
+                # memory-DoS guard: a client that never sends '\n' must not
+                # grow the buffer without bound
+                if len(self.buf) > 1024 * 1024:
+                    break
                 while b"\n" in self.buf:
                     line, self.buf = self.buf.split(b"\n", 1)
                     if not line.strip():

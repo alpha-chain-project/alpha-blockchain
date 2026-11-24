@@ -272,10 +272,51 @@ def ecdsa_recover(msg32: bytes, r: int, s: int, recid: int):
         point_mul(s, R), point_neg(point_mul(e, G))))
 
 
+# ---------------------------------------------------------------------------
+# Audited-library fast path (cryptography/OpenSSL) — used for ECDSA verify,
+# the hottest + most security-critical EC operation. Pure-Python fallback
+# below is kept for environments without the package and for recovery math.
+# ---------------------------------------------------------------------------
+def _cryptography_ecdsa_verify(msg32: bytes, sig, pubkey) -> bool | None:
+    """Return True/False via the audited `cryptography` package, or None if
+    the inputs can't be mapped (caller falls back to pure Python)."""
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric import ec, utils as cutils
+        from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
+        from cryptography.hazmat.primitives import hashes
+    except ImportError:
+        return None
+    try:
+        if isinstance(sig, (bytes, bytearray)):
+            r, s = der_decode_sig(bytes(sig), strict=False)
+        else:
+            r, s = sig
+        if not (1 <= r < ORDER_N and 1 <= s < ORDER_N):
+            return False
+        if isinstance(pubkey, (bytes, bytearray)):
+            q = parse_pubkey(bytes(pubkey))
+            q_bytes = serialize_pubkey(q, True)
+        else:
+            q_bytes = serialize_pubkey(pubkey, True)
+        vk = ec.EllipticCurvePublicKey.from_encoded_point(
+            ec.SECP256K1(), q_bytes)
+        vk.verify(cutils.encode_dss_signature(r, s), msg32,
+                  ec.ECDSA(Prehashed(hashes.SHA256())))
+        return True
+    except InvalidSignature:
+        return False
+    except Exception:
+        return None
+
+
 def ecdsa_verify(msg32: bytes, sig, pubkey) -> bool:
     """Verify (r, s) or DER-encoded signature against a point or pubkey bytes."""
     if len(msg32) != 32:
         return False
+    fast = _cryptography_ecdsa_verify(msg32, sig, pubkey)
+    if fast is not None:
+        return fast
     try:
         if isinstance(sig, (bytes, bytearray)):
             r, s = der_decode_sig(bytes(sig), strict=False)
