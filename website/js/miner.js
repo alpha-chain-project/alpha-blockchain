@@ -173,8 +173,10 @@
   function refreshWork() {
     if (!running) return;
     getWork(poolMode, function (w) {
-      if (!w || !w.workid) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
-      if (w.error) { setStatus(w.error.message || w.error); setTimeout(refreshWork, 5000); return; }
+      if (!w) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
+      var msg = w.error && (w.error.message || w.error);
+      if (msg) { setStatus("getwork: " + msg + " — retrying"); setTimeout(refreshWork, 5000); return; }
+      if (!w.workid) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
       loadWork(w);
     });
   }
