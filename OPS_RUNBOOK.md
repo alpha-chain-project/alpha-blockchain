@@ -1,4 +1,31 @@
-# Ops Runbook — Alpha Blockchain (draft, pre-testnet)
+# Ops Runbook — Alpha Blockchain
+
+## Local testnet deployment (verified 2026-11-25)
+
+Two-node local testnet was deployed and verified:
+
+```bash
+python alphad.py --chain test --datadir ./data-test --nobootstrap   # p2p :18333 rpc :18332
+python alphad.py --chain test --datadir ./data-test2 --port 18334 --rpcport 18342 --nobootstrap
+```
+
+Verified live:
+
+- `getblockchaininfo`: chain=test, genesis `088144a2…`, cookie RPC auth OK
+- `getnewaddress`/`getwalletinfo`: wallet auto-created, bech32 `alphat1…` addresses
+- P2P: LAN auto-discovery connected both nodes; `getpeerinfo` shows
+  handshake=true both directions, subver `/Alpha:0.1.0/`
+- `posinfo`: PoS enabled on testnet (checkpoint_interval=100,
+  min_bond=100 ALPHA, unbonding=100 blocks, pool spk live)
+- Backup/restore drill on `data-test`: datadir copied while stopped,
+  restarted on restored dir → identical genesis/height, PoS state loads
+
+**Honest limitation — block production:** testnet PoW is real
+(`pow_limit_bits=0x1D00FFFF`, ~4.3e9 expected hashes/block). Pure-Python
+miner measures ~0.28 MH/s → ~4 h/block CPU-only. Production hashing
+must come from external miners via `--stratum` (vardiff + share
+verification implemented) or GPU/ASIC ports. Regtest remains the
+functional-test network.
 
 ## Secrets rotation (REQUIRED before any public deploy)
 
@@ -49,15 +76,21 @@ python alphad.py --chain regtest --stratum --strataport 8335
 - Pool key WIF: `testnet_pool.key` (gitignored, TESTNET ONLY — rotate
   before mainnet; a fresh mainnet pool keypair must be generated at
   launch and its spk set in MAINNET params).
-- Distribution to validators is an ops process for now: sweep pool UTXOs
-  per the published allocation policy. On-chain distribution is Phase 6e.
+- Reward accounting is on-chain (Phase 6e): pool inflow per finalized
+  checkpoint is journaled and distributed pro-rata to attesting
+  validators in `pos.json`. Actual payout transactions remain an ops
+  process (Phase 6f: on-chain claims).
 
-## Monitoring (TODO Phase 14)
+## Monitoring
 
-- `getblockchaininfo` height advancing at ~120 s/block (mainnet params)
-- `posinfo` finalized tip advancing each checkpoint interval
-- disk usage of blocks.dat; mempool size (`getmempoolinfo`)
-- peer count (`getpeerinfo`/`getconnectioncount`)
+Poll these RPC methods (cookie auth):
+
+- `getblockchaininfo` — height advancing at target spacing; on testnet
+  expect stalls until external hash power connects via stratum
+- `posinfo` — finalized checkpoint tip, `pool_inflow_sats`,
+  `rewards_total_sats`, `inactive_validators`, `slashed`
+- `getmempoolinfo`, `getpeerinfo`/`getconnectioncount` — mempool + peers
+- disk usage of `blocks.dat`; `wallet.json`/`pos.json` backup freshness
 
 ## Incident response (draft)
 
