@@ -24,8 +24,35 @@ Verified live:
 (`pow_limit_bits=0x1D00FFFF`, ~4.3e9 expected hashes/block). Pure-Python
 miner measures ~0.28 MH/s → ~4 h/block CPU-only. Production hashing
 must come from external miners via `--stratum` (vardiff + share
-verification implemented) or GPU/ASIC ports. Regtest remains the
-functional-test network.
+verification implemented; ufw already allows 20335/tcp for it) or
+GPU/ASIC ports. Regtest remains the functional-test network.
+
+## Public testnet deployment (VPS, verified 2026-11-24)
+
+New v2 codebase deployed alongside the legacy mainnet node (untouched):
+
+| Item | Value |
+|---|---|
+| Host | `alphabetin@68.178.163.58` (GoDaddy VPS, Ubuntu, py3.12, `cryptography` 41.0.7) |
+| Code | `~/alpha-v2` (git archive of rebuilt repo, no AUSD) |
+| Datadir | `~/alpha-v2-data-test` (fresh testnet chain) |
+| P2P | `0.0.0.0:20333` — public, ufw-allowed, external handshake verified |
+| RPC | `127.0.0.1:20332` — localhost only, cookie auth (`~/alpha-v2-data-test/.cookie`) |
+| Service | `systemctl --user status alpha-testnet` — enabled, `Restart=always`, linger on (survives reboot) |
+| Logs | `journalctl --user -u alpha-testnet -f` |
+
+Verified: `getblockchaininfo` chain=test genesis `088144a2…` (identical
+to local — deterministic), `posinfo` testnet params live, real P2P
+handshake from local node ↔ VPS across the internet, reconnect after
+service restart.
+
+Domain wiring (later): point e.g. `testnet.alphacoin.network` at the
+VPS, run `alphaweb.py`/explorer against `127.0.0.1:20332` — RPC must
+stay localhost-only; never expose 20332 directly.
+
+**Secrets note:** VPS SSH password was provided in chat and also lives
+in `_vps.py` — rotate the VPS password and delete `_vps.py` before any
+public announcement.
 
 ## Secrets rotation (REQUIRED before any public deploy)
 
