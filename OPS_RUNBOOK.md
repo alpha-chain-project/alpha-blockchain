@@ -50,6 +50,26 @@ Domain wiring (later): point e.g. `testnet.alphacoin.network` at the
 VPS, run `alphaweb.py`/explorer against `127.0.0.1:20332` — RPC must
 stay localhost-only; never expose 20332 directly.
 
+## Stratum mining (verified 2026-11-24)
+
+- VPS testnet runs `--stratum --strataport 20335` (in the systemd unit).
+  Auth = `mining.authorize` password = contents of
+  `~/alpha-v2-data-test/stratum.secret` (auto-generated, 0600) or
+  `ALPHA_STRATUM_SECRET` env. Payout = miner's ALPHA address.
+- **E2E verified on regtest**: `stratum_miner.py` against a local
+  regtest node + stratum found and submitted real blocks (~229 in 60 s
+  at trivial difficulty) — subscribe/authorize/notify/submit/block
+  acceptance all work.
+- **Known infra issue**: external TCP to `:20335` completes handshake
+  but data packets never arrive (tcpdump-verified; localhost and
+  hairpin/NAT-loopback work fine; `:20333` P2P passes data externally).
+  Edge firewall (GoDaddy panel or upstream) appears to filter `:20335`
+  data — check the GoDaddy firewall rules for the VPS and allow
+  20335/tcp, or pick another edge-open port. Until then external
+  miners cannot reach stratum; the server itself is healthy.
+- Client: `python stratum_miner.py --host <vps> --port 20335
+  --address <alpha-address> --password <stratum.secret>`
+
 **Secrets note:** VPS SSH password was provided in chat and also lives
 in `_vps.py` — rotate the VPS password and delete `_vps.py` before any
 public announcement.
