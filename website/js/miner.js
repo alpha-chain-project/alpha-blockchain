@@ -206,11 +206,16 @@
           shareN.push(nonce);
       }
       if (winners.length) {
-        submitNonces(winners, function () { refreshWork(); });
-        nonce = end;                  // skip rest of chunk, new work incoming
+        // one verified block nonce is enough — the server submits the
+        // block on the first target-meeting nonce; cap keeps the GET
+        // URL small (easy targets yield thousands of winners/chunk)
+        submitNonces(winners.slice(0, 100), function () { refreshWork(); });
+        work = null;                 // wait for fresh template, don't hash dead workid
+        nonce = 0;
       }
       if (shareN.length) {
-        shareBatch = shareBatch.concat(shareN);
+        shareBatch = shareBatch.concat(shareN.slice(0, 400));
+        if (shareBatch.length > 2000) shareBatch = shareBatch.slice(-1000);
         if (shareBatch.length >= 400) {
           var batch = shareBatch.splice(0, 400);
           submitNonces(batch);
