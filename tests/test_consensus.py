@@ -261,5 +261,71 @@ class TestSupplyInvariant(unittest.TestCase):
             mempool.accept(tx)
 
 
+class TestMempoolCap(unittest.TestCase):
+    def setUp(self):
+        self.chain = chain()
+        self.key = WalletKey(70)
+        mine(self.chain, self.key, 260)
+
+    def _coins(self, n):
+        out = []
+        for (txid, o), c in self.chain.utxo.items():
+            if (c.txout.script_pubkey == self.key.script_p2wpkh
+                    and self.chain.height - c.height >= 100):
+                out.append((txid, o, c.txout.value))
+                if len(out) == n:
+                    break
+        return out
+
+    def _spend(self, txid, o, value, fee):
+        tx = Transaction(version=2,
+                         vin=[TxIn(prevout=OutPoint(txid, o))],
+                         vout=[TxOut(value - fee,
+                                     self.key.script_p2wpkh)],
+                         locktime=0)
+        code = script.script_p2pkh(self.key.pubkey_hash)
+        sighash = tx.signature_hash_v0(code, 0, value, 1)
+        sig = crypto.ecdsa_sign_der(sighash, self.key.priv) + b"\x01"
+        tx.vin[0].witness = [sig, self.key.pubkey]
+        return tx
+
+    def test_evicts_lowest_feerate_then_rejects_worse(self):
+        from alpha.mempool import MempoolError
+        mp = Mempool(self.chain, max_entries=3)
+        coins = self._coins(5)
+        fees = [1000, 2000, 4000, 8000, 16000]
+        txs = [self._spend(*c, fee=f) for c, f in zip(coins, fees)]
+        for tx in txs[:3]:
+            mp.accept(tx)
+        self.assertEqual(len(mp.txs), 3)
+        # higher-feerate newcomer evicts the lowest resident
+        mp.accept(txs[3])
+        self.assertNotIn(txs[0].txid(), mp.txs)
+        self.assertIn(txs[3].txid(), mp.txs)
+        # a newcomer worse than every resident is rejected when full
+        with self.assertRaises(MempoolError):
+            mp.accept(self._spend(*coins[4], fee=500))
+        # best newcomer still gets in, evicting next-worst
+        mp.accept(txs[4])
+        self.assertNotIn(txs[1].txid(), mp.txs)
+        self.assertEqual(len(mp.txs), 3)
+
+    def test_cannot_evict_ancestor_of_newcomer(self):
+        """A chain of dependent spends filling the mempool must reject
+        the next dependent tx rather than orphan it."""
+        from alpha.mempool import MempoolError
+        mp = Mempool(self.chain, max_entries=3)
+        txid, o, val = self._coins(1)[0]
+        prev_txid, prev_o, prev_val = txid, o, val
+        for fee in (1000, 2000, 4000):
+            tx = self._spend(prev_txid, prev_o, prev_val, fee)
+            mp.accept(tx)
+            prev_txid, prev_o = tx.txid(), 0
+            prev_val = tx.vout[0].value
+        # next tx in the chain would need its parent evicted — refuse
+        with self.assertRaises(MempoolError):
+            mp.accept(self._spend(prev_txid, prev_o, prev_val, 8000))
+
+
 if __name__ == "__main__":
     unittest.main()

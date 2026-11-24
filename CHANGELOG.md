@@ -246,6 +246,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Verified: genesis parity, `posinfo`, real cross-internet P2P
   handshake, re-connect after restart. See OPS_RUNBOOK.md.
 
+### Phase 8 cont. — auditor engagement + mempool hardening (2026-11-25)
+- `AUDITOR_BRIEF.md` — self-contained engagement package for an
+  external security firm (scope, params, test evidence, known
+  limitations, repro commands, deliverables).
+- `alpha/mempool.py`: **capacity cap + eviction** — previously
+  unbounded (memory-DoS vector). `max_entries=50_000`; on full,
+  lowest-feerate residents evicted, newcomer must beat best safe
+  victim's feerate; ancestors of the newcomer (and txs whose
+  descendants intersect them) never evicted; `_remove` cascades.
+  Policy-only — consensus untouched.
+- `alpha/crypto.py`: `_cryptography_ecdsa_sign` — RFC6979 nonce still
+  ours, `k*G` delegated to OpenSSL. Signatures **bit-identical** to
+  pure-Python path; ~20 → ~886 signs/s (wallet/service signing).
+- `tools/bench.py`: + `bench_mempool` (accept throughput, ~1,388
+  signed txs/s measured). `PERFORMANCE_BENCHMARK_REPORT.md` updated.
+- Tests: +2 mempool-cap cases. Suite: **118/118** (1 skip).
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

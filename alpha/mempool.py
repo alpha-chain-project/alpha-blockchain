@@ -29,11 +29,16 @@ class MempoolEntry:
         return self.fee / max(1, self.tx.vsize())
 
 
+MAX_MEMPOOL_TXS = 50_000   # policy cap — eviction is lowest-feerate first
+
+
 class Mempool:
-    def __init__(self, chain: Blockchain):
+    def __init__(self, chain: Blockchain,
+                 max_entries: int = MAX_MEMPOOL_TXS):
         self.chain = chain
         self.txs: dict[bytes, MempoolEntry] = {}          # txid -> entry
         self.spends: dict[tuple, bytes] = {}              # outpoint -> txid
+        self.max_entries = max_entries
         self.lock = threading.RLock()
 
     def __len__(self):
@@ -153,10 +158,38 @@ class Mempool:
             for old_txid in conflicts:
                 self._remove(old_txid)
 
+            # capacity: evict lowest-feerate residents when full —
+            # never ancestors of the newcomer (would orphan it).
+            if len(self.txs) >= self.max_entries:
+                self._evict_for(tx, fee)
+
             self.txs[txid] = MempoolEntry(tx, fee, now())
             for txin in tx.vin:
                 self.spends[txin.prevout.key()] = txid
             return fee
+
+    def _evict_for(self, tx: Transaction, fee: int) -> None:
+        """Make room for `tx` when the mempool is at capacity.
+
+        Evicts lowest-feerate entries, skipping any tx that is an
+        ancestor of the newcomer OR has a descendant that is (evicting
+        those would orphan the newcomer's inputs). The newcomer must
+        beat the best safe victim's feerate. Rare path — O(n·d) scans
+        are acceptable at the 50k policy cap."""
+        new_rate = fee / max(1, tx.vsize())
+        anc = self._ancestors(tx)
+        while len(self.txs) >= self.max_entries:
+            best = None
+            for tid, e in self.txs.items():
+                if tid in anc or (best is not None
+                                  and e.fee_rate >= best[1].fee_rate):
+                    continue
+                if self._descendants_of(tid) & anc:
+                    continue
+                best = (tid, e)
+            if best is None or new_rate <= best[1].fee_rate:
+                raise MempoolError("mempool full")
+            self._remove(best[0])
 
     def _check_rbf(self, new_tx: Transaction, conflicts: set) -> int:
         """Basic BIP125: conflicts must signal RBF. Returns their total fee."""

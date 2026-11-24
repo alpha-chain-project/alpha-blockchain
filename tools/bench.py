@@ -60,11 +60,50 @@ def bench_script(n=2000):
     return n / (time.perf_counter() - t0)
 
 
+def bench_mempool(n_coins=150):
+    """Mempool accept throughput: mine enough blocks for mature coins,
+    then sign+accept one spend per coin (full script-verify path)."""
+    from alpha.mempool import Mempool
+    from alpha.transaction import OutPoint, Transaction, TxIn, TxOut
+    chain = Blockchain(constants.REGTEST)
+    key = WalletKey(7)
+    for _ in range(260):
+        b = miner.create_block_template(chain, None, key.script_p2wpkh)
+        assert miner.mine_block(b, chain.params.pow_limit_bits)
+        chain.add_block(b)
+    mp = Mempool(chain)
+    coins = [(txid, n, c.txout.value)
+             for (txid, n), c in chain.utxo.items()
+             if c.txout.script_pubkey == key.script_p2wpkh
+             and chain.height - c.height >= 100][:n_coins]
+    code = script.script_p2pkh(key.pubkey_hash)
+    # Pre-build + sign all txs BEFORE the timed region — pure-Python
+    # ECDSA signing (~50 ms/sig) would otherwise dominate and hide the
+    # mempool accept cost being measured.
+    txs = []
+    for txid, n, val in coins:
+        tx = Transaction(version=2,
+                         vin=[TxIn(prevout=OutPoint(txid, n))],
+                         vout=[TxOut(val - 1000, key.script_p2wpkh)],
+                         locktime=0)
+        sighash = tx.signature_hash_v0(code, 0, val, 1)
+        sig = crypto.ecdsa_sign_der(sighash, key.priv) + b"\x01"
+        tx.vin[0].witness = [sig, key.pubkey]
+        txs.append(tx)
+    t0 = time.perf_counter()
+    for tx in txs:
+        mp.accept(tx)
+    dt = time.perf_counter() - t0
+    return len(txs) / dt, len(mp.txs)
+
+
 def main():
     bps, h = bench_blocks()
     print(f"block connect+validate+mine : {bps:8.1f} blocks/s  (tip {h})")
     print(f"ECDSA verify                : {bench_ecdsa():8.1f} ops/s")
     print(f"script eval (2 ops)         : {bench_script():8.1f} evals/s")
+    mrate, msize = bench_mempool()
+    print(f"mempool accept (signed tx)  : {mrate:8.1f} txs/s  ({msize} resident)")
 
 
 if __name__ == "__main__":
