@@ -310,6 +310,60 @@ class TestMempoolCap(unittest.TestCase):
         self.assertNotIn(txs[1].txid(), mp.txs)
         self.assertEqual(len(mp.txs), 3)
 
+    def test_ancestor_limit_rejects_26_deep_chain(self):
+        """Package policy: >25 unconfirmed ancestors is refused."""
+        from alpha.mempool import MempoolError
+        mp = Mempool(self.chain)
+        txid, o, val = self._coins(1)[0]
+        prev_txid, prev_o, prev_val = txid, o, val
+        depth = 0
+        try:
+            for _ in range(30):
+                tx = self._spend(prev_txid, prev_o, prev_val, 500)
+                mp.accept(tx)
+                depth += 1
+                prev_txid, prev_o = tx.txid(), 0
+                prev_val = tx.vout[0].value
+        except MempoolError as e:
+            self.assertIn("ancestors", str(e))
+        self.assertEqual(depth, 25)
+
+    def test_descendant_limit_rejects_26th_child(self):
+        """A parent may have at most 25 unconfirmed descendants."""
+        from alpha.mempool import MempoolError
+        mp = Mempool(self.chain)
+        txid, o, val = self._coins(1)[0]
+        # parent tx with 30 small outputs back to our key
+        parent = Transaction(
+            version=2,
+            vin=[TxIn(prevout=OutPoint(txid, o))],
+            vout=[TxOut(10_000, self.key.script_p2wpkh) for _ in range(30)]
+                  + [TxOut(val - 300_000, self.key.script_p2wpkh)],
+            locktime=0)
+        code = script.script_p2pkh(self.key.pubkey_hash)
+        sighash = parent.signature_hash_v0(code, 0, val, 1)
+        sig = crypto.ecdsa_sign_der(sighash, self.key.priv) + b"\x01"
+        parent.vin[0].witness = [sig, self.key.pubkey]
+        mp.accept(parent)
+        ptxid = parent.txid()
+        accepted = 0
+        for i in range(30):
+            child = Transaction(
+                version=2,
+                vin=[TxIn(prevout=OutPoint(ptxid, i))],
+                vout=[TxOut(9_000, self.key.script_p2wpkh)],
+                locktime=0)
+            sighash = child.signature_hash_v0(code, 0, 10_000, 1)
+            sig = crypto.ecdsa_sign_der(sighash, self.key.priv) + b"\x01"
+            child.vin[0].witness = [sig, self.key.pubkey]
+            try:
+                mp.accept(child)
+                accepted += 1
+            except MempoolError as e:
+                self.assertIn("descendants", str(e))
+                break
+        self.assertEqual(accepted, 25)
+
     def test_cannot_evict_ancestor_of_newcomer(self):
         """A chain of dependent spends filling the mempool must reject
         the next dependent tx rather than orphan it."""

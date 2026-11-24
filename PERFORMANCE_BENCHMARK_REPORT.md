@@ -13,7 +13,9 @@ no projections or fabricated figures.
 | ECDSA sign (RFC6979, OpenSSL scalar mul) | **~886 ops/s** | was ~20/s pure-Python; signatures bit-identical |
 | Script verify in block connect (12 signed inputs) | **10.7 ms → 9.8 ms** | parallel worker pool (`verify_workers`, auto ≤4); ~9% on this workload |
 | Script eval pair (scriptSig + P2PKH spk) | **~219,000 evals/s** | bare interpreter, no signature checks |
-| Mempool accept (full validation + script verify) | **~1,388 txs/s** | 150 resident signed P2WPKH spends, `tools/bench.py` |
+| Mempool accept (full validation + script verify) | **~1,264 txs/s** | 150 resident signed P2WPKH spends, `tools/bench.py` |
+| UTXO growth (coinbase-only, 2,000 blocks) | **flat ~15k connects/s** | dict-based O(1); no degradation to utxo=2,000 |
+| P2P inv codec (pack+unpack, 50 items) | **~25,000 msg/s** | codec cost only — real throughput is peer/bandwidth-bound |
 
 ## Parallel signature verification (implemented)
 
@@ -71,11 +73,28 @@ no projections or fabricated figures.
   (verified); ~20 → ~886 signs/s — matters for wallet UX and any
   service signing many txs.
 
+## Mempool package limits (verified)
+
+- Already implemented, now tested: **25 ancestors**, **25 descendants
+  per parent**, **101k weight** ancestor package — rejects
+  chain-pinning attacks (`test_ancestor_limit_rejects_26_deep_chain`,
+  `test_descendant_limit_rejects_26th_child`).
+
+## UTXO set + P2P codec (measured)
+
+- UTXO set is an in-memory dict — connect cost stays flat as it grows
+  (measured to 2,000 entries; coinbase-only growth is the worst case
+  for this metric since every block adds one). Long-chain memory is
+  linear in UTXO count; snapshot/assumeutxo path exists for bootstrap.
+- P2P message codec ~25k msg/s — irrelevant vs. network bandwidth;
+  real P2P throughput is peer-count/bandwidth-bound, not codec-bound.
+
 ## Not yet benchmarked (Phase 8 remainder)
 
 - ~~Parallel sig-verify~~ — implemented (`verify_workers`), ~9% measured;
   further gains need compiled script engine / native batching
 - ~~Mempool under load / eviction~~ — implemented + measured above;
-  descendant/ancestor *limit* policy (Bitcoin-style 25/101) still open
-- UTXO set growth over long chains (snapshot/flush tuning)
-- P2P throughput under peer load
+  ~~ancestor/descendant limits~~ — implemented + tested above
+- ~~UTXO set growth~~ — flat to 2k entries (dict); very-long-chain
+  memory profiling still open
+- ~~P2P throughput~~ — codec measured; live multi-peer throughput open

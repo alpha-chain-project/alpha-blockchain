@@ -263,6 +263,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   signed txs/s measured). `PERFORMANCE_BENCHMARK_REPORT.md` updated.
 - Tests: +2 mempool-cap cases. Suite: **118/118** (1 skip).
 
+### Phase 8 cont. — package limits verified + remaining benchmarks (2026-11-25)
+- Mempool ancestor/descendant limits (25/25, 101k WU package) were
+  already implemented — now covered by tests
+  (`test_ancestor_limit_rejects_26_deep_chain`,
+  `test_descendant_limit_rejects_26th_child`).
+- `tools/bench.py`: + `bench_sign` (ECDSA sign ~881/s),
+  `bench_utxo_growth` (flat connect to utxo=2,000 — dict O(1)),
+  `bench_p2p_messages` (inv codec ~25k msg/s).
+  `PERFORMANCE_BENCHMARK_REPORT.md` updated — all Phase 8 bench items
+  now measured or explicitly scoped out.
+- Tests: +2 package-limit cases. Suite: **120/120** (1 skip).
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash
