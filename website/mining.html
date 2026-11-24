@@ -48,6 +48,17 @@ generatetoaddress 1 alpha1…</pre>
     <input id="mine-address" type="text" placeholder="alphart1… payout address"
       style="flex:1;min-width:280px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg-1);color:var(--ink)">
     <label style="font-size:13px;color:var(--ink-dim)">
+      Threads:
+      <select id="mine-threads" style="background:var(--bg-1);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="4" selected>4</option>
+        <option value="6">6</option>
+        <option value="8">8</option>
+        <option value="all">All cores</option>
+      </select>
+    </label>
+    <label style="font-size:13px;color:var(--ink-dim)">
       <input type="checkbox" id="mine-pool"> pool shares
     </label>
     <button id="mine-start" class="btn btn-primary" style="padding:10px 22px">Start</button>

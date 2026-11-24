@@ -1,12 +1,11 @@
-/* Alpha browser miner — SHA-256d via getwork/submitwork.
-   Hashes header[0:76] + nonce(4B LE), compares sha256d digest
-   (display order) against the block target, submits winning
-   nonces. Pool mode additionally batches nonces meeting
-   pool_target as shares. */
+/* Alpha browser miner — orchestrator.
+   Spawns N Web Workers (js/miner-worker.js) that grind SHA-256d
+   on separate threads; this file handles getwork/submitwork,
+   stats and throttled share/block submission. */
 (function () {
   "use strict";
 
-  // ---- SHA-256 core (operates on 64-byte blocks, big-endian words) ----
+  // ---- SHA-256 core (kept for selfTest) ----
   var K = [
     0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -21,7 +20,6 @@
 
   function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
 
-  // compress one 64-byte block into state (8 words, mutated)
   function compress(state, blk, off) {
     var w = new Array(64);
     for (var i = 0; i < 16; i++)
@@ -59,7 +57,6 @@
     return out;
   }
 
-  // general sha256 for arbitrary-length input (self-test + tooling)
   function sha256Bytes(input) {
     var bitLen = input.length * 8;
     var padLen = (((input.length + 8) >> 6) << 6) + 64 - input.length;
@@ -73,69 +70,11 @@
     return stateToBytes(st);
   }
 
-  // sha256 of a 32-byte input (always fits one padded block)
-  function sha256_32(input) {
-    var blk = new Uint8Array(64);
-    blk.set(input, 0);
-    blk[32] = 0x80;
-    blk[62] = 0x01;              // bit length = 256
-    var st = H0.slice();
-    compress(st, blk, 0);
-    return stateToBytes(st);
-  }
-
-  function hexToBytes(hex) {
-    var out = new Uint8Array(hex.length / 2);
-    for (var i = 0; i < out.length; i++)
-      out[i] = parseInt(hex.substr(i*2, 2), 16);
-    return out;
-  }
-
   // ---- miner state ----
-  var running = false, work = null, midstate = null, block2 = null;
-  var nonce = 0, hashes = 0, t0 = 0;
+  var running = false, work = null, poolMode = false;
+  var workers = [], hashes = 0, t0 = 0;
   var sharesOk = 0, sharesBad = 0, blocksFound = 0;
-  var shareBatch = [];           // pool mode: nonces meeting pool_target
-  var targetBytes = null, poolTargetBytes = null;
-
-  function cmpLE(a, b) {         // a,b Uint8Array big-endian, return a<=b
-    for (var i = 0; i < 32; i++) {
-      if (a[i] !== b[i]) return a[i] < b[i];
-    }
-    return true;
-  }
-
-  function loadWork(w) {
-    var hdr = hexToBytes(w.data);          // 76 bytes
-    // midstate = sha256 state after header[0:64]
-    midstate = H0.slice();
-    compress(midstate, hdr, 0);
-    // second block: header[64:80] (16B) + nonce at +12, pad to 64B
-    block2 = new Uint8Array(64);
-    block2.set(hdr.subarray(64, 76), 0);   // bytes 64..75
-    // bytes 76..79 = nonce LE
-    // byte 16 = 0x80, bytes 57..63 = bitlen 640 BE
-    block2[16] = 0x80;
-    block2[62] = 0x02; block2[63] = 0x80;  // 640 = 0x280
-    targetBytes = hexToBytes(w.target);
-    poolTargetBytes = w.pool_target ? hexToBytes(w.pool_target) : null;
-    nonce = 0;
-    work = w;
-  }
-
-  // hash one nonce; returns display-order digest (32B)
-  function hashNonce(n) {
-    block2[12] = n & 255; block2[13] = (n >>> 8) & 255;
-    block2[14] = (n >>> 16) & 255; block2[15] = (n >>> 24) & 255;
-    var st = midstate.slice();
-    compress(st, block2, 0);              // inner sha256 -> h1 bytes
-    var h1 = stateToBytes(st);
-    var h2 = sha256_32(h1);               // outer sha256
-    // display order = reversed
-    var disp = new Uint8Array(32);
-    for (var i = 0; i < 32; i++) disp[i] = h2[31 - i];
-    return disp;
-  }
+  var pendingBlocks = [], shareBatch = [], drainTimer = null;
 
   function api(path, cb) {
     fetch("/api/" + path).then(function (r) { return r.json(); })
@@ -165,14 +104,15 @@
         blocksFound++;
         setStatus("BLOCK FOUND! height " + r.height + " " +
                   r.hash.slice(0, 16) + "… reward " + r.reward + " ALPHA");
+        work = null;               // template consumed — fetch a new one
+        refreshWork();
       } else if (r.stale) {
+        work = null;
         refreshWork();
       }
       if (cb) cb(r);
     });
   }
-
-  var poolMode = false;
 
   function refreshWork() {
     if (!running) return;
@@ -180,57 +120,75 @@
       if (!w) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
       var msg = w.error && (w.error.message || w.error);
       if (msg) {
-        // rate limits: node allows 1 template / 5s, alphaweb 12 / min —
-        // back off longer than the limit window to avoid retry storms
         var wait = /rate limited/i.test(String(msg)) ? 11000 : 5000;
         setStatus("getwork: " + msg + " — retrying in " + (wait/1000) + "s");
         setTimeout(refreshWork, wait);
         return;
       }
       if (!w.workid) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
-      loadWork(w);
+      work = w;
       setStatus("Mining — height " + w.height +
-                (poolMode ? " (pool shares)" : " (solo)"));
-      tick();
+                (poolMode ? " (pool shares)" : " (solo)") +
+                " — " + workers.length + " thread(s)");
+      broadcastWork();
     });
   }
 
-  var ticking = false;
-  function tick() {
-    if (!running || ticking) return;
-    ticking = true;
-    (function loop() {
-      if (!running) { ticking = false; return; }
-      if (!work) { setTimeout(loop, 200); return; }   // work still loading
-      var CHUNK = 100000;
-      var end = nonce + CHUNK;
-      var winners = [], shareN = [];
-      for (; nonce < end; nonce++) {
-        var d = hashNonce(nonce);
-        hashes++;
-        if (cmpLE(d, targetBytes)) winners.push(nonce);
-        else if (poolMode && poolTargetBytes && cmpLE(d, poolTargetBytes))
-          shareN.push(nonce);
-      }
-      if (winners.length) {
-        // one verified block nonce is enough — the server submits the
-        // block on the first target-meeting nonce; cap keeps the GET
-        // URL small (easy targets yield thousands of winners/chunk)
-        submitNonces(winners.slice(0, 100), function () { refreshWork(); });
-        work = null;                 // wait for fresh template, don't hash dead workid
-        nonce = 0;
-      }
-      if (shareN.length) {
-        shareBatch = shareBatch.concat(shareN.slice(0, 400));
-        if (shareBatch.length > 2000) shareBatch = shareBatch.slice(-1000);
-        if (shareBatch.length >= 400) {
-          var batch = shareBatch.splice(0, 400);
-          submitNonces(batch);
-        }
-      }
-      renderStats();
-      setTimeout(loop, 0);
-    })();
+  function broadcastWork() {
+    if (!work) return;
+    workers.forEach(function (wk, i) {
+      wk.postMessage({ cmd: "work", data: work.data, target: work.target,
+                       poolTarget: work.pool_target || null,
+                       tid: i, stride: workers.length });
+    });
+    workers.forEach(function (wk) { wk.postMessage({ cmd: "go" }); });
+  }
+
+  function onWorkerMsg(m) {
+    hashes += m.hashes || 0;
+    if (m.winners && m.winners.length) {
+      for (var i = 0; i < m.winners.length; i++)
+        if (pendingBlocks.length < 2000) pendingBlocks.push(m.winners[i]);
+    }
+    if (m.shares && m.shares.length) {
+      for (i = 0; i < m.shares.length; i++)
+        if (shareBatch.length < 4000) shareBatch.push(m.shares[i]);
+    }
+    renderStats();
+  }
+
+  // throttle submissions: node allows ~30 submits/min per address,
+  // easy targets produce winners every chunk — drain on a timer
+  function drain() {
+    if (!running) return;
+    if (work && pendingBlocks.length) {
+      submitNonces(pendingBlocks.splice(0, 100));
+    }
+    if (work && shareBatch.length >= 400) {
+      submitNonces(shareBatch.splice(0, 400));
+    }
+  }
+
+  function spawnWorkers(n) {
+    killWorkers();
+    for (var i = 0; i < n; i++) {
+      var w = new Worker("js/miner-worker.js");
+      w.onmessage = function (e) { onWorkerMsg(e.data); };
+      workers.push(w);
+    }
+  }
+
+  function killWorkers() {
+    workers.forEach(function (w) { w.terminate(); });
+    workers = [];
+  }
+
+  function threadCount() {
+    var sel = document.getElementById("mine-threads");
+    if (!sel) return 1;
+    var v = sel.value;
+    if (v === "all") return Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4)));
+    return parseInt(v, 10) || 1;
   }
 
   function renderStats() {
@@ -242,6 +200,7 @@
                         rate >= 1e3 ? (rate/1e3).toFixed(1)+" kH/s" :
                         rate.toFixed(0)+" H/s") + "</b> &nbsp;" +
       "Hashes: " + hashes.toLocaleString() + " &nbsp;" +
+      "Threads: " + workers.length + " &nbsp;" +
       "Shares: " + sharesOk + " ok / " + sharesBad + " rej &nbsp;" +
       "Blocks: " + blocksFound +
       (work ? " &nbsp; Height: " + work.height : "");
@@ -254,30 +213,35 @@
 
   window.AlphaMiner = {
     start: function (pool) {
+      if (running) return;
       poolMode = !!pool;
       running = true;
       hashes = 0; sharesOk = 0; sharesBad = 0; blocksFound = 0;
-      shareBatch = []; t0 = Date.now();
+      pendingBlocks = []; shareBatch = [];
+      t0 = Date.now();
+      spawnWorkers(threadCount());
+      drainTimer = setInterval(drain, 2500);
       setStatus("Fetching work…");
       refreshWork();
-      tick();
     },
     stop: function () {
       running = false;
-      if (shareBatch.length && work)
-        submitNonces(shareBatch.splice(0, shareBatch.length));
+      if (drainTimer) { clearInterval(drainTimer); drainTimer = null; }
+      if (work && pendingBlocks.length) submitNonces(pendingBlocks.splice(0, 100));
+      if (work && shareBatch.length) submitNonces(shareBatch.splice(0, 400));
+      killWorkers();
+      work = null;
       setStatus("Stopped.");
       renderStats();
     },
     isRunning: function () { return running; },
-    // verify sha256d against FIPS vectors; returns true/false
+    // verify sha256 against FIPS vectors; returns true/false
     selfTest: function () {
       var abc = sha256Bytes(new Uint8Array([0x61, 0x62, 0x63]));
       var want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
       var got = "";
       for (var i = 0; i < 32; i++) got += ("0" + abc[i].toString(16)).slice(-2);
       if (got !== want) return false;
-      // sha256d("") = 5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456
       var d = sha256Bytes(sha256Bytes(new Uint8Array(0)));
       got = "";
       for (i = 0; i < 32; i++) got += ("0" + d[i].toString(16)).slice(-2);
