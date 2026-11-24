@@ -51,15 +51,42 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
    networks; quorum math with committees needs adversarial review.
 5. Custom-crypto fallbacks (secp256k1 verify, AES) remain as backup —
    audited-library-only mode is the mainnet requirement.
-6. Long-range attack / checkpoint-sync policy for fresh nodes is
-   unspecified.
+6. Long-range recovery — policy now SPECIFIED (see §LRP below); fresh
+   nodes must not trust pos.json snapshots without checkpoint
+   verification.
 7. Delegation is implemented (delegate gets weight + slash risk,
    funder keeps funds); validator key rotation and an unbonding-
    withdrawal queue beyond CLTV expiry are NOT implemented.
 8. P2P eclipse/Sybil resistance is partial (rate limits + bans, no
    AS-map or peer diversity scoring yet).
 
-## Test inventory (all passing — 97 tests, 1 skip)
+## §LRP — Long-range recovery policy (specified)
+
+Threat: an attacker feeds a fresh node an alternate chain with forged
+finalized checkpoints, then the node rejects the honest chain.
+
+Rules for node operators and implementers:
+
+1. **Full sync from genesis is the only trustless path.** PoW + script
+   validation makes forged history computationally infeasible; PoS
+   finality on top only strengthens it.
+2. **Snapshot/bootstrap sync** (`BOOTSTRAP_URL`, datadir copy) is a
+   *trusted-source* convenience, NOT trustless. After loading a
+   snapshot the node MUST verify `pos.json` finalized checkpoints
+   against at least two independent peers (`posfinality` /
+   `getblockchaininfo` comparison) before relying on finality for
+   wallet or exchange decisions.
+3. `pos.json` is journaled state, not consensus — it is rebuilt by
+   replaying blocks on startup. A tampered pos.json cannot create
+   invalid blocks; worst case it misleads local reporting until the
+   next finalized checkpoint corrects it.
+4. Exchanges/custodians SHOULD wait for N confirmations AND require
+   the checkpoint to appear in finalized set from ≥2 peers before
+   crediting deposits.
+5. Hardcoded checkpoint lists (Bitcoin-style) are a future hardening
+   option if snapshot sync becomes the default path.
+
+## Test inventory (all passing — 116 tests, 1 skip)
 
 - `test_consensus.py` — subsidy/issuance/retarget/multisig/money rules
 - `test_reorg.py` — UTXO reorg correctness, exact 21M emission
@@ -71,7 +98,8 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
   delegation, bond seizure (owner/thief/pool/pre-post slash, mixed
   spends), reward split enforcement, confiscation accounting,
   reward claims (valid/exceeds/unfunded/wrong-dest/bad-sig/slashed/
-  reorg-restore)
+  reorg-restore), key rotation (weight/rewards/delegation transfer,
+  bad-sig/existing/slashed rejection, reorg restore)
 - `test_pool.py`, `test_wallet_encryption.py`, others — pool shares,
   wallet crypto round-trips
 

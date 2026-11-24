@@ -214,6 +214,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   key rotation + long-range recovery policy still open.
 - Tests: test_pos 38 (+7 claim cases). Suite: **109/109**.
 
+### Phase 6f (cont.) — key rotation + long-range policy (2026-11-24)
+- `alpha/pos.py`: **OP_ROTATE (0x05)** — old key signs rotation to a
+  fresh pubkey (`ROTATE_DOMAIN` digest). Journaled `rotate`/`rotdeleg`
+  ops: old record → inactive + `rotated_to`; new record inherits the
+  effective `bond_pkh` so self-bonded weight follows; accrued rewards
+  move to the new key; delegated POSBOND positions re-delegate.
+  Lenient like registration (bad sig/existing pubkey/slashed → ignored).
+- `_bond_pkh()` effective-pkh lookups wired through weight, quorum,
+  seizure (`is_slashed_pkh`), confiscation and validator listings.
+- Long-range recovery policy SPECIFIED in `AUDIT_READINESS.md §LRP`:
+  genesis sync is the only trustless path; snapshot/bootstrap sync is
+  trusted-source and requires out-of-band finalized-checkpoint
+  verification; pos.json is journaled state rebuilt by replay.
+- Tests: test_pos 45 (+7 rotation). Suite: **116/116**.
+
 ### Ops — public testnet on VPS (2026-11-24)
 - v2 codebase deployed to `alphabetin@68.178.163.58:~/alpha-v2`,
   testnet node on P2P `:20333` (public, ufw-open) + RPC `127.0.0.1:20332`

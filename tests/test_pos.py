@@ -785,5 +785,110 @@ class TestRewardClaims(PosFixture):
         self.assertEqual(self.pos.claimed_sats, 0)
 
 
+class TestKeyRotation(PosFixture):
+    """Validator key rotation (OP_ROTATE, Phase 6f)."""
+
+    POOL_KEY = WalletKey(77)
+    PARAMS = replace(constants.REGTEST,
+                     validator_pool_spk=POOL_KEY.script_p2pkh)
+
+    def _pub(self, key):
+        return crypto.serialize_pubkey(key.pubkey_point, True)
+
+    def _rotate_tx(self, old_key, new_key, payload=None):
+        (ck, coin), = mature_coinbases(
+            self.chain, self.funder.script_p2pkh)[:1]
+        if payload is None:
+            payload = pos.encode_rotate(
+                old_key.priv, self.chain.params, self._pub(new_key))
+        tx = sign_tx(ck[0], ck[1], [
+            (script.script_op_return(payload), 0),
+            (script.script_p2pkh(self.funder.pubkey_hash),
+             coin.txout.value - FEE),
+        ], self.funder)
+        return self._mine_block_txs([tx], FEE)
+
+    def test_rotation_transfers_weight_and_identity(self):
+        new_key = WalletKey(44)
+        old_pub, new_pub = self._pub(self.val), self._pub(new_key)
+        self._rotate_tx(self.val, new_key)
+        old, new = self.pos.validators[old_pub], self.pos.validators[new_pub]
+        self.assertFalse(old["active"])
+        self.assertEqual(old["rotated_to"], utils.hash_to_hex(new_pub))
+        self.assertTrue(new["active"])
+        # inherited bond pkh -> self-bonded weight follows the rotation
+        self.assertEqual(pos.PosDB._bond_pkh(new), self.val.pubkey_hash)
+        self.assertEqual(
+            self.pos._eligible_bond(pos.PosDB._bond_pkh(new)), BOND)
+        # and the new identity is fully eligible to validate
+        self.assertIsNotNone(self.pos._validator_for_pubkey(new_pub))
+
+    def test_rotation_moves_accrued_rewards(self):
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        self.assertTrue(self.pos.add_vote(
+            self._vote(self.val, 110, cp.hash))["accepted"])
+        old_pub, new_pub = self._pub(self.val), self._pub(WalletKey(45))
+        earned = self.pos.rewards.get(old_pub, 0)
+        self.assertGreater(earned, 0)
+        self._rotate_tx(self.val, WalletKey(45))
+        self.assertNotIn(old_pub, self.pos.rewards)
+        self.assertEqual(self.pos.rewards.get(new_pub, 0), earned)
+
+    def test_delegated_weight_follows_rotation(self):
+        delegatee = WalletKey(33)
+        self._add_validator(delegatee, delegate_pub=self._pub(self.val))
+        new_key = WalletKey(46)
+        new_pub = self._pub(new_key)
+        self._rotate_tx(self.val, new_key)
+        rec = next(p for p in self.pos.positions.values()
+                   if p.get("delegate") == new_pub)
+        self.assertIsNotNone(rec)
+
+    def test_bad_signature_rotation_ignored(self):
+        new_key = WalletKey(47)
+        old_pub, new_pub = self._pub(self.val), self._pub(new_key)
+        attacker = WalletKey(99)
+        sig = crypto.ecdsa_sign_der(
+            pos.rotate_digest(self.chain.params, old_pub, new_pub),
+            attacker.priv)
+        payload = (pos.MAGIC + bytes([pos.VERSION, pos.OP_ROTATE])
+                   + old_pub + new_pub + bytes([len(sig)]) + sig)
+        self._rotate_tx(self.val, new_key, payload=payload)
+        self.assertTrue(self.pos.validators[old_pub]["active"])
+        self.assertNotIn(new_pub, self.pos.validators)
+
+    def test_rotation_to_existing_validator_ignored(self):
+        other = WalletKey(33)
+        self._add_validator(other)
+        other_pub = self._pub(other)
+        old_pub = self._pub(self.val)
+        self._rotate_tx(self.val, other)
+        self.assertTrue(self.pos.validators[old_pub]["active"])
+        self.assertNotIn("rotated_to", self.pos.validators[old_pub])
+
+    def test_slashed_validator_cannot_rotate(self):
+        old_pub = self._pub(self.val)
+        self.pos.validators[old_pub]["slashed"] = True
+        new_key = WalletKey(48)
+        self._rotate_tx(self.val, new_key)
+        self.assertTrue(self.pos.validators[old_pub]["slashed"])
+        self.assertNotIn(self._pub(new_key), self.pos.validators)
+
+    def test_reorg_restores_rotation(self):
+        new_key = WalletKey(49)
+        old_pub, new_pub = self._pub(self.val), self._pub(new_key)
+        self._rotate_tx(self.val, new_key)
+        self.assertFalse(self.pos.validators[old_pub]["active"])
+        e = self.chain.get_block_index(self.chain.height - 1)
+        for _ in range(3):
+            b = mine_on(self.chain, e, self.funder)
+            e = self.chain.index[b.hash()]
+        self.assertTrue(self.pos.validators[old_pub]["active"])
+        self.assertNotIn("rotated_to", self.pos.validators[old_pub])
+        self.assertNotIn(new_pub, self.pos.validators)
+
+
 if __name__ == "__main__":
     unittest.main()

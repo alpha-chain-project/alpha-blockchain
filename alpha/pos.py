@@ -30,14 +30,17 @@ What v2 implements (deterministic, consensus-adjacent, journaled):
     state; slashing itself is permanent across reorgs (evidence is
     objective).
 
-Known v2 limitations (documented, not hidden):
-  * Validator set is "all bonded, non-slashhed validators" — no committee
-    sampling or delegation yet.
-  * Confiscation is accounting-stage; the locked UTXOs are not yet swept
-    by consensus.
-  * Reward pool accumulation is tracked by the coinbase rule; distribution
-    to validators is a later phase.
-  * Long-range checkpoint-sync policy for fresh nodes is not specified.
+Known limitations (documented, not hidden):
+  * PoW mines all blocks; PoS is a finality/attestation layer only.
+  * Bond seizure pays the pool at bond *unlock* (CLTV delay) — instant
+    seizure is impossible under bare-CLTV bond scripts.
+  * Reward claims (OP_CLAIM) are pool-funded and audited on-chain, but
+    the pool UTXO is plain P2PKH so the pool key co-signs claims.
+  * Key rotation (OP_ROTATE) moves rewards + delegated weight; the
+    bond owner's on-chain pkh cannot change, so weight follows via the
+    inherited `bond_pkh` — documented in _apply_rotate.
+  * Long-range recovery: fresh nodes MUST sync from genesis or verify
+    finalized checkpoints out-of-band (see AUDIT_READINESS.md §LRP).
 
 Wire formats
 ------------
@@ -60,6 +63,12 @@ Reward claims (OP_CLAIM output inside any tx):
     Signed digest = sha256d(CLAIM_DOMAIN | magic u32 LE | pubkey |
                             amount | claimant_pkh). Pool-funded,
     reward-capped, destination-bound — see find_pos_claims().
+
+Key rotation (OP_ROTATE output inside any tx):
+    "POS" | ver(1)=1 | OP_ROTATE(0x05) | old_pub(33) | new_pub(33) |
+    siglen u8 | sig DER
+    Signed by the OLD key — see find_pos_rotates(). Rewards and
+    delegated bond weight follow; self-bonded weight does not.
 """
 
 import json
@@ -75,6 +84,7 @@ OP_REGISTER = 0x01
 OP_BOND = 0x02        # consensus bond position (slashable)
 OP_VOTES = 0x03      # committed attestations carried inside a block
 OP_CLAIM = 0x04      # validator reward claim (on-chain payout)
+OP_ROTATE = 0x05     # validator key rotation (old key signs)
 # No unregister op: exiting = unstake (bond drops below min_bond and the
 # validator becomes ineligible automatically). Slashing is permanent.
 
@@ -145,6 +155,10 @@ def parse_payload(data: bytes):
     if op == OP_VOTES:
         return op, data[5:]
     if op == OP_CLAIM:
+        return op, data[5:]
+    if op == OP_ROTATE and len(data) >= 5 + 66 + 1:
+        # old_pub(33) | new_pub(33) | siglen u8 | sig DER — sig length
+        # is variable; parse_rotate enforces exact structure.
         return op, data[5:]
     return None
 
@@ -347,6 +361,74 @@ def find_pos_claims(tx) -> list:
 
 
 # ---------------------------------------------------------------------------
+# key rotation (OP_ROTATE)
+# ---------------------------------------------------------------------------
+# "POS" | ver | OP_ROTATE | old_pub(33) | new_pub(33) | siglen u8 | sig DER
+# Signed by the OLD key over sha256d(ROTATE_DOMAIN | magic | old | new).
+# Effect (journaled, reorg-safe): old record -> inactive with
+# rotated_to; new record created; accrued rewards move to the new key;
+# POSBOND positions delegated to the old key are re-delegated to the
+# new key. Self-bonded (pkh) weight does NOT follow — the bond owner
+# pkh is fixed on-chain, so those positions must be re-delegated by
+# their funders (documented limitation).
+ROTATE_DOMAIN = b"ALPHA-POS-ROTATE-v1\x00"
+
+
+def rotate_digest(params, old_pub: bytes, new_pub: bytes) -> bytes:
+    return sha256d(ROTATE_DOMAIN
+                   + struct.pack("<I", params.network_magic)
+                   + old_pub + new_pub)
+
+
+def encode_rotate(old_priv: int, params, new_pub: bytes) -> bytes:
+    old_pub = crypto.serialize_pubkey(
+        crypto.pubkey_from_privkey(old_priv), True)
+    sig = crypto.ecdsa_sign_der(
+        rotate_digest(params, old_pub, new_pub), old_priv)
+    return (MAGIC + bytes([VERSION, OP_ROTATE]) + old_pub + new_pub
+            + bytes([len(sig)]) + sig)
+
+
+def parse_rotate(arg: bytes):
+    """-> (old_pub, new_pub, sig) or None."""
+    if len(arg) < 66 + 1:
+        return None
+    old_pub, new_pub = arg[:33], arg[33:66]
+    siglen = arg[66]
+    if siglen == 0 or 67 + siglen != len(arg):
+        return None
+    for pk in (old_pub, new_pub):
+        try:
+            crypto.parse_pubkey(pk)
+        except ValueError:
+            return None
+    return old_pub, new_pub, arg[67:]
+
+
+def verify_rotate(params, old_pub: bytes, new_pub: bytes,
+                  sig: bytes) -> bool:
+    return crypto.ecdsa_verify(
+        rotate_digest(params, old_pub, new_pub), sig, old_pub)
+
+
+def find_pos_rotates(tx) -> list:
+    """-> list of (old_pub, new_pub, sig) or None per OP_ROTATE."""
+    out = []
+    for txo in tx.vout:
+        typ, _ = _script.solver(txo.script_pubkey)
+        if typ != _script.TX_NULL_DATA:
+            continue
+        ops = _script.script_ops(txo.script_pubkey)
+        if len(ops) != 2 or ops[1].data is None:
+            continue
+        p = parse_payload(ops[1].data)
+        if p is None or p[0] != OP_ROTATE:
+            continue
+        out.append(parse_rotate(p[1]))
+    return out
+
+
+# ---------------------------------------------------------------------------
 # PosDB — indexed validator/finality state
 # ---------------------------------------------------------------------------
 class PosDB:
@@ -414,7 +496,11 @@ class PosDB:
                     hash_to_hex(k): {"pkh": v["pkh"].hex(),
                                      "active": v["active"],
                                      "registered": v["registered"],
-                                     "slashed": v["slashed"]}
+                                     "slashed": v["slashed"],
+                                     "rotated_to": v.get("rotated_to"),
+                                     "bond_pkh": (v.get("bond_pkh").hex()
+                                                  if v.get("bond_pkh")
+                                                  else None)}
                     for k, v in self.validators.items()},
                 "finalized": {str(h): hash_to_hex(bh)
                               for h, bh in self.finalized.items()},
@@ -444,7 +530,10 @@ class PosDB:
                     "pkh": bytes.fromhex(v["pkh"]),
                     "active": bool(v["active"]),
                     "registered": int(v["registered"]),
-                    "slashed": bool(v["slashed"])}
+                    "slashed": bool(v["slashed"]),
+                    "rotated_to": v.get("rotated_to"),
+                    "bond_pkh": (bytes.fromhex(v["bond_pkh"])
+                                 if v.get("bond_pkh") else None)}
             for h, bh in data.get("finalized", {}).items():
                 self.finalized[int(h)] = bytes.fromhex(bh)
             self.slash_events = data.get("slash_events", [])
@@ -554,6 +643,13 @@ class PosDB:
                         self.rewards.pop(pub, None)
                     self.claimed_sats += amount
                     j.append(("claim", pub, amount))
+            # validator key rotations (OP_ROTATE): old key signs the
+            # rotation; rewards + delegated weight follow to the new
+            # pubkey (journaled, reorg-safe). See module docstring.
+            for r in find_pos_rotates(tx):
+                if r is None:
+                    continue
+                self._apply_rotate(r[0], r[1], r[2], height, j)
         # pool inflow: the coinbase's actual payment to the validator
         # pool script (subsidy share + fee share combined)
         if pool_spk is not None and block.txs:
@@ -627,6 +723,21 @@ class PosDB:
                 pub, amt = rest
                 self.rewards[pub] = self.rewards.get(pub, 0) + amt
                 self.claimed_sats -= amt
+            elif op == "rotate":
+                old_pub, new_pub, prev, moved = rest
+                self.validators.pop(new_pub, None)
+                self.validators[old_pub] = prev
+                if moved:
+                    self.rewards[new_pub] = \
+                        self.rewards.get(new_pub, 0) - moved
+                    if self.rewards.get(new_pub, 0) <= 0:
+                        self.rewards.pop(new_pub, None)
+                    self.rewards[old_pub] = \
+                        self.rewards.get(old_pub, 0) + moved
+            elif op == "rotdeleg":
+                key, old_del = rest
+                if key in self.positions:
+                    self.positions[key]["delegate"] = old_del
         self._save()
 
     # -- eligibility ------------------------------------------------------------
@@ -642,7 +753,7 @@ class PosDB:
         horizon = tip + self.unbond_delay
         # validator pubkey for this pkh (hash160 is injective in practice)
         vpub = next((p for p, v in self.validators.items()
-                     if v["pkh"] == pkh), None)
+                     if self._bond_pkh(v) == pkh), None)
         total = 0
         for p in self.positions.values():
             if p["unlock"] <= horizon:
@@ -667,7 +778,7 @@ class PosDB:
         cands = []
         for pub, v in self.validators.items():
             if (v["active"] and not v["slashed"]
-                    and self._eligible_bond(v["pkh"])
+                    and self._eligible_bond(self._bond_pkh(v))
                     >= max(self.min_bond, 1)):
                 cands.append((sha256d(pub + seed), pub))
         cands.sort()
@@ -677,7 +788,7 @@ class PosDB:
         v = self.validators.get(pub)
         if v is None or not v["active"] or v["slashed"]:
             return None
-        if self._eligible_bond(v["pkh"]) < max(self.min_bond, 1):
+        if self._eligible_bond(self._bond_pkh(v)) < max(self.min_bond, 1):
             return None
         if height is not None:
             com = self._committee(height)
@@ -693,13 +804,14 @@ class PosDB:
             if v["active"] and not v["slashed"]:
                 if com is not None and pub not in com:
                     continue
-                total += self._eligible_bond(v["pkh"])
+                total += self._eligible_bond(self._bond_pkh(v))
         return total
 
     def is_slashed_pkh(self, pkh: bytes) -> bool:
         """True if any registered validator owning `pkh` is slashed —
         used by the consensus bond-seizure rule."""
-        return any(v["slashed"] and v["pkh"] == pkh
+        return any(v["slashed"] and (v["pkh"] == pkh
+                                or self._bond_pkh(v) == pkh)
                    for v in self.validators.values())
 
     def is_slashed_position(self, pos: dict) -> bool:
@@ -713,6 +825,47 @@ class PosDB:
             v = self.validators.get(d)
             return bool(v is not None and v["slashed"])
         return False
+
+    def _apply_rotate(self, old_pub: bytes, new_pub: bytes,
+                      sig: bytes, height: int, j: list) -> None:
+        """Apply one OP_ROTATE payload (already parsed). Lenient like
+        registration: malformed/inapplicable rotations are ignored,
+        never fatal — the tx itself stays valid."""
+        if not self.enabled:
+            return
+        v = self.validators.get(old_pub)
+        if (v is None or not v["active"] or v["slashed"]
+                or old_pub == new_pub or new_pub in self.validators
+                or not verify_rotate(self.params, old_pub, new_pub, sig)):
+            return
+        # re-delegate bond positions that pointed at the old key
+        for key, pos in self.positions.items():
+            if pos.get("delegate") == old_pub:
+                pos["delegate"] = new_pub
+                j.append(("rotdeleg", key, old_pub))
+        # accrued rewards follow the identity
+        moved = self.rewards.pop(old_pub, 0)
+        if moved:
+            self.rewards[new_pub] = self.rewards.get(new_pub, 0) + moved
+        prev = dict(v)
+        self.validators[old_pub] = {**prev, "active": False,
+                                    "rotated_to": hash_to_hex(new_pub)}
+        # bond_pkh: the new identity inherits the OLD owner's bond pkh
+        # so self-bonded (undelegated) weight follows the rotation —
+        # the UTXO pkh can't change, but the validator identity can.
+        self.validators[new_pub] = {"pkh": hash160(new_pub),
+                                    "bond_pkh": self._bond_pkh(v),
+                                    "active": True,
+                                    "registered": height,
+                                    "slashed": False}
+        j.append(("rotate", old_pub, new_pub, prev, moved))
+
+    @staticmethod
+    def _bond_pkh(v: dict) -> bytes:
+        """Effective bond-owner pkh for weight/seizure lookups —
+        normally the validator's own pkh, but a rotated identity
+        inherits its predecessor's."""
+        return v.get("bond_pkh") or v["pkh"]
 
     # -- attestations -------------------------------------------------------------
     def add_vote(self, raw: bytes) -> dict:
@@ -751,7 +904,7 @@ class PosDB:
             return {"accepted": False, "reason": "equivocation — slashed",
                     "slashed": True}
 
-        weight = self._eligible_bond(v["pkh"])
+        weight = self._eligible_bond(self._bond_pkh(v))
         bucket = self.votes.setdefault((height, bh), {})
         bucket[pub] = {"weight": weight}
         self.last_attested[pub] = height
@@ -769,7 +922,7 @@ class PosDB:
         # The locked UTXOs themselves stay unspendable-by-consensus until
         # a dedicated slash-bond output type exists (Phase 6d) — this
         # tracks what WOULD be seized so reports/ accounting stay honest.
-        conf = self._eligible_bond(v["pkh"])
+        conf = self._eligible_bond(self._bond_pkh(v))
         self.confiscated_sats += conf
         self.slash_events.append({
             "pubkey": hash_to_hex(pub), "height": height,
@@ -784,7 +937,7 @@ class PosDB:
         for pub, rec in self.votes.get((height, bh), {}).items():
             v = self.validators.get(pub)
             if (v is not None and v["active"] and not v["slashed"]
-                    and self._eligible_bond(v["pkh"]) > 0
+                    and self._eligible_bond(self._bond_pkh(v)) > 0
                     and (com is None or pub in com)):
                 total += rec["weight"]
         return total
@@ -860,7 +1013,7 @@ class PosDB:
         inactive = sum(
             1 for pub, v in self.validators.items()
             if v["active"] and not v["slashed"]
-            and self._eligible_bond(v["pkh"]) >= max(self.min_bond, 1)
+            and self._eligible_bond(self._bond_pkh(v)) >= max(self.min_bond, 1)
             and self.last_attested.get(pub, -1) < stale_after)
         return {
             "enabled": self.enabled,
@@ -908,8 +1061,8 @@ class PosDB:
             out.append({
                 "pubkey": hash_to_hex(pub),
                 "pkh": v["pkh"].hex(),
-                "bond_sats": self.bonded.get(v["pkh"], 0),
-                "bond_alpha": self.bonded.get(v["pkh"], 0) / 1e8,
+                "bond_sats": self.bonded.get(self._bond_pkh(v), 0),
+                "bond_alpha": self.bonded.get(self._bond_pkh(v), 0) / 1e8,
                 "registered_height": v["registered"],
                 "last_attested_height": self.last_attested.get(pub),
                 "rewards_sats": self.rewards.get(pub, 0),
