@@ -916,6 +916,46 @@ class TestPosPersistence(unittest.TestCase):
             self.assertEqual(p2.finalized.get(50), bh)
             self.assertEqual(len(p2.validators), 1)  # no ghost entries
 
+    def test_reload_with_finalized_checkpoints(self):
+        """A node with finalized checkpoints must reload its chain:
+        replay extensions are not reorgs, so the finality guard must
+        not reject them (regression — node bricked at height 0)."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            chain = Blockchain(constants.REGTEST, d, autoload=False)
+            p = pos.PosDB(constants.REGTEST, chain, d)
+            chain.posdb = p
+            chain.on_block_connected = (
+                lambda b, e, l: p.apply_block(b, e.height, l))
+            chain.on_block_disconnected = (
+                lambda e: p.unapply_block(e))
+            chain.finality_guard = (
+                lambda f: p.is_reorg_safe(f.height))
+            key = WalletKey(11)
+            for _ in range(15):
+                b = miner.create_block_template(
+                    chain, None, key.script_p2pkh)
+                assert miner.mine_block(b, constants.REGTEST.pow_limit_bits)
+                chain.add_block(b, store=True)
+            e10 = chain.get_block_index(10)
+            p.finalized[10] = e10.hash
+            p._save()
+            self.assertEqual(chain.height, 15)
+
+            # reload like Node does: wire hooks, then chain.load()
+            chain2 = Blockchain(constants.REGTEST, d, autoload=False)
+            p2 = pos.PosDB(constants.REGTEST, chain2, d)
+            chain2.posdb = p2
+            chain2.on_block_connected = (
+                lambda b, e, l: p2.apply_block(b, e.height, l))
+            chain2.on_block_disconnected = (
+                lambda e: p2.unapply_block(e))
+            chain2.finality_guard = (
+                lambda f: p2.is_reorg_safe(f.height))
+            chain2.load()
+            self.assertEqual(chain2.height, 15)
+            self.assertEqual(p2.finalized.get(10), e10.hash)
+
 
 if __name__ == "__main__":
     unittest.main()

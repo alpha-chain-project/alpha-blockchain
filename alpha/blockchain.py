@@ -543,7 +543,13 @@ class Blockchain:
         last_cp = max(cps) if cps else -1
         if fork.height < last_cp <= self.tip.height:
             raise ChainError("reorg would undo a checkpointed block")
+        # The finality guard only matters when the activation would
+        # actually disconnect blocks (fork below the current tip).
+        # A pure tip-extension (fork IS the tip — e.g. every block during
+        # _load replay) disconnects nothing, so the guard must not fire:
+        # otherwise a node with finalized checkpoints could never reload.
         if (self.finality_guard is not None
+                and fork is not self.tip
                 and not self.finality_guard(fork)):
             raise ChainError(
                 "reorg would undo a finalized checkpoint")
