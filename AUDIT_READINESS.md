@@ -43,16 +43,19 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
    blocks; validators only checkpoint-finalize.
 2. Bond seizure pays the pool at bond *unlock* (CLTV delay), not
    instantly — instant seizure needs a script-level slash flag (6e).
-3. `confiscated_sats` is accounting-stage; pool→validator distribution
-   is an ops process, not yet an on-chain mechanism.
+3. Reward claims are on-chain (OP_CLAIM): pool-funded, signature- and
+   balance-checked, journaled for reorg. Honest limit: the pool UTXO is
+   plain P2PKH so the pool key co-signs claims — distribution is atomic
+   and auditable, not fully trustless (no covenant script exists).
 4. Committee sampling exists (`pos_committee_size`) but is OFF on all
    networks; quorum math with committees needs adversarial review.
 5. Custom-crypto fallbacks (secp256k1 verify, AES) remain as backup —
    audited-library-only mode is the mainnet requirement.
 6. Long-range attack / checkpoint-sync policy for fresh nodes is
    unspecified.
-7. No delegation, no validator key rotation, no unbonding-withdrawal
-   queue beyond CLTV expiry.
+7. Delegation is implemented (delegate gets weight + slash risk,
+   funder keeps funds); validator key rotation and an unbonding-
+   withdrawal queue beyond CLTV expiry are NOT implemented.
 8. P2P eclipse/Sybil resistance is partial (rate limits + bans, no
    AS-map or peer diversity scoring yet).
 
@@ -65,8 +68,10 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
   supply cap, supply tracking
 - `test_pos.py` — registry, bonds (POSBOND), votes, quorum, finality
   guard, equivocation, committed votes + reorg-void, committee,
-  bond seizure (owner/thief/pool/pre-post slash, mixed spends),
-  reward split enforcement, confiscation accounting
+  delegation, bond seizure (owner/thief/pool/pre-post slash, mixed
+  spends), reward split enforcement, confiscation accounting,
+  reward claims (valid/exceeds/unfunded/wrong-dest/bad-sig/slashed/
+  reorg-restore)
 - `test_pool.py`, `test_wallet_encryption.py`, others — pool shares,
   wallet crypto round-trips
 

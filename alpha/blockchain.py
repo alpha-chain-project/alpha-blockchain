@@ -599,7 +599,8 @@ class Blockchain:
         self._verify_block_scripts(resolved, height, prev_mtp, flags)
 
         # Phase 3 (sequential): sigops, sequence locks, bond-seizure,
-        # fees — deterministic per-tx accounting.
+        # reward claims, fees — deterministic per-tx accounting.
+        claim_spent: dict = {}   # pubkey -> sats claimed this block
         for (tx_i, tx, view, prevouts, tx_in_sum,
              bond_pkhs, bond_recs) in resolved:
             for n_in, txin in enumerate(tx.vin):
@@ -633,6 +634,17 @@ class Blockchain:
                     if o.script_pubkey not in allowed:
                         raise ChainError(
                             "bond spend must pay owner or pool")
+
+            # PoS reward claims (OP_CLAIM): must be pool-funded, signed
+            # by the validator, within accrued rewards, and pay the
+            # signed claimant script. See alpha/pos.py for the wire
+            # format and the honest trust limitation.
+            if self.posdb is not None:
+                from . import pos as _pos
+                claims = _pos.find_pos_claims(tx)
+                if claims:
+                    self._check_pos_claims(tx, claims, view,
+                                           claim_spent)
 
             if tx_in_sum < tx.total_output_value():
                 raise ChainError("inputs less than outputs")
@@ -709,6 +721,41 @@ class Blockchain:
         if self._supply is not None:
             self._supply += issued_delta
         return applied_spent, issued_delta
+
+    def _check_pos_claims(self, tx: Transaction, claims: list,
+                          view: dict, claim_spent: dict) -> None:
+        """Enforce POSR reward-claim rules (see alpha/pos.py).
+
+        `claims` entries are parse_claim() results — (pub, amount,
+        pkh, sig) or None for malformed payloads."""
+        from . import pos as _pos
+        pool_spk = getattr(self.params, "validator_pool_spk", None)
+        if pool_spk is None or self.posdb is None \
+                or not getattr(self.posdb, "enabled", False):
+            raise ChainError("reward claims require an enabled PoS pool")
+        # funding: at least one input must be a validator-pool UTXO —
+        # claims redistribute pool funds, they can never mint new coins
+        if not any(view[i.prevout.key()].txout.script_pubkey == pool_spk
+                   for i in tx.vin):
+            raise ChainError("reward claim not funded by validator pool")
+        for c in claims:
+            if c is None:
+                raise ChainError("malformed reward claim")
+            pub, amount, pkh, sig = c
+            if not _pos.verify_claim(self.params, pub, amount, pkh, sig):
+                raise ChainError("bad reward claim signature")
+            v = self.posdb.validators.get(pub)
+            if v is None or v["slashed"]:
+                raise ChainError("claim by unknown or slashed validator")
+            avail = (self.posdb.rewards.get(pub, 0)
+                     - claim_spent.get(pub, 0))
+            if amount > avail:
+                raise ChainError("claim exceeds accrued rewards")
+            dests = {script.script_p2pkh(pkh), script.script_p2wpkh(pkh)}
+            if not any(o.script_pubkey in dests and o.value >= amount
+                       for o in tx.vout):
+                raise ChainError("claim does not pay claimant")
+            claim_spent[pub] = claim_spent.get(pub, 0) + amount
 
     def _verify_block_scripts(self, resolved: list, height: int,
                               prev_mtp: int, flags: int) -> None:

@@ -636,5 +636,154 @@ class TestRewardSplit(unittest.TestCase):
             self.chain.add_block(b)
 
 
+class TestRewardClaims(PosFixture):
+    """On-chain reward claims (OP_CLAIM / POSR, Phase 6f)."""
+
+    POOL_KEY = WalletKey(77)
+    PARAMS = replace(constants.REGTEST,
+                     validator_pool_spk=POOL_KEY.script_p2pkh)
+
+    def _accrue(self):
+        """Drive chain to a finalized checkpoint so rewards exist."""
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        self.assertTrue(self.pos.add_vote(
+            self._vote(self.val, 110, cp.hash))["accepted"])
+        self.assertIn(110, self.pos.finalized)
+        pub = crypto.serialize_pubkey(self.val.pubkey_point, True)
+        earned = self.pos.rewards.get(pub, 0)
+        self.assertGreater(earned, 0)
+        return pub, earned
+
+    def _pool_coin(self):
+        coins = mature_coinbases(self.chain,
+                                 self.PARAMS.validator_pool_spk)
+        self.assertTrue(coins, "need a mature pool UTXO")
+        return coins[0]
+
+    def _claim_tx(self, amount, payload=None, funder_spk=None,
+                  sign_key=None, extra_outs=None):
+        """Claim tx spending one pool UTXO (or `funder_spk` coin when
+        given, to test the funding rule)."""
+        if funder_spk is not None:
+            (ck, coin), = mature_coinbases(
+                self.chain, funder_spk)[:1]
+            sk = self.funder
+        else:
+            ck, coin = self._pool_coin()
+            sk = sign_key or self.POOL_KEY
+        pub = crypto.serialize_pubkey(self.val.pubkey_point, True)
+        pkh = self.val.pubkey_hash
+        if payload is None:
+            payload = pos.encode_claim(self.val.priv, self.chain.params,
+                                       amount, pkh)
+        change = coin.txout.value - amount - FEE
+        vout = [(script.script_op_return(payload), 0),
+                (script.script_p2pkh(pkh), amount),
+                (self.PARAMS.validator_pool_spk
+                 if funder_spk is None else funder_spk, change)]
+        if extra_outs:
+            vout += extra_outs
+        return sign_tx(ck[0], ck[1], vout, sk)
+
+    def _pub(self):
+        return crypto.serialize_pubkey(self.val.pubkey_point, True)
+
+    def test_valid_claim_debits_rewards(self):
+        pub, earned = self._accrue()
+        ck, coin = self._pool_coin()
+        amount = min(earned // 2, coin.txout.value - FEE - 1000)
+        self.assertGreater(amount, 0)
+        before = self.pos.claimed_sats
+        tx = self._claim_tx(amount)
+        self._mine_block_txs([tx], FEE)
+        self.assertEqual(self.pos.rewards.get(pub, 0), earned - amount)
+        self.assertEqual(self.pos.claimed_sats, before + amount)
+        st = self.pos.status()
+        self.assertEqual(st["claimed_sats"], before + amount)
+
+    def test_claim_exceeding_rewards_rejected(self):
+        pub, earned = self._accrue()
+        # claim amount exceeds rewards AND any single pool UTXO, so the
+        # tx carries only the OP_RETURN + a pool change output
+        ck, coin = self._pool_coin()
+        payload = pos.encode_claim(
+            self.val.priv, self.chain.params, earned + 1,
+            self.val.pubkey_hash)
+        tx = Transaction(version=2)
+        tx.vin = [TxIn(OutPoint(ck[0], ck[1]), sequence=0xFFFFFFFD)]
+        tx.vout = [TxOut(0, script.script_op_return(payload)),
+                   TxOut(coin.txout.value - FEE,
+                         self.PARAMS.validator_pool_spk)]
+        sh = tx.signature_hash(self.POOL_KEY.script_p2pkh, 0, 1)
+        sig = crypto.ecdsa_sign_der(sh, self.POOL_KEY.priv) + b"\x01"
+        tx.vin[0].script_sig = (script.push_data(sig)
+                                + script.push_data(self.POOL_KEY.pubkey))
+        with self.assertRaises(ChainError):
+            self._mine_block_txs([tx], FEE)
+        self.assertEqual(self.pos.rewards.get(pub, 0), earned)
+
+    def test_unfunded_claim_rejected(self):
+        pub, earned = self._accrue()
+        amount = min(earned // 4, 1_000_000)
+        tx = self._claim_tx(
+            amount, funder_spk=self.funder.script_p2pkh,
+            sign_key=self.funder)
+        # change output goes back to funder, not pool — still unfunded
+        with self.assertRaises(ChainError):
+            self._mine_block_txs([tx], FEE)
+        self.assertEqual(self.pos.rewards.get(pub, 0), earned)
+
+    def test_wrong_destination_rejected(self):
+        pub, earned = self._accrue()
+        amount = min(earned // 4, 1_000_000)
+        # payload names the funder as claimant but tx pays the validator
+        payload = pos.encode_claim(
+            self.val.priv, self.chain.params, amount,
+            self.funder.pubkey_hash)
+        tx = self._claim_tx(amount, payload=payload)
+        with self.assertRaises(ChainError):
+            self._mine_block_txs([tx], FEE)
+        self.assertEqual(self.pos.rewards.get(pub, 0), earned)
+
+    def test_bad_signature_rejected(self):
+        pub, earned = self._accrue()
+        amount = min(earned // 4, 1_000_000)
+        attacker = WalletKey(99)
+        pkh = self.val.pubkey_hash
+        sig = crypto.ecdsa_sign_der(
+            pos.claim_digest(self.chain.params, pub, amount, pkh),
+            attacker.priv)                     # signed by wrong key
+        payload = (pos.MAGIC + bytes([pos.VERSION, pos.OP_CLAIM])
+                   + pub + amount.to_bytes(8, "little") + pkh
+                   + bytes([len(sig)]) + sig)
+        tx = self._claim_tx(amount, payload=payload)
+        with self.assertRaises(ChainError):
+            self._mine_block_txs([tx], FEE)
+
+    def test_slashed_validator_cannot_claim(self):
+        pub, earned = self._accrue()
+        self.pos.validators[pub]["slashed"] = True
+        amount = min(earned // 4, 1_000_000)
+        tx = self._claim_tx(amount)
+        with self.assertRaises(ChainError):
+            self._mine_block_txs([tx], FEE)
+
+    def test_reorg_restores_claimed_rewards(self):
+        pub, earned = self._accrue()
+        ck, coin = self._pool_coin()
+        amount = min(earned // 2, coin.txout.value - FEE - 1000)
+        claim_blk = self._mine_block_txs([self._claim_tx(amount)], FEE)
+        self.assertEqual(self.pos.rewards.get(pub, 0), earned - amount)
+        # heavier side branch disconnects the claim block
+        e = self.chain.get_block_index(self.chain.height - 1)
+        for _ in range(3):
+            b = mine_on(self.chain, e, self.funder)
+            e = self.chain.index[b.hash()]
+        self.assertEqual(self.pos.rewards.get(pub, 0), earned)
+        self.assertEqual(self.pos.claimed_sats, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

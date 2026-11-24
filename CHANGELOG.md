@@ -188,6 +188,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   motivates parallel sig-verify), ~175k script evals/s.
 - Tests: test_pos 31 (delegation ×3, rewards ×2). Full suite pending.
 
+### Phase 8 cont. — signature verification perf (2026-11-24)
+- `alpha/crypto.py`: SEC1 bytes passed directly to
+  `EllipticCurvePublicKey.from_encoded_point` — pure-Python
+  `parse_pubkey` bypassed on the audited path (~404 → ~697 verify/s).
+- `alpha/blockchain.py`: `_connect_block` split into resolve →
+  **parallel script verification** (`ThreadPoolExecutor`,
+  `verify_workers` auto ≤4; errors re-raised in job order =
+  deterministic) → sequential accounting. ~9% on 12-input signed
+  blocks; remaining cost is the GIL-bound Python script engine.
+
+### Phase 6f (partial) — on-chain reward claims (2026-11-24)
+- `alpha/pos.py`: **OP_CLAIM (0x04)** payload — validator-signed claim
+  binding pubkey + amount + claimant pkh (`CLAIM_DOMAIN` digest).
+  `find_pos_claims`/`parse_claim`/`verify_claim`/`encode_claim`.
+- `alpha/blockchain.py`: `_check_pos_claims` consensus rule — claim tx
+  must spend a `validator_pool_spk` UTXO (pool-funded, never minted),
+  signature valid, validator registered & un-slashed, cumulative
+  per-block claims ≤ accrued rewards, tx pays ≥ amount to the signed
+  claimant's p2pkh/p2wpkh.
+- `PosDB`: journaled `claim` ops decrement `rewards`, credit
+  `claimed_sats` (persisted + in `posinfo`/`status`); reorg restores.
+- Honest limits documented: pool key still co-signs (P2PKH pool, no
+  covenant script); instant seizure impossible under bare-CLTV bonds;
+  key rotation + long-range recovery policy still open.
+- Tests: test_pos 38 (+7 claim cases). Suite: **109/109**.
+
+### Ops — public testnet on VPS (2026-11-24)
+- v2 codebase deployed to `alphabetin@68.178.163.58:~/alpha-v2`,
+  testnet node on P2P `:20333` (public, ufw-open) + RPC `127.0.0.1:20332`
+  (localhost, cookie auth); systemd user service, auto-restart + linger.
+  Verified: genesis parity, `posinfo`, real cross-internet P2P
+  handshake, re-connect after restart. See OPS_RUNBOOK.md.
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

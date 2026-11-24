@@ -53,6 +53,13 @@ Signed digest = sha256d(VOTE_DOMAIN | network_magic u32 LE |
 
 Committed attestations (POSV OP_RETURN output inside any block tx):
     "POS" | ver(1)=1 | OP_VOTES(0x03) | repeat( len u16 LE | attestation )
+
+Reward claims (OP_CLAIM output inside any tx):
+    "POS" | ver(1)=1 | OP_CLAIM(0x04) | pubkey(33) | amount u64 LE |
+    claimant_pkh(20) | siglen u8 | sig DER
+    Signed digest = sha256d(CLAIM_DOMAIN | magic u32 LE | pubkey |
+                            amount | claimant_pkh). Pool-funded,
+    reward-capped, destination-bound — see find_pos_claims().
 """
 
 import json
@@ -67,6 +74,7 @@ VERSION = 1
 OP_REGISTER = 0x01
 OP_BOND = 0x02        # consensus bond position (slashable)
 OP_VOTES = 0x03      # committed attestations carried inside a block
+OP_CLAIM = 0x04      # validator reward claim (on-chain payout)
 # No unregister op: exiting = unstake (bond drops below min_bond and the
 # validator becomes ineligible automatically). Slashing is permanent.
 
@@ -135,6 +143,8 @@ def parse_payload(data: bytes):
     if op == OP_BOND and len(data) in (5 + 4 + 20, 5 + 4 + 20 + 33):
         return op, data[5:]
     if op == OP_VOTES:
+        return op, data[5:]
+    if op == OP_CLAIM:
         return op, data[5:]
     return None
 
@@ -256,6 +266,87 @@ def verify_vote(params, raw: bytes) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# reward claims (POSR / OP_CLAIM)
+# ---------------------------------------------------------------------------
+# A claim lets a validator atomically collect accrued `rewards[pub]`:
+#   "POS" | ver | OP_CLAIM | pubkey(33) | amount u64 LE |
+#   claimant_pkh(20) | siglen u8 | sig DER
+# Signed digest binds validator + amount + destination, so a claim can
+# never be redirected or replayed for a different payout.
+#
+# Consensus rules (Blockchain._connect_block):
+#   * claim tx must spend at least one validator_pool_spk UTXO
+#     (claims are funded by the reward pool, never minted)
+#   * signature must verify; validator must be registered & un-slashed
+#   * cumulative claims per block may not exceed accrued rewards
+#   * tx must pay >= amount to the signed claimant's p2pkh/p2wpkh
+# Honest limit: the pool UTXO is a plain P2PKH, so the pool key still
+# co-signs claims — this makes distribution atomic + auditable on-chain,
+# not fully trustless (a covenant pool script is not expressible in
+# this script system).
+CLAIM_DOMAIN = b"ALPHA-POS-CLAIM-v1\x00"
+
+
+def claim_digest(params, pub: bytes, amount: int, pkh: bytes) -> bytes:
+    return sha256d(CLAIM_DOMAIN
+                   + struct.pack("<I", params.network_magic)
+                   + pub + struct.pack("<Q", amount) + pkh)
+
+
+def encode_claim(privkey: int, params, amount: int,
+                 claimant_pkh: bytes) -> bytes:
+    pub = crypto.serialize_pubkey(
+        crypto.pubkey_from_privkey(privkey), True)
+    sig = crypto.ecdsa_sign_der(
+        claim_digest(params, pub, amount, claimant_pkh), privkey)
+    return (MAGIC + bytes([VERSION, OP_CLAIM]) + pub
+            + struct.pack("<Q", amount) + claimant_pkh
+            + bytes([len(sig)]) + sig)
+
+
+def parse_claim(arg: bytes):
+    """-> (pubkey, amount, claimant_pkh, sig) or None."""
+    if len(arg) < 33 + 8 + 20 + 1:
+        return None
+    pub, amount_b, pkh = arg[:33], arg[33:41], arg[41:61]
+    siglen = arg[61]
+    if siglen == 0 or 62 + siglen != len(arg):
+        return None
+    try:
+        crypto.parse_pubkey(pub)
+    except ValueError:
+        return None
+    amount = struct.unpack("<Q", amount_b)[0]
+    if amount == 0:
+        return None
+    return pub, amount, pkh, arg[62:]
+
+
+def verify_claim(params, pub: bytes, amount: int,
+                 pkh: bytes, sig: bytes) -> bool:
+    return crypto.ecdsa_verify(
+        claim_digest(params, pub, amount, pkh), sig, pub)
+
+
+def find_pos_claims(tx) -> list:
+    """-> list with one entry per OP_CLAIM payload: the parsed
+    (pub, amount, pkh, sig) tuple, or None when malformed."""
+    out = []
+    for txo in tx.vout:
+        typ, _ = _script.solver(txo.script_pubkey)
+        if typ != _script.TX_NULL_DATA:
+            continue
+        ops = _script.script_ops(txo.script_pubkey)
+        if len(ops) != 2 or ops[1].data is None:
+            continue
+        p = parse_payload(ops[1].data)
+        if p is None or p[0] != OP_CLAIM:
+            continue
+        out.append(parse_claim(p[1]))
+    return out
+
+
+# ---------------------------------------------------------------------------
 # PosDB — indexed validator/finality state
 # ---------------------------------------------------------------------------
 class PosDB:
@@ -303,6 +394,7 @@ class PosDB:
         # an ops process (pool key) — this is the verifiable ledger.
         self.inflow_by_height: dict[int, int] = {}
         self.rewards: dict[bytes, int] = {}        # pubkey -> sats earned
+        self.claimed_sats: int = 0                 # sats paid out via claims
         self.undistributed_sats: int = 0           # epoch dust/remainder
         self._cur_journal: list | None = None      # set during apply_block
         self.journal: dict[int, list] = {}
@@ -330,6 +422,7 @@ class PosDB:
                 "confiscated_sats": self.confiscated_sats,
                 "rewards": {hash_to_hex(k): v
                             for k, v in self.rewards.items()},
+                "claimed_sats": self.claimed_sats,
                 "undistributed_sats": self.undistributed_sats,
             }
             tmp = p + ".tmp"
@@ -364,6 +457,7 @@ class PosDB:
                     pass
             self.undistributed_sats = int(
                 data.get("undistributed_sats", 0))
+            self.claimed_sats = int(data.get("claimed_sats", 0))
         except (OSError, ValueError, KeyError):
             pass
 
@@ -447,6 +541,19 @@ class PosDB:
                     self.bonded[pkh] = \
                         self.bonded.get(pkh, 0) + out0.value
                     j.append(("open", key))
+            # reward claims (OP_CLAIM): consensus already validated
+            # signature/funding/balance in _connect_block — here we only
+            # do journaled accounting so reorgs restore balances.
+            for c in find_pos_claims(tx):
+                if c is None:
+                    continue
+                pub, amount = c[0], c[1]
+                if self.rewards.get(pub, 0) >= amount:
+                    self.rewards[pub] -= amount
+                    if self.rewards[pub] <= 0:
+                        self.rewards.pop(pub, None)
+                    self.claimed_sats += amount
+                    j.append(("claim", pub, amount))
         # pool inflow: the coinbase's actual payment to the validator
         # pool script (subsidy share + fee share combined)
         if pool_spk is not None and block.txs:
@@ -516,6 +623,10 @@ class PosDB:
             elif op == "rwdust":
                 (amt,) = rest
                 self.undistributed_sats -= amt
+            elif op == "claim":
+                pub, amt = rest
+                self.rewards[pub] = self.rewards.get(pub, 0) + amt
+                self.claimed_sats -= amt
         self._save()
 
     # -- eligibility ------------------------------------------------------------
@@ -766,6 +877,7 @@ class PosDB:
             "confiscated_sats": self.confiscated_sats,
             "pool_inflow_sats": sum(self.inflow_by_height.values()),
             "rewards_total_sats": sum(self.rewards.values()),
+            "claimed_sats": self.claimed_sats,
             "undistributed_sats": self.undistributed_sats,
             "total_eligible_bond_sats": self.eligible_bond_total(),
             "quorum_sats": (self.eligible_bond_total() * QUORUM_NUM
