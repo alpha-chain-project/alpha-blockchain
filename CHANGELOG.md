@@ -275,6 +275,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   now measured or explicitly scoped out.
 - Tests: +2 package-limit cases. Suite: **120/120** (1 skip).
 
+### Phase 8 cont. — regtest difficulty fix + long-chain memory (2026-11-25)
+- **Bug found via long-chain bench**: REGTEST retargeted every 2,016
+  blocks; simulated blocks can't meet target spacing so difficulty
+  ratcheted 4x harder per interval — ~15k-block chains became
+  effectively unmineable.
+- Fix: `pow_no_retargeting` ChainParams flag (Bitcoin regtest
+  semantics) — REGTEST keeps `pow_limit_bits` forever; MAINNET/TESTNET
+  retargeting unchanged. `test_retarget_math` moved to a
+  retarget-enabled params clone; +`test_regtest_difficulty_never_retargets`.
+- `tools/bench.py`: + `_rss_mb` (Win32 working set) +
+  `bench_long_chain` — 20k coinbase-only blocks: RSS 30.6→59.5 MB
+  (~1.9 KB/UTXO, linear); connect stays flat.
+- Tests: +1 regtest-difficulty case. Suite: **121/121** (1 skip).
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

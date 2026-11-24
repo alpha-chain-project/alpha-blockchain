@@ -140,6 +140,56 @@ def bench_p2p_messages(n=2000):
     return n / dt
 
 
+def _rss_mb():
+    """Process working-set size in MB (Windows; None elsewhere)."""
+    try:
+        import ctypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", ctypes.c_ulong),
+                        ("PageFaultCount", ctypes.c_ulong),
+                        ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t),
+                        ("PeakPagefileUsage", ctypes.c_size_t)]
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(pmc)
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        psapi = ctypes.windll.psapi
+        psapi.GetProcessMemoryInfo.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(PMC), ctypes.c_ulong]
+        psapi.GetProcessMemoryInfo.restype = ctypes.c_int
+        ok = psapi.GetProcessMemoryInfo(
+            k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
+        if not ok:
+            return None
+        return pmc.WorkingSetSize / 1e6
+    except Exception:
+        return None
+
+
+def bench_long_chain(n=20000):
+    """Very-long-chain memory profile: coinbase-only regtest blocks.
+    Each block adds ~1 UTXO — worst-case linear UTXO growth. Reports
+    RSS at intervals so per-block memory slope is visible."""
+    chain = Blockchain(constants.REGTEST)
+    key = WalletKey(13)
+    marks = {n // 4, n // 2, n}
+    out = []
+    for i in range(1, n + 1):
+        b = miner.create_block_template(chain, None, key.script_p2pkh)
+        assert miner.mine_block(b, chain.params.pow_limit_bits)
+        chain.add_block(b)
+        if i in marks:
+            out.append((i, len(chain.utxo), _rss_mb()))
+    return out
+
+
 def main():
     bps, h = bench_blocks()
     print(f"block connect+validate+mine : {bps:8.1f} blocks/s  (tip {h})")
@@ -152,6 +202,10 @@ def main():
         print(f"block connect @ {hgt:5d} blocks : {r:8.1f} blocks/s"
               f"  (utxo={u})")
     print(f"p2p inv codec (pack+unpack) : {bench_p2p_messages():8.1f} msg/s")
+    print("long-chain memory (20k blocks, coinbase-only):")
+    for hgt, u, rss in bench_long_chain():
+        rss_s = f"{rss:7.1f} MB" if rss else "   n/a"
+        print(f"  tip {hgt:6d}  utxo={u:6d}  rss={rss_s}")
 
 
 if __name__ == "__main__":

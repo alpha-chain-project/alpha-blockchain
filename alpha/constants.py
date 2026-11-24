@@ -130,6 +130,11 @@ class ChainParams:
     pos_committee_size: int = 0        # 0 = all eligible validators vote;
                                     # N > 0 = deterministic committee of N
                                     # (sha256(pubkey || parent hash))
+    pow_no_retargeting: bool = False   # REGTEST only: keep pow_limit_bits
+                                    # forever (like Bitcoin regtest) —
+                                    # otherwise simulated blocks ratchet
+                                    # difficulty up 4x per interval and
+                                    # long test chains become unmineable
 
     @property
     def pow_interval(self) -> int:
@@ -203,6 +208,7 @@ REGTEST = ChainParams(
     pos_min_bond=1,                    # 1 sat — regtest permissive
     pos_finality_window=200,
     pos_unbonding_delay=5,
+    pow_no_retargeting=True,             # trivial PoW stays trivial
 )
 
 # ---------------------------------------------------------------------------

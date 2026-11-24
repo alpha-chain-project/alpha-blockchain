@@ -133,7 +133,10 @@ class TestDifficulty(unittest.TestCase):
         2016-block boundary (Bitcoin's exact retarget rule)."""
         from alpha.block import Block, BlockHeader
         from alpha import utils
-        c = chain()
+        # REGTEST has pow_no_retargeting=True — clone params with
+        # retargeting enabled to exercise the math itself.
+        params = replace(constants.REGTEST, pow_no_retargeting=False)
+        c = Blockchain(params)
         key = WalletKey(3)
         spacing = c.params.pow_target_spacing // 2   # 5-minute blocks
         for i in range(2016):
@@ -151,6 +154,18 @@ class TestDifficulty(unittest.TestCase):
         ratio = limit / new_target
         self.assertGreater(ratio, 1.8)
         self.assertLess(ratio, 2.2)
+
+    def test_regtest_difficulty_never_retargets(self):
+        """pow_no_retargeting: bits stay at pow_limit_bits past the
+        retarget boundary — simulated blocks can't meet target spacing,
+        so retargeting would ratchet difficulty up 4x per interval and
+        long test chains would become unmineable (like Bitcoin regtest,
+        which disables retargeting for the same reason)."""
+        c = chain()
+        key = WalletKey(4)
+        mine(c, key, c.params.pow_interval + 10)
+        for e in c.active[-5:]:
+            self.assertEqual(e.header.bits, c.params.pow_limit_bits)
 
 
 class TestScripts(unittest.TestCase):

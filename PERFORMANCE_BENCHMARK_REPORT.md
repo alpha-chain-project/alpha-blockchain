@@ -14,8 +14,9 @@ no projections or fabricated figures.
 | Script verify in block connect (12 signed inputs) | **10.7 ms → 9.8 ms** | parallel worker pool (`verify_workers`, auto ≤4); ~9% on this workload |
 | Script eval pair (scriptSig + P2PKH spk) | **~219,000 evals/s** | bare interpreter, no signature checks |
 | Mempool accept (full validation + script verify) | **~1,264 txs/s** | 150 resident signed P2WPKH spends, `tools/bench.py` |
-| UTXO growth (coinbase-only, 2,000 blocks) | **flat ~15k connects/s** | dict-based O(1); no degradation to utxo=2,000 |
-| P2P inv codec (pack+unpack, 50 items) | **~25,000 msg/s** | codec cost only — real throughput is peer/bandwidth-bound |
+| UTXO growth (coinbase-only) | **flat connect to utxo=2,000** | dict-based O(1); no degradation |
+| Long-chain memory (20k regtest blocks) | **RSS 30.6 → 59.5 MB** | ~1.9 KB/block UTXO slope, linear |
+| P2P inv codec (pack+unpack, 50 items) | **~23,000 msg/s** | codec cost only — real throughput is peer/bandwidth-bound |
 
 ## Parallel signature verification (implemented)
 
@@ -80,14 +81,28 @@ no projections or fabricated figures.
   chain-pinning attacks (`test_ancestor_limit_rejects_26_deep_chain`,
   `test_descendant_limit_rejects_26th_child`).
 
-## UTXO set + P2P codec (measured)
+## UTXO set + P2P codec + long-chain memory (measured)
 
 - UTXO set is an in-memory dict — connect cost stays flat as it grows
   (measured to 2,000 entries; coinbase-only growth is the worst case
-  for this metric since every block adds one). Long-chain memory is
-  linear in UTXO count; snapshot/assumeutxo path exists for bootstrap.
-- P2P message codec ~25k msg/s — irrelevant vs. network bandwidth;
+  for this metric since every block adds one).
+- **20k-block memory profile** (`bench_long_chain`): RSS
+  30.6 MB @5k → 40.2 MB @10k → 59.5 MB @20k ≈ **~1.9 KB per
+  coinbase-only UTXO**, linear. Real chains have fewer live UTXOs
+  per block on average (spends offset coinbases).
+- P2P message codec ~23k msg/s — irrelevant vs. network bandwidth;
   real P2P throughput is peer-count/bandwidth-bound, not codec-bound.
+
+## Regtest difficulty fix (found via long-chain bench)
+
+- REGTEST previously retargeted every 2,016 blocks; simulated blocks
+  can't meet target spacing, so difficulty ratcheted **4× harder per
+  interval** — by ~15k blocks mining was ~minutes/block (looked like a
+  quadratic slowdown; it was exponential difficulty).
+- Fix: `pow_no_retargeting` param (Bitcoin regtest semantics) —
+  REGTEST keeps `pow_limit_bits` forever; MAINNET/TESTNET unchanged.
+  `test_retarget_math` now runs on a retarget-enabled params clone;
+  `test_regtest_difficulty_never_retargets` guards the boundary.
 
 ## Not yet benchmarked (Phase 8 remainder)
 
@@ -95,6 +110,6 @@ no projections or fabricated figures.
   further gains need compiled script engine / native batching
 - ~~Mempool under load / eviction~~ — implemented + measured above;
   ~~ancestor/descendant limits~~ — implemented + tested above
-- ~~UTXO set growth~~ — flat to 2k entries (dict); very-long-chain
-  memory profiling still open
+- ~~UTXO set growth~~ — flat connect + ~1.9 KB/UTXO linear RSS to 20k
+  blocks; multi-hundred-k-block profiling still open
 - ~~P2P throughput~~ — codec measured; live multi-peer throughput open

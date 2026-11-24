@@ -236,7 +236,8 @@ class Blockchain:
         """Bitcoin's GetNextWorkRequired retarget rule."""
         height = prev.height + 1
         interval = self.params.pow_interval
-        if height % interval != 0:
+        if (self.params.pow_no_retargeting
+                or height % interval != 0):
             return prev.header.bits
 
         first = prev

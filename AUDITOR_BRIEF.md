@@ -46,6 +46,8 @@ Intended launch sequence: public **testnet** (live) → audit → mainnet.
 ### Tier 3 — network / API / mining
 - `alpha/net.py`, `alpha/node.py` — P2P framing, peer limits, banning,
   self-connect rejection
+- `alpha/mempool.py` — acceptance policy: RBF, 25/25/101kWU package
+  limits, 50k cap + lowest-feerate ancestor-safe eviction
 - `alpha/rpc.py` — cookie auth (fail-closed), method ACL tiers,
   `--no-sensitive-rpc`
 - `alpha/stratum.py`, `alpha/pool.py` — share verification, payouts,
@@ -63,16 +65,17 @@ Intended launch sequence: public **testnet** (live) → audit → mainnet.
 
 ## 4. Prior testing (evidence, not a substitute for audit)
 
-- **116 unit/integration tests** — `python -m unittest discover -s tests`
+- **120 unit/integration tests** — `python -m unittest discover -s tests`
   (consensus, reorg, adversarial mutations, PoS incl. claims/rotation,
-  pool, wallet encryption).
+  pool, wallet encryption, mempool cap/eviction/package limits).
 - **Fuzzing** — `tools/fuzz.py`: 100k iterations × 4 surfaces
   (deserializers, script engine, PoS payloads, P2P framing) — clean.
 - **Adversarial suite** — `tests/test_adversarial.py`: overpaid coinbase,
   bad PoW, MTP violations, dup txid, double-spend, immature coinbase,
   BIP34, negative outputs, supply-cap, supply-tracking.
 - **Benchmarks** — `tools/bench.py`, `PERFORMANCE_BENCHMARK_REPORT.md`
-  (real measurements; ~697 ECDSA verify/s, ~2,820 regtest blocks/s).
+  (real measurements; ~628 ECDSA verify/s, ~881 sign/s, ~1,264 mempool
+  accepts/s, ~2,900 regtest blocks/s).
 - **Live testnet** — `68.178.163.58:20333` (P2P), `:20335` (stratum),
   RPC localhost-only; systemd-managed; backup/restore drill passed.
 
@@ -105,7 +108,7 @@ Intended launch sequence: public **testnet** (live) → audit → mainnet.
 ```bash
 git clone <repo> && cd alpha-blockchain
 pip install -r requirements.txt        # cryptography==50.0.2 only
-python -m unittest discover -s tests   # 116 tests, ~50 s
+python -m unittest discover -s tests   # 120 tests, ~45 s
 python tools/fuzz.py --iters 20000     # fuzz smoke
 python alphad.py --chain regtest --datadir ./data-audit --rpcport 18499
 ```

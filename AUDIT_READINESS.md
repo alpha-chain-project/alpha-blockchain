@@ -30,6 +30,9 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
 ### Network / API
 - `alpha/net.py`, `alpha/node.py` — P2P framing, peer limits, banning,
   message handling, self-connect rejection.
+- `alpha/mempool.py` — acceptance policy: RBF, package limits
+  (25 ancestors/descendants, 101k WU), 50k capacity + lowest-feerate
+  ancestor-safe eviction.
 - `alpha/rpc.py` — auth (fail-closed), method ACL, cookie handling.
 - `alpha/stratum.py`, `alpha/pool.py` — share verification, payouts,
   persistence.
@@ -86,7 +89,7 @@ Rules for node operators and implementers:
 5. Hardcoded checkpoint lists (Bitcoin-style) are a future hardening
    option if snapshot sync becomes the default path.
 
-## Test inventory (all passing — 116 tests, 1 skip)
+## Test inventory (all passing — 120 tests, 1 skip)
 
 - `test_consensus.py` — subsidy/issuance/retarget/multisig/money rules
 - `test_reorg.py` — UTXO reorg correctness, exact 21M emission
@@ -122,7 +125,7 @@ Rules for node operators and implementers:
 
 ```bash
 pip install -r requirements.txt   # cryptography==50.0.2 (only dep)
-python -m unittest discover -s tests   # 116 tests, ~50 s
+python -m unittest discover -s tests   # 120 tests, ~45 s
 python tools/fuzz.py --iters 20000     # quick fuzz smoke
 python tools/bench.py                  # perf baseline
 python alphad.py --chain regtest --datadir ./data-audit --rpcport 18499
