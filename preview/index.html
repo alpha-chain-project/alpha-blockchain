@@ -108,7 +108,7 @@
     <span class="badge done">AUSD removed</span>
     <span class="badge done">RPC auth hardened</span>
     <span class="badge wip">Consensus hardening</span>
-    <span class="badge todo">PoS validators — not started</span>
+    <span class="badge wip">PoS v1 — testnet only</span>
   </div>
 </div>
 
@@ -173,7 +173,7 @@
     <div class="phase"><span class="pnum">Phase 3</span><span class="st wip">Partial</span><div><b>Brand identity</b><p>v2 3D-style SVG masters done (chain + coin + variants + favicon + tokens). Raster/PNG exports pending.</p></div></div>
     <div class="phase"><span class="pnum">Phase 4/7</span><span class="st wip">Partial</span><div><b>Core PoW + 21M supply</b><p>Reorg/UTXO bug fixed, miner extranonce fix, PSBT/Schnorr fixes, emission live in consensus, supply-cap assertion.</p></div></div>
     <div class="phase"><span class="pnum">Phase 5</span><span class="st todo">Pending</span><div><b>Mining security &amp; reward verification</b><p>Share verification hardening, pool DB persistence, stratum vardiff, adversarial mining tests.</p></div></div>
-    <div class="phase"><span class="pnum">Phase 6</span><span class="st todo">Pending</span><div><b>PoS validator &amp; staking</b><p>Greenfield: registry, bonds, committee selection, votes, finality, slashing, unbonding.</p></div></div>
+    <div class="phase"><span class="pnum">Phase 6</span><span class="st wip">Partial</span><div><b>PoS validator &amp; staking</b><p>v1 landed: registry, CLTV bonds, attestations, 2/3 finality, reorg guard, slashing, posvote P2P + RPC (10 tests). Pending: committee, in-block votes, rewards, confiscation.</p></div></div>
     <div class="phase"><span class="pnum">Phase 8</span><span class="st todo">Pending</span><div><b>High-performance execution</b><p>Profiling first, then parallel sig-verify, UTXO cache, batched DB writes.</p></div></div>
     <div class="phase"><span class="pnum">Phase 9</span><span class="st todo">Pending</span><div><b>Wallet &amp; key-management security</b><p>Crypto backend swap to reviewed libraries, encrypted-only seed persistence.</p></div></div>
     <div class="phase"><span class="pnum">Phase 10</span><span class="st wip">Partial</span><div><b>Explorer, RPC &amp; REST APIs</b><p>RPC fail-closed auth done; method ACL tiers, rate limits, API docs pending.</p></div></div>
@@ -208,7 +208,7 @@
         <li><b>Wallet seed plaintext default</b> — encryption-by-default hardening pending</li>
         <li><b>Custom crypto</b> — needs swap to reviewed libraries</li>
         <li><b>P2P eclipse/DoS gaps</b> — peer banning, unverified-header getdata</li>
-        <li><b>PoS validators</b> — does not exist yet</li>
+        <li><b>PoS v1 only</b> — no committee, in-block votes, rewards or confiscation yet; mainnet flag OFF</li>
         <li><b>Old chain data</b> — data-mainnet/regtest must be reset for new params</li>
       </ul>
     </div>

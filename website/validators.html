@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Validators &amp; Staking — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain PoS validator layer: bonded staking, validator sets, attestations, finality and slashing — development status.">
+<meta name="description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. v1 live on regtest/testnet.">
 <link rel="canonical" href="/validators.html"><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
@@ -11,32 +11,45 @@
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Validators &amp; staking</h2>
-<p class="sub"><span class="pill warn">IN DEVELOPMENT — NOT LIVE</span></p>
-<p class="sub">Alpha's hybrid consensus adds a Proof-of-Stake finality layer on top of PoW.
-This page describes the <b>specified</b> design — nothing here is deployed yet.</p>
+<p class="sub"><span class="pill info">V1 LIVE ON REGTEST/TESTNET — MAINNET PENDING</span></p>
+<p class="sub">Alpha is hybrid: PoW produces blocks, bonded validators attest to
+checkpoints, and a finalized checkpoint cannot be reverted by an ordinary
+PoW reorganization.</p>
 <div class="grid g2">
-  <div class="card"><h3>Planned validator lifecycle</h3>
+  <div class="card"><h3>How it works (implemented)</h3>
     <ul>
-      <li><b>Register</b> — bond ALPHA via a consensus staking output</li>
-      <li><b>Delegate</b> — delegators assign stake to validators</li>
-      <li><b>Attest</b> — sign checkpoints with domain-separated votes</li>
-      <li><b>Finalize</b> — 2/3 voting power finalizes a checkpoint</li>
-      <li><b>Unbond</b> — withdrawal after unbonding delay</li>
-      <li><b>Slash</b> — provable equivocation burns a defined bond fraction</li>
+      <li><b>Bond</b> — lock ALPHA in a CLTV stake output (real UTXO collateral)</li>
+      <li><b>Register</b> — publish validator pubkey via OP_RETURN</li>
+      <li><b>Attest</b> — sign checkpoint (height + block hash) with a
+        domain-separated ECDSA vote, gossiped over <code>posvote</code></li>
+      <li><b>Finalize</b> — 2/3 of eligible bonded stake on one hash finalizes it</li>
+      <li><b>Protect</b> — consensus rejects any reorg that undoes a finalized checkpoint</li>
+      <li><b>Slash</b> — two conflicting attestations at one height = permanent exclusion</li>
     </ul></div>
-  <div class="card"><h3>Security requirements (from threat model)</h3>
+  <div class="card"><h3>Parameters</h3>
     <ul>
-      <li>Every vote signature independently verified</li>
-      <li>Unique vote IDs + checkpoint heights — no replay</li>
-      <li>Rewards only from verified stake &amp; finality rules</li>
-      <li>Slashing only on objective on-chain evidence</li>
-      <li>Finalized checkpoints immune to ordinary PoW reorgs</li>
-      <li>Long-range attack &amp; partition recovery specified</li>
+      <li>Regtest: checkpoint every 10 blocks, min bond 1 sat (testing)</li>
+      <li>Testnet: every 100 blocks, min bond 100 ALPHA (proposed)</li>
+      <li>Mainnet: every 720 blocks (~24 h), min bond 100 ALPHA — <b>disabled</b> until audit</li>
+      <li>Quorum: 2/3 of eligible bonded stake, integer-exact</li>
+      <li>Vote window: recent checkpoints only (replay-safe per network)</li>
     </ul></div>
 </div>
-<div class="note"><b>Current reality:</b> the existing "staking" RPC is a CLTV time-lock
-product (lock coins, earn off-chain distributions) — it is <b>not</b> consensus
-staking and confers no validator rights. The genuine PoS layer is Phase 6.</div>
+<h3 style="margin-top:32px">RPC</h3>
+<div class="card tablecard"><table>
+  <tr><th>Method</th><th>Purpose</th></tr>
+  <tr><td class="mono-s">posregister</td><td>Register validator pubkey on-chain</td></tr>
+  <tr><td class="mono-s">posvote height blockhash address</td><td>Sign + submit attestation</td></tr>
+  <tr><td class="mono-s">posinfo</td><td>Validators, bond, quorum, finalized tip</td></tr>
+  <tr><td class="mono-s">posvalidators / posvotes / posfinality</td><td>Registry, attestations, checkpoints</td></tr>
+  <tr><td class="mono-s">posevidence vote_hex</td><td>Submit equivocation evidence → slash</td></tr>
+</table></div>
+<div class="note"><b>Honest limitations (v1):</b> attestations are gossiped, not yet
+committed inside blocks; no committee sampling or delegation; slashing excludes
+the validator but bond confiscation needs a consensus bond type (Phase 6b);
+reward disbursement splits (95/5, 80/20) are accounting-stage. The old
+"staking" RPC remains a separate CLTV yield product — it is not consensus
+staking.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('val');footer();</script>

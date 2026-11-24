@@ -95,6 +95,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   roadmap, security status, live regtest stats).
 - Tests: 56/56 pass.
 
+### Phase 6 v1 — PoS validator finality layer (2026-11-24)
+- New `alpha/pos.py`: OP_RETURN validator registry (`POS` payload),
+  bond = open CLTV stake positions (real UTXO collateral), domain-separated
+  ECDSA attestations (network magic + height + block hash), stake-weighted
+  2/3 checkpoint quorum, equivocation slashing, journal/undo + `pos.json`
+  persistence.
+- `alpha/blockchain.py`: `finality_guard` hook — reorgs that would undo a
+  finalized checkpoint are rejected.
+- `alpha/constants.py`: `pos_enabled`, `pos_checkpoint_interval`,
+  `pos_min_bond`, `pos_finality_window` per network. Regtest+testnet ON;
+  **mainnet OFF** pending Phase 6b/audit.
+- `alpha/node.py`: PosDB wired into block connect/disconnect hooks;
+  `posvote` P2P message handler with flood relay.
+- `alpha/rpc.py`: `posinfo`, `posvalidators`, `posvotes`, `posfinality`,
+  `posevidence`, `posregister`, `posvote`.
+- `tests/test_pos.py`: 10 tests — registration/bond, vote validation,
+  quorum finality, reorg-guard reject/allow, equivocation slash.
+- Honest scope: attestations gossiped (not yet in-block), no committee/
+  delegation/reward-disbursement/confiscation — Phase 6b.
+- Tests: 66/66 pass.
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

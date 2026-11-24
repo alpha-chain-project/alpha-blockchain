@@ -130,6 +130,10 @@ class Blockchain:
         #   on_block_disconnected(entry)
         self.on_block_connected = None
         self.on_block_disconnected = None
+        # optional PoS finality guard: callable(fork_entry) -> bool.
+        # Returning False rejects a reorg that would undo a finalized
+        # checkpoint (alpha/pos.py wires this on the node).
+        self.finality_guard = None
 
         genesis = make_genesis_block(self.params)
         self._init_chain(genesis)
@@ -476,6 +480,10 @@ class Blockchain:
         last_cp = max(cps) if cps else -1
         if fork.height < last_cp <= self.tip.height:
             raise ChainError("reorg would undo a checkpointed block")
+        if (self.finality_guard is not None
+                and not self.finality_guard(fork)):
+            raise ChainError(
+                "reorg would undo a finalized checkpoint")
         # collect blocks to connect (from fork's child to new_tip)
         to_connect = []
         e = new_tip

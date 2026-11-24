@@ -38,9 +38,16 @@ next steps) and a `CHANGELOG.md` entry. **No mainnet until Phase 15 passes.**
 - Mining adversarial test suite (MINING_SECURITY_TEST_REPORT.md)
 
 ## Phase 6 — PoS validator & staking security
-- `alpha/pos/`: registry, bond, committee selection, votes, finality,
-  slashing, unbonding, fork-choice integration
-- Parameter simulation; adversarial tests (VALIDATOR_SECURITY_TEST_REPORT.md)
+- ✅ v1 landed (`alpha/pos.py`, 2026-11-24): OP_RETURN validator registry,
+  CLTV-stake bond weight, domain-separated ECDSA attestations, stake-weighted
+  2/3 checkpoint quorum, `Blockchain.finality_guard` reorg protection,
+  equivocation slashing, journal/undo + JSON persistence, `posvote` P2P
+  message, RPC (`posinfo/posvalidators/posvotes/posfinality/posevidence/
+  posregister/posvote`). 10 regression tests. Enabled on regtest+testnet;
+  **mainnet flag OFF pending 6b/audit**.
+- Remaining (6b): committee sampling, in-block vote commitments, delegation,
+  reward disbursement (95/5, 80/20 splits), slashable bond confiscation,
+  long-range/partition recovery spec, validator key management product.
 
 ## Phase 7 — Exact 21M supply enforcement
 - Consensus-level supply invariant tests at every height

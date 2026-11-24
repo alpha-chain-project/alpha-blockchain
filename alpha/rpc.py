@@ -10,7 +10,7 @@ import time
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import constants, crypto, ai as _ai, amm as _amm, dex as _dex, enterprise as _ent, escrow as _esc, identity as _id, merkleproof, script, staking as _stk, tokens as _tokens, wallet as _wallet, web3 as _w3
+from . import constants, crypto, ai as _ai, amm as _amm, dex as _dex, enterprise as _ent, escrow as _esc, identity as _id, merkleproof, pos as _pos, script, staking as _stk, tokens as _tokens, wallet as _wallet, web3 as _w3
 from .base58 import b58encode_check
 from .block import Block
 from .transaction import (
@@ -1849,6 +1849,83 @@ class RPCMethods:
         self.node.submit_tx(tx)
         return {"txid": tx.txid_hex(), "distributed_sats": pool,
                 "stakers": len(outs)}
+
+    # -- PoS validator finality (alpha/pos.py) -------------------------------------
+    def posinfo(self):
+        """PoS finality layer status: validators, bond, quorum, checkpoints."""
+        return self.node.pos.status()
+
+    def posvalidators(self):
+        """Registered validators with bond weight and slash status."""
+        return self.node.pos.validators_listing()
+
+    def posvotes(self, height=None):
+        """Recorded attestations, optionally filtered to one height."""
+        h = int(height) if height is not None else None
+        return self.node.pos.votes_for(h)
+
+    def posfinality(self):
+        """Finalized checkpoints: {height: blockhash-hex} + count."""
+        pos = self.node.pos
+        return {"finalized": {str(h): hash_to_hex(bh)
+                              for h, bh in sorted(pos.finalized.items())},
+                "count": len(pos.finalized),
+                "tip_height": pos.chain.height}
+
+    def posevidence(self, vote_hex: str):
+        """Submit equivocation evidence: a serialized attestation that
+        conflicts with one already recorded. Slashable offense."""
+        try:
+            raw = bytes.fromhex(vote_hex)
+        except ValueError:
+            raise RPCError(RPC_INVALID_PARAMS, "bad hex")
+        return self.node.pos.add_vote(raw)
+
+    def posregister(self, address: str | None = None):
+        """Register a validator pubkey on-chain (OP_RETURN 'POS' payload).
+        Bond is separate: the validator must also hold open STK stake
+        positions owned by hash160(this pubkey)."""
+        if not self.node.pos.enabled:
+            raise RPCError(RPC_INVALID_PARAMS, "pos not enabled on this network")
+        if address is None:
+            _, address = self._funded_address()
+            if address is None:
+                raise RPCError(RPC_WALLET_INSUFFICIENT_FUNDS,
+                               "wallet has no spendable outputs")
+        key = self.node.wallet._key_for_address(address)
+        if key is None:
+            raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                           "address not in wallet")
+        pub = crypto.serialize_pubkey(key.pubkey_point, True)
+        tx = self.node.wallet.create_token_op_tx(
+            self.node.chain, _pos.encode_register(pub), address, address)
+        self.node.submit_tx(tx)
+        return {"txid": tx.txid_hex(), "pubkey": pub.hex(),
+                "address": address}
+
+    def posvote(self, height, blockhash: str, address: str):
+        """Sign and submit a checkpoint attestation with a wallet key.
+        `address` must control the registered validator pubkey."""
+        pos = self.node.pos
+        if not pos.enabled:
+            raise RPCError(RPC_INVALID_PARAMS, "pos not enabled on this network")
+        key = self.node.wallet._key_for_address(address)
+        if key is None:
+            raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                           "address not in wallet")
+        try:
+            bh = hex_to_hash(blockhash)
+        except Exception:
+            raise RPCError(RPC_INVALID_PARAMS, "bad blockhash")
+        pub = crypto.serialize_pubkey(key.pubkey_point, True)
+        if pos.validators.get(pub) is None:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "pubkey not registered — run posregister first")
+        raw = _pos.make_vote(key.priv, self.node.params, int(height), bh)
+        res = pos.add_vote(raw)
+        if res.get("accepted"):
+            self.node.broadcast_peers("posvote", raw)
+        return res
 
     # -- mining -------------------------------------------------------------------
     def generatetoaddress(self, nblocks: int, address: str,

@@ -111,6 +111,12 @@ class ChainParams:
     last_issuance_height: int = 0     # subsidy = 0 at/after this height
                                     # (0 = no truncation; used to make the
                                     # emission schedule sum to exactly 21M)
+    # -- PoS finality layer (alpha/pos.py) ------------------------------------
+    pos_enabled: bool = False         # master switch (mainnet stays off
+                                    # until Phase 6b/15 audit)
+    pos_checkpoint_interval: int = 0  # attest every N blocks (0 = off)
+    pos_min_bond: int = 0             # minimum bond sats for eligibility
+    pos_finality_window: int = 0      # votes accepted this many blocks deep
 
     @property
     def pow_interval(self) -> int:
@@ -151,6 +157,10 @@ MAINNET = ChainParams(
     seed_nodes=("68.178.163.58", "seed.alphacoin.network",
                 "seed2.alphacoin.network"),  # DNS seeds + GoDaddy VPS (AWS joins via outbound mesh)
     checkpoints=None,   # cleared: pre-tokenomics chain checkpoints are stale
+    pos_enabled=False,  # mainnet PoS stays OFF until Phase 6b + audit
+    pos_checkpoint_interval=720,       # ~24 h at 120 s blocks (proposed)
+    pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
+    pos_finality_window=10000,
 )
 
 # ---------------------------------------------------------------------------
@@ -174,6 +184,10 @@ REGTEST = ChainParams(
     default_port=18444,
     genesis_message=b"Alpha Blockchain regtest genesis",
     genesis_timestamp=1296688602,                    # Bitcoin regtest genesis time
+    pos_enabled=True,                  # exercise PoS finality in tests
+    pos_checkpoint_interval=10,        # fast checkpoints for regtest
+    pos_min_bond=1,                    # 1 sat — regtest permissive
+    pos_finality_window=200,
 )
 
 # ---------------------------------------------------------------------------
@@ -196,6 +210,10 @@ TESTNET = ChainParams(
     default_port=18333,
     genesis_message=b"Alpha Blockchain testnet genesis",
     genesis_timestamp=1296688602,
+    pos_enabled=True,                  # testnet mirrors intended PoS rules
+    pos_checkpoint_interval=100,
+    pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
+    pos_finality_window=2000,
 )
 
 NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST}

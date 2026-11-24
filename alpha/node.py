@@ -25,6 +25,7 @@ from .ai import AiDB
 from .enterprise import EntDB
 from .escrow import EscrowDB
 from .staking import StakeDB
+from .pos import PosDB
 from .transaction import Transaction
 from .wallet import Wallet
 
@@ -64,6 +65,10 @@ class Node:
             self.params,
             os.path.join(data_dir, "chain") if data_dir else None,
             autoload=False)
+        # PoS finality layer (validators, attestations, checkpoints)
+        self.pos = PosDB(self.params, self.chain, data_dir)
+        self.chain.finality_guard = (
+            lambda fork: self.pos.is_reorg_safe(fork.height))
         self.chain.on_block_connected = (
             lambda b, e, lookup: (
                 self.identity.apply_block(b, e.height, lookup),
@@ -75,9 +80,11 @@ class Node:
                 self.enterprise.apply_block(b, e.height, lookup),
                 self.escrow.apply_block(b, e.height, self.tokens, lookup),
                 self.staking.apply_block(b, e.height, lookup),
+                self.pos.apply_block(b, e.height, lookup),
                 self.txindex.apply_block(b, e.height, lookup)))
         self.chain.on_block_disconnected = (
             lambda e: (
+                self.pos.unapply_block(e),
                 self.staking.unapply_block(e.height),
                 self.escrow.unapply_block(e.height, self.tokens),
                 self.enterprise.unapply_block(e.height),
@@ -378,6 +385,13 @@ class Node:
 
     def _msg_notfound(self, peer, payload: bytes) -> None:
         pass
+
+    # -- PoS attestations ---------------------------------------------------------
+    def _msg_posvote(self, peer, payload: bytes) -> None:
+        """Gossiped validator attestation; relay if newly accepted."""
+        res = self.pos.add_vote(payload)
+        if res.get("accepted"):
+            self.broadcast_peers("posvote", payload)
 
     def _msg_reject(self, peer, payload: bytes) -> None:
         pass

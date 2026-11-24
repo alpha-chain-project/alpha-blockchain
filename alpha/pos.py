@@ -1,0 +1,443 @@
+"""pos — hybrid PoS finality layer (Phase 6 v1).
+
+Honest scope: this is a *finality/checkpoint* layer on top of the PoW chain,
+not a full PoS block-production consensus. PoW still produces every block;
+validators attest to checkpoints and a finalized checkpoint cannot be
+reverted by an ordinary PoW reorganization.
+
+What v1 implements (deterministic, consensus-adjacent, journaled):
+  * Validator registry — pubkey registration via OP_RETURN ("POS" payload).
+  * Bond = open CLTV stake positions (alpha/staking.py stake_spk) owned by
+    hash160(validator pubkey). Bond weight is real locked UTXO value.
+  * Signed attestations ("posvote" P2P message / RPC) — domain-separated
+    ECDSA over (network magic, checkpoint height, block hash). Replay-safe
+    across networks and heights.
+  * Stake-weighted quorum: 2/3 of eligible bonded stake finalizes a
+    checkpoint (block hash at height H, H % interval == 0).
+  * Finality guard: Blockchain._activate consults is_reorg_safe(); a reorg
+    that would disconnect a finalized checkpoint is rejected.
+  * Equivocation slashing: two different attested hashes at the same
+    checkpoint height from one validator = slashable; the validator is
+    permanently excluded from quorum/weight. (Fund confiscation needs a
+    consensus bond type — Phase 6b; v1 enforces exclusion + evidence log.)
+  * Journal/undo per block height so reorgs restore registry/bond state.
+  * JSON persistence for registry, finality and slash events.
+
+Known v1 limitations (documented, not hidden):
+  * Attestations are gossiped, not yet committed inside blocks (planned:
+    vote transactions / coinbase commitments in Phase 6b).
+  * Validator set is "all bonded, non-slashhed validators" — no committee
+    sampling yet.
+  * Stake weight is snapshotted at vote time; finality recomputes weights
+    excluding slashed/unbonded validators.
+  * Reward disbursement (5% subsidy / 20% fee share) is accounting-stage;
+    on-chain split pending a validator-pool output design.
+
+Wire formats
+------------
+OP_RETURN registration payload (single push):
+    "POS" | version(1)=1 | op(1) | data
+    op 0x01 REGISTER:   pubkey(33, compressed)
+    op 0x02 UNREGISTER: (empty)
+
+Attestation (posvote P2P payload / posevidence hex):
+    pubkey(33) | height u32 LE | blockhash(32) | siglen u8 | sig DER
+Signed digest = sha256d(VOTE_DOMAIN | network_magic u32 LE |
+                        height u32 LE | blockhash)
+"""
+
+import json
+import os
+import struct
+
+from . import crypto, script as _script, staking as _stk
+from .utils import hash160, hash_to_hex, sha256d
+
+MAGIC = b"POS"
+VERSION = 1
+OP_REGISTER = 0x01
+# No unregister op: exiting = unstake (bond drops below min_bond and the
+# validator becomes ineligible automatically). Slashing is permanent.
+
+VOTE_DOMAIN = b"ALPHA-POS-VOTE-v1\x00"
+
+QUORUM_NUM = 2      # 2/3 of eligible bonded stake
+QUORUM_DEN = 3
+
+
+def encode_register(pubkey: bytes) -> bytes:
+    return MAGIC + bytes([VERSION, OP_REGISTER]) + pubkey
+
+
+def parse_payload(data: bytes):
+    """Return (op, arg_bytes) for a POS OP_RETURN payload, else None."""
+    if not data or data[:3] != MAGIC or len(data) < 5 \
+            or data[3] != VERSION:
+        return None
+    op = data[4]
+    if op == OP_REGISTER and len(data) == 5 + 33:
+        return op, data[5:38]
+    return None
+
+
+def find_pos_payload(tx):
+    for txo in tx.vout:
+        typ, _ = _script.solver(txo.script_pubkey)
+        if typ != _script.TX_NULL_DATA:
+            continue
+        ops = _script.script_ops(txo.script_pubkey)
+        if len(ops) == 2 and ops[1].data is not None:
+            p = parse_payload(ops[1].data)
+            if p is not None:
+                return p
+    return None
+
+
+# ---------------------------------------------------------------------------
+# attestations
+# ---------------------------------------------------------------------------
+def vote_digest(params, height: int, block_hash: bytes) -> bytes:
+    return sha256d(VOTE_DOMAIN
+                   + struct.pack("<I", params.network_magic)
+                   + struct.pack("<I", height)
+                   + block_hash)
+
+
+def make_vote(privkey: int, params, height: int, block_hash: bytes) -> bytes:
+    """Build a serialized attestation for `block_hash` at `height`."""
+    pub = crypto.serialize_pubkey(crypto.pubkey_from_privkey(privkey), True)
+    sig = crypto.ecdsa_sign_der(vote_digest(params, height, block_hash),
+                                privkey)
+    return (pub + struct.pack("<I", height) + block_hash
+            + bytes([len(sig)]) + sig)
+
+
+def parse_vote(raw: bytes):
+    """-> (pubkey, height, block_hash, sig) or None."""
+    if len(raw) < 70:
+        return None
+    pub, height_b, bh = raw[:33], raw[33:37], raw[37:69]
+    siglen = raw[69]
+    if siglen == 0 or 70 + siglen != len(raw):
+        return None
+    sig = raw[70:]
+    try:
+        crypto.parse_pubkey(pub)
+    except ValueError:
+        return None
+    return pub, struct.unpack("<I", height_b)[0], bh, sig
+
+
+def verify_vote(params, raw: bytes) -> bool:
+    p = parse_vote(raw)
+    if p is None:
+        return False
+    pub, height, bh, sig = p
+    return crypto.ecdsa_verify(vote_digest(params, height, bh), sig, pub)
+
+
+# ---------------------------------------------------------------------------
+# PosDB — indexed validator/finality state
+# ---------------------------------------------------------------------------
+class PosDB:
+    def __init__(self, params, chain, data_dir: str | None = None):
+        self.params = params
+        self.chain = chain
+        self.data_dir = data_dir
+        self.enabled = bool(getattr(params, "pos_enabled", False))
+        self.interval = int(getattr(params, "pos_checkpoint_interval", 0)
+                            or 0)
+        self.min_bond = int(getattr(params, "pos_min_bond", 0) or 0)
+        self.window = int(getattr(params, "pos_finality_window", 0)
+                          or (self.interval * 20 if self.interval else 0))
+
+        # bond accounting (rebuilt by chain replay)
+        self.positions: dict[tuple, dict] = {}   # (txid,vout) -> {pkh,amount}
+        self.bonded: dict[bytes, int] = {}       # owner pkh -> sats
+        # registry
+        self.validators: dict[bytes, dict] = {}  # pubkey -> record
+        # attestations: (height, blockhash) -> {pubkey: {"weight": int}}
+        self.votes: dict[tuple, dict] = {}
+        # equivocation evidence: (height, pubkey) -> {blockhash, ...}
+        self.seen_hashes: dict[tuple, set] = {}
+        self.finalized: dict[int, bytes] = {}    # height -> blockhash
+        self.slash_events: list = []
+        self.journal: dict[int, list] = {}
+        self._load()
+
+    # -- persistence ---------------------------------------------------------
+    def _path(self):
+        return os.path.join(self.data_dir, "pos.json") if self.data_dir else None
+
+    def _save(self):
+        p = self._path()
+        if not p:
+            return
+        try:
+            data = {
+                "validators": {
+                    hash_to_hex(k): {"pkh": v["pkh"].hex(),
+                                     "active": v["active"],
+                                     "registered": v["registered"],
+                                     "slashed": v["slashed"]}
+                    for k, v in self.validators.items()},
+                "finalized": {str(h): hash_to_hex(bh)
+                              for h, bh in self.finalized.items()},
+                "slash_events": self.slash_events[-500:],
+            }
+            tmp = p + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, p)
+        except OSError:
+            pass
+
+    def _load(self):
+        p = self._path()
+        if not p or not os.path.exists(p):
+            return
+        try:
+            with open(p) as f:
+                data = json.load(f)
+            for pk_h, v in data.get("validators", {}).items():
+                self.validators[bytes.fromhex(pk_h)] = {
+                    "pkh": bytes.fromhex(v["pkh"]),
+                    "active": bool(v["active"]),
+                    "registered": int(v["registered"]),
+                    "slashed": bool(v["slashed"])}
+            for h, bh in data.get("finalized", {}).items():
+                self.finalized[int(h)] = bytes.fromhex(bh)
+            self.slash_events = data.get("slash_events", [])
+        except (OSError, ValueError, KeyError):
+            pass
+
+    # -- chain hooks -----------------------------------------------------------
+    def apply_block(self, block, height: int, lookup_script=None) -> None:
+        j = []
+        for tx in block.txs:
+            txid = tx.txid()
+            # closing a locked stake position reduces the owner's bond
+            for vin in tx.vin:
+                if vin.is_coinbase():
+                    continue
+                key = vin.prevout.key()
+                pos = self.positions.get(key)
+                if pos is not None:
+                    del self.positions[key]
+                    self.bonded[pos["pkh"]] = \
+                        self.bonded.get(pos["pkh"], 0) - pos["amount"]
+                    if self.bonded[pos["pkh"]] <= 0:
+                        self.bonded.pop(pos["pkh"], None)
+                    j.append(("close", key, pos))
+            # new registrations / unregistrations
+            pp = find_pos_payload(tx)
+            if pp is not None:
+                op, arg = pp
+                if op == OP_REGISTER:
+                    try:
+                        crypto.parse_pubkey(arg)
+                    except ValueError:
+                        arg = None
+                    if arg is not None:
+                        pkh = hash160(arg)
+                        prev = self.validators.get(arg)
+                        self.validators[arg] = {
+                            "pkh": pkh, "active": True,
+                            "registered": height, "slashed": False}
+                        j.append(("reg", arg, prev))
+            # open stake positions (same rules as StakeDB)
+            sp = _stk.find_payload(tx)
+            if sp is None or not tx.vout:
+                continue
+            out0 = tx.vout[0]
+            if (out0.value > 0
+                    and out0.script_pubkey == _stk.stake_spk(
+                        sp["unlock"], sp["pkh"])):
+                key = (txid, 0)
+                self.positions[key] = {"pkh": sp["pkh"],
+                                       "amount": out0.value}
+                self.bonded[sp["pkh"]] = \
+                    self.bonded.get(sp["pkh"], 0) + out0.value
+                j.append(("open", key))
+        if j:
+            self.journal[height] = j
+        # a reorg may have replaced the block at this height: drop
+        # attestation buckets for hashes that are not the new active one
+        bh = block.hash()
+        for key in [k for k in self.votes if k[0] == height
+                    and k[1] != bh]:
+            self.votes.pop(key, None)
+
+    def unapply_block(self, entry) -> None:
+        "|entry| is a BlockIndexEntry (has .height and .hash)."""
+        height = entry.height
+        # attestations for the disconnected hash are void
+        for key in [k for k in self.votes if k[0] == height]:
+            if key[1] == entry.hash:
+                self.votes.pop(key, None)
+        self.finalized.pop(height, None)
+        for op, *rest in reversed(self.journal.pop(height, [])):
+            if op == "close":
+                key, pos = rest
+                self.positions[key] = pos
+                self.bonded[pos["pkh"]] = \
+                    self.bonded.get(pos["pkh"], 0) + pos["amount"]
+            elif op == "open":
+                key, = rest
+                pos = self.positions.pop(key)
+                self.bonded[pos["pkh"]] -= pos["amount"]
+                if self.bonded[pos["pkh"]] <= 0:
+                    self.bonded.pop(pos["pkh"], None)
+            elif op == "reg":
+                pub, prev = rest
+                if prev is None:
+                    self.validators.pop(pub, None)
+                else:
+                    self.validators[pub] = prev
+        self._save()
+
+    # -- eligibility ------------------------------------------------------------
+    def _validator_for_pubkey(self, pub: bytes):
+        v = self.validators.get(pub)
+        if v is None or not v["active"] or v["slashed"]:
+            return None
+        if self.bonded.get(v["pkh"], 0) < max(self.min_bond, 1):
+            return None
+        return v
+
+    def eligible_bond_total(self) -> int:
+        total = 0
+        for pub, v in self.validators.items():
+            if v["active"] and not v["slashed"]:
+                total += self.bonded.get(v["pkh"], 0)
+        return total
+
+    # -- attestations -------------------------------------------------------------
+    def add_vote(self, raw: bytes) -> dict:
+        """Validate + record an attestation. Returns a result dict."""
+        if not self.enabled or not self.interval:
+            return {"accepted": False, "reason": "pos disabled"}
+        p = parse_vote(raw)
+        if p is None:
+            return {"accepted": False, "reason": "malformed vote"}
+        pub, height, bh, sig = p
+        if not crypto.ecdsa_verify(vote_digest(self.params, height, bh),
+                                   sig, pub):
+            return {"accepted": False, "reason": "bad signature"}
+        if height % self.interval != 0 or height == 0:
+            return {"accepted": False, "reason": "not a checkpoint height"}
+        tip = self.chain.height
+        if height > tip or height <= tip - self.window:
+            return {"accepted": False, "reason": "height out of window"}
+        e = self.chain.get_block_index(height)
+        if e is None or e.hash != bh:
+            return {"accepted": False, "reason": "unknown checkpoint block"}
+        v = self._validator_for_pubkey(pub)
+        if v is None:
+            return {"accepted": False, "reason": "not an eligible validator"}
+
+        # equivocation: same validator, same height, different hash
+        seen_key = (height, pub)
+        seen = self.seen_hashes.setdefault(seen_key, set())
+        if bh in seen:
+            return {"accepted": False, "reason": "duplicate attestation"}
+        seen.add(bh)
+        if len(seen) > 1:
+            self._slash(pub, height, "equivocation",
+                        {"attested_hashes": [hash_to_hex(b) for b in seen]})
+            return {"accepted": False, "reason": "equivocation — slashed",
+                    "slashed": True}
+
+        weight = self.bonded[v["pkh"]]
+        bucket = self.votes.setdefault((height, bh), {})
+        bucket[pub] = {"weight": weight}
+        self._check_finality(height, bh)
+        return {"accepted": True, "height": height,
+                "block": hash_to_hex(bh), "weight": weight}
+
+    def _slash(self, pub: bytes, height: int, reason: str,
+               evidence: dict) -> None:
+        v = self.validators.get(pub)
+        if v is None or v["slashed"]:
+            return
+        v["slashed"] = True
+        self.slash_events.append({
+            "pubkey": hash_to_hex(pub), "height": height,
+            "reason": reason, "evidence": evidence})
+        self._save()
+
+    def _bucket_weight(self, height: int, bh: bytes) -> int:
+        """Sum of weights of still-eligible validators in this bucket."""
+        total = 0
+        for pub, rec in self.votes.get((height, bh), {}).items():
+            v = self.validators.get(pub)
+            if (v is not None and v["active"] and not v["slashed"]
+                    and self.bonded.get(v["pkh"], 0) > 0):
+                total += rec["weight"]
+        return total
+
+    def _check_finality(self, height: int, bh: bytes) -> None:
+        if height in self.finalized:
+            return                      # already finalized (any hash)
+        total = self.eligible_bond_total()
+        if total <= 0:
+            return
+        weight = self._bucket_weight(height, bh)
+        if weight * QUORUM_DEN >= total * QUORUM_NUM:
+            self.finalized[height] = bh
+            self._save()
+
+    # -- reorg guard ---------------------------------------------------------------
+    def is_reorg_safe(self, fork_height: int) -> bool:
+        """A reorg to `fork_height` is safe iff it disconnects no finalized
+        checkpoint. Called by Blockchain._activate via finality_guard."""
+        return all(h <= fork_height for h in self.finalized)
+
+    # -- reporting ------------------------------------------------------------------
+    def status(self) -> dict:
+        fin = self.finalized
+        tip_fin = max(fin) if fin else None
+        return {
+            "enabled": self.enabled,
+            "checkpoint_interval": self.interval,
+            "min_bond_sats": self.min_bond,
+            "finality_window": self.window,
+            "validators": sum(1 for v in self.validators.values()
+                              if v["active"] and not v["slashed"]),
+            "slashed": sum(1 for v in self.validators.values()
+                           if v["slashed"]),
+            "total_eligible_bond_sats": self.eligible_bond_total(),
+            "quorum_sats": (self.eligible_bond_total() * QUORUM_NUM
+                            + QUORUM_DEN - 1) // QUORUM_DEN,
+            "finalized_count": len(fin),
+            "finalized_tip": (hash_to_hex(fin[tip_fin])
+                              if tip_fin is not None else None),
+            "finalized_tip_height": tip_fin,
+            "chain_height": self.chain.height,
+        }
+
+    def votes_for(self, height: int | None = None):
+        out = []
+        for (h, bh), bucket in sorted(self.votes.items()):
+            if height is not None and h != height:
+                continue
+            for pub, rec in bucket.items():
+                out.append({"height": h, "block": hash_to_hex(bh),
+                            "pubkey": hash_to_hex(pub),
+                            "weight_sats": rec["weight"],
+                            "finalized": self.finalized.get(h) == bh})
+        return out
+
+    def validators_listing(self):
+        out = []
+        for pub, v in sorted(self.validators.items(),
+                             key=lambda kv: kv[0]):
+            out.append({
+                "pubkey": hash_to_hex(pub),
+                "pkh": v["pkh"].hex(),
+                "bond_sats": self.bonded.get(v["pkh"], 0),
+                "bond_alpha": self.bonded.get(v["pkh"], 0) / 1e8,
+                "registered_height": v["registered"],
+                "active": v["active"],
+                "slashed": v["slashed"]})
+        return out
