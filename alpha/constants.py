@@ -209,6 +209,10 @@ REGTEST = ChainParams(
     pos_finality_window=200,
     pos_unbonding_delay=5,
     pow_no_retargeting=True,             # trivial PoW stays trivial
+    # regtest mirrors testnet's validator pool so reward accounting and
+    # OP_CLAIM payouts are exercisable in tests (same demo pool key).
+    validator_pool_spk=bytes.fromhex(
+        "76a9143537200797b77e65c588e3645f562b51dad9ab4788ac"),
 )
 
 # ---------------------------------------------------------------------------

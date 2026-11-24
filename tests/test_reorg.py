@@ -38,6 +38,31 @@ def mature_coinbase(chain):
     return cands[0]
 
 
+def refee_block(chain, block, payout_key):
+    """Rebuild the coinbase so it covers appended txs' fees AND the
+    validator pool share (regtest has validator_pool_spk)."""
+    height = chain.height + 1
+    fees = 0
+    intra = {}
+    for tx in block.txs[1:]:
+        ins = 0
+        for i in tx.vin:
+            k = i.prevout.key()
+            v = intra.get(k)
+            if v is None:
+                coin = chain.utxo.get(k)
+                v = coin.txout.value if coin else 0
+            ins += v
+        fees += ins - tx.total_output_value()
+        for n, o in enumerate(tx.vout):
+            intra[(tx.txid(), n)] = o.value
+    cb = miner.create_coinbase(
+        height, chain.params, payout_key.script_p2pkh, fees,
+        extra_data=b"/Alpha/" + (0).to_bytes(4, "little"),
+        subsidy=chain.subsidy(height))
+    block.txs[0] = cb
+
+
 def mine_on(chain, entry, key):
     """Mine a block on an arbitrary index entry (side-branch capable)."""
     height = entry.height + 1
@@ -80,6 +105,7 @@ class TestReorgUTXO(unittest.TestCase):
         b = miner.create_block_template(self.chain, None,
                                         self.key.script_p2pkh)
         b.txs.extend(txs)
+        refee_block(self.chain, b, self.key)
         b.compute_merkle()
         assert miner.mine_block(b, self.chain.params.pow_limit_bits)
         return b

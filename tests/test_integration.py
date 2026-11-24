@@ -38,10 +38,12 @@ class TestMining(unittest.TestCase):
         key = WalletKey(1234)
         blocks = mine_to(chain, key, 5)
         self.assertEqual(chain.height, 5)
-        # 5 blocks * 50 coins to our script
+        # 5 blocks * 50 coins to our script (plus validator-pool outputs —
+        # regtest has validator_pool_spk, so each coinbase has 2 vouts)
         self.assertEqual(chain.total_supply(), 5 * 50 * constants.COIN)
-        # coinbase matures after 100 blocks -> not yet spendable-locked logic
-        self.assertEqual(len(chain.utxo), 5)
+        ours = [c for c in chain.utxo.values()
+                if c.txout.script_pubkey in key.scripts()]
+        self.assertEqual(len(ours), 5)
 
     def test_pow_check(self):
         chain = fresh_chain()

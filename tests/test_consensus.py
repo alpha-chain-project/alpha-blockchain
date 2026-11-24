@@ -104,8 +104,15 @@ class TestFractionalSubsidy(unittest.TestCase):
             assert miner.mine_block(b, params.pow_limit_bits)
             c.add_block(b)
         cb = c.get_block(c.tip.hash).txs[0]
-        # height 2 with halving_interval=1 -> 50 ALPHA / 2^2 = 12.5 ALPHA
-        self.assertEqual(cb.vout[0].value, 1_250_000_000)
+        # height 2 with halving_interval=1 -> 50 ALPHA / 2^2 = 12.5 ALPHA.
+        # Regtest has a validator pool script: coinbase splits subsidy into
+        # payout (vout[0]) + pool share (vout[1]) — see alpha/pos.pool_share.
+        from alpha.pos import pool_share
+        pool = pool_share(params, c.subsidy(2), 0)
+        self.assertEqual(cb.vout[0].value, 1_250_000_000 - pool)
+        self.assertEqual(cb.vout[1].value, pool)
+        self.assertEqual(cb.vout[1].script_pubkey,
+                         params.validator_pool_spk)
         self.assertEqual(c.subsidy(2), 1_250_000_000)
 
 
