@@ -179,7 +179,14 @@
     getWork(poolMode, function (w) {
       if (!w) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
       var msg = w.error && (w.error.message || w.error);
-      if (msg) { setStatus("getwork: " + msg + " — retrying"); setTimeout(refreshWork, 5000); return; }
+      if (msg) {
+        // rate limits: node allows 1 template / 5s, alphaweb 12 / min —
+        // back off longer than the limit window to avoid retry storms
+        var wait = /rate limited/i.test(String(msg)) ? 11000 : 5000;
+        setStatus("getwork: " + msg + " — retrying in " + (wait/1000) + "s");
+        setTimeout(refreshWork, wait);
+        return;
+      }
       if (!w.workid) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
       loadWork(w);
       setStatus("Mining — height " + w.height +
