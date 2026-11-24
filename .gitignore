@@ -10,7 +10,9 @@ blocks.dat
 community_*.json
 mobile/node_modules/
 dist/
+dist-zip/
 build/
+*.exe
 *.spec
 exe-test-data/
 exe-test.log
