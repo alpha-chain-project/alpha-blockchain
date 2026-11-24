@@ -168,6 +168,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   height/supply/UTXO match after reload).
 - Tests: 97/97 pass (1 skip).
 
+### Phase 6e + fuzz/load (2026-11-25)
+- `alpha/pos.py`: **delegation** — POSBOND payload accepts optional
+  33-byte delegate pubkey (op 0x02, len 62); weight follows delegate,
+  unstake proceeds stay with funder; delegated bonds ARE seized when
+  the delegate is slashed (`is_slashed_position`).
+- `alpha/pos.py`: **reward accounting** — actual coinbase pool inflow
+  tracked per height (`inflow_by_height`); at each finalized checkpoint
+  the epoch inflow distributes pro-rata to attesting validators
+  (`rewards`, `undistributed_sats`, journaled `rwd`/`rwdust`/`poolinf`,
+  persisted in pos.json). Wallet distribution remains an ops process.
+- `alpha/blockchain.py`: seizure check now uses full position records
+  (delegate-aware).
+- `tools/fuzz.py`: deterministic fuzz harness — 100k iters × 4
+  surfaces (deserializers, script engine, PoS payloads, P2P framing)
+  → clean.
+- `tools/bench.py` + `PERFORMANCE_BENCHMARK_REPORT.md`: real numbers —
+  ~2,820 blocks/s regtest connect, ~404 ECDSA verify/s (bottleneck,
+  motivates parallel sig-verify), ~175k script evals/s.
+- Tests: test_pos 31 (delegation ×3, rewards ×2). Full suite pending.
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

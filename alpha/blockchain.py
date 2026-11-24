@@ -550,6 +550,7 @@ class Blockchain:
             tx_in_sum = 0
             view = {}
             bond_pkhs = set()
+            bond_recs = []
             # pass 1: resolve ALL input coins (BIP341 sighash needs every
             # prevout's amount + scriptPubKey before any script runs)
             for txin in tx.vin:
@@ -565,6 +566,7 @@ class Blockchain:
                     pos = self.posdb.positions.get(key)
                     if pos is not None:
                         bond_pkhs.add(pos["pkh"])
+                        bond_recs.append(pos)
                 if coin.is_coinbase and (height - coin.height
                                          < self.params.coinbase_maturity):
                     raise ChainError("immature coinbase spend")
@@ -614,7 +616,8 @@ class Blockchain:
                            script.script_p2wpkh(pkh)}
                 pool = getattr(self.params, "validator_pool_spk", None)
                 if (pool is not None and self.posdb is not None
-                        and self.posdb.is_slashed_pkh(pkh)):
+                        and any(self.posdb.is_slashed_position(p)
+                                for p in bond_recs)):
                     allowed.add(pool)
                 for o in tx.vout:
                     if o.script_pubkey not in allowed:

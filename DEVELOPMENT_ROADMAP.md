@@ -58,10 +58,17 @@ next steps) and a `CHANGELOG.md` entry. **No mainnet until Phase 15 passes.**
   **consensus reward split live on TESTNET** (`validator_pool_spk` set,
   pool key in gitignored `testnet_pool.key`), `pool_share()` single-source
   for miner+consensus. 26 PoS tests.
-- Remaining (6e): instant seizure (script-level slash flag), delegation,
-  on-chain pool→validator distribution, validator key rotation product,
+- ✅ 6e landed (2026-11-25): **delegation** (POSBOND delegate pubkey —
+  weight follows delegate, funds stay with funder, delegated bonds
+  seized on delegate slash) and **reward accounting** (epoch pool
+  inflow → pro-rata voter rewards, journaled + persisted; wallet
+  distribution still ops-side). Fuzz harness clean at 100k×4;
+  benchmark report with real numbers (ECDSA ~404/s is the known
+  bottleneck → parallel sig-verify next).
+- Remaining: instant seizure (script-level slash flag), on-chain
+  reward claims/distribution, validator key rotation product,
   long-range/partition recovery spec, mainnet pool spk + committee
-  decision, audit (Phase 15).
+  decision, parallel sig-verify, audit (Phase 15).
 
 ## Phase 7 — Exact 21M supply enforcement
 - Consensus-level supply invariant tests at every height

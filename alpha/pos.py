@@ -85,9 +85,16 @@ def posbond_spk(unlock_height: int) -> bytes:
             + bytes([_script.OP_CHECKLOCKTIMEVERIFY]))
 
 
-def encode_bond(unlock_height: int, pkh: bytes) -> bytes:
-    return (MAGIC + bytes([VERSION, OP_BOND])
-            + struct.pack("<I", unlock_height) + pkh)
+def encode_bond(unlock_height: int, pkh: bytes,
+                delegate_pub: bytes | None = None) -> bytes:
+    """POSBOND payload. `pkh` = funder/owner (unstake destination);
+    optional `delegate_pub` (33B compressed) attributes the bond's
+    voting weight to that validator instead of the funder's own
+    validator identity (delegation)."""
+    body = struct.pack("<I", unlock_height) + pkh
+    if delegate_pub is not None:
+        body += delegate_pub
+    return MAGIC + bytes([VERSION, OP_BOND]) + body
 
 VOTE_DOMAIN = b"ALPHA-POS-VOTE-v1\x00"
 
@@ -125,8 +132,8 @@ def parse_payload(data: bytes):
     op = data[4]
     if op == OP_REGISTER and len(data) == 5 + 33:
         return op, data[5:38]
-    if op == OP_BOND and len(data) == 5 + 4 + 20:
-        return op, data[5:29]
+    if op == OP_BOND and len(data) in (5 + 4 + 20, 5 + 4 + 20 + 33):
+        return op, data[5:]
     if op == OP_VOTES:
         return op, data[5:]
     return None
@@ -170,7 +177,8 @@ def find_pos_payload(tx):
 
 
 def find_pos_bond(tx):
-    """-> (unlock_height, owner_pkh) if tx carries a POS BOND payload."""
+    """-> (unlock_height, owner_pkh, delegate_pub|None) for a POS BOND
+    payload, else None."""
     for txo in tx.vout:
         typ, _ = _script.solver(txo.script_pubkey)
         if typ != _script.TX_NULL_DATA:
@@ -180,7 +188,10 @@ def find_pos_bond(tx):
             p = parse_payload(ops[1].data)
             if p is not None and p[0] == OP_BOND:
                 arg = p[1]
-                return (struct.unpack("<I", arg[:4])[0], arg[4:24])
+                unlock = struct.unpack("<I", arg[:4])[0]
+                pkh = arg[4:24]
+                delegate = arg[24:57] or None
+                return unlock, pkh, delegate
     return None
 
 
@@ -285,6 +296,15 @@ class PosDB:
         # accounting-stage confiscation: bonded sats of slashed validators.
         # On-chain sweep still requires a consensus bond type (Phase 6d).
         self.confiscated_sats: int = 0
+        # reward accounting: actual pool inflow per block height (read
+        # from the coinbase pool output — includes the fee share) and
+        # per-validator accrued rewards, distributed pro-rata to voters
+        # at each finalized checkpoint. Distribution to wallets remains
+        # an ops process (pool key) — this is the verifiable ledger.
+        self.inflow_by_height: dict[int, int] = {}
+        self.rewards: dict[bytes, int] = {}        # pubkey -> sats earned
+        self.undistributed_sats: int = 0           # epoch dust/remainder
+        self._cur_journal: list | None = None      # set during apply_block
         self.journal: dict[int, list] = {}
         self._load()
 
@@ -308,6 +328,9 @@ class PosDB:
                               for h, bh in self.finalized.items()},
                 "slash_events": self.slash_events[-500:],
                 "confiscated_sats": self.confiscated_sats,
+                "rewards": {hash_to_hex(k): v
+                            for k, v in self.rewards.items()},
+                "undistributed_sats": self.undistributed_sats,
             }
             tmp = p + ".tmp"
             with open(tmp, "w") as f:
@@ -334,12 +357,29 @@ class PosDB:
             self.slash_events = data.get("slash_events", [])
             self.confiscated_sats = int(
                 data.get("confiscated_sats", 0))
+            for pk_h, v in data.get("rewards", {}).items():
+                try:
+                    self.rewards[bytes.fromhex(pk_h)] = int(v)
+                except (ValueError, TypeError):
+                    pass
+            self.undistributed_sats = int(
+                data.get("undistributed_sats", 0))
         except (OSError, ValueError, KeyError):
             pass
 
     # -- chain hooks -----------------------------------------------------------
     def apply_block(self, block, height: int, lookup_script=None) -> None:
         j = []
+        self._cur_journal = j
+        try:
+            self._apply_block_inner(block, height, j)
+        finally:
+            self._cur_journal = None
+        if j:
+            self.journal[height] = j
+
+    def _apply_block_inner(self, block, height: int, j: list) -> None:
+        pool_spk = getattr(self.params, "validator_pool_spk", None)
         for tx in block.txs:
             txid = tx.txid()
             # closing a locked stake position reduces the owner's bond
@@ -390,19 +430,33 @@ class PosDB:
             # bonds and can never be slashed.
             bp = find_pos_bond(tx)
             if bp is not None and tx.vout:
-                unlock, pkh = bp
+                unlock, pkh, delegate = bp
+                if delegate is not None:
+                    try:
+                        crypto.parse_pubkey(delegate)
+                    except ValueError:
+                        delegate = None    # malformed -> self-bond
                 out0 = tx.vout[0]
                 if (out0.value > 0
                         and out0.script_pubkey == posbond_spk(unlock)):
                     key = (txid, 0)
                     self.positions[key] = {"pkh": pkh,
                                            "amount": out0.value,
-                                           "unlock": unlock}
+                                           "unlock": unlock,
+                                           "delegate": delegate}
                     self.bonded[pkh] = \
                         self.bonded.get(pkh, 0) + out0.value
                     j.append(("open", key))
-        if j:
-            self.journal[height] = j
+        # pool inflow: the coinbase's actual payment to the validator
+        # pool script (subsidy share + fee share combined)
+        if pool_spk is not None and block.txs:
+            pool_in = sum(o.value for o in block.txs[0].vout
+                          if o.script_pubkey == pool_spk)
+            if pool_in:
+                self.inflow_by_height[height] = \
+                    self.inflow_by_height.get(height, 0) + pool_in
+                j.append(("poolinf", height, pool_in))
+
         # a reorg may have replaced the block at this height: drop
         # attestation buckets for hashes that are not the new active one
         bh = block.hash()
@@ -448,17 +502,47 @@ class PosDB:
                 h, bh = rest
                 if self.finalized.get(h) == bh:
                     self.finalized.pop(h, None)
+            elif op == "poolinf":
+                h, amt = rest
+                self.inflow_by_height[h] = \
+                    self.inflow_by_height.get(h, 0) - amt
+                if self.inflow_by_height.get(h, 0) <= 0:
+                    self.inflow_by_height.pop(h, None)
+            elif op == "rwd":
+                pub, amt = rest
+                self.rewards[pub] = self.rewards.get(pub, 0) - amt
+                if self.rewards.get(pub, 0) <= 0:
+                    self.rewards.pop(pub, None)
+            elif op == "rwdust":
+                (amt,) = rest
+                self.undistributed_sats -= amt
         self._save()
 
     # -- eligibility ------------------------------------------------------------
     def _eligible_bond(self, pkh: bytes) -> int:
-        """Bond weight counting only positions that stay locked beyond the
-        unbonding delay (stake exitable within `unbond_delay` blocks is
-        not skin-in-the-game for consensus)."""
+        """Voting weight (sats) of the validator owning `pkh`, counting
+        only positions that stay locked beyond the unbonding delay.
+
+        Delegation: a position with `delegate` set counts toward the
+        validator whose pubkey it names ( looked up via pkh -> pub );
+        positions without delegate count toward the funder's own
+        validator identity (pkh match)."""
         tip = self.chain.height
         horizon = tip + self.unbond_delay
-        return sum(p["amount"] for p in self.positions.values()
-                   if p["pkh"] == pkh and p["unlock"] > horizon)
+        # validator pubkey for this pkh (hash160 is injective in practice)
+        vpub = next((p for p, v in self.validators.items()
+                     if v["pkh"] == pkh), None)
+        total = 0
+        for p in self.positions.values():
+            if p["unlock"] <= horizon:
+                continue
+            d = p.get("delegate")
+            if d is not None:
+                if vpub is not None and d == vpub:
+                    total += p["amount"]
+            elif p["pkh"] == pkh:
+                total += p["amount"]
+        return total
 
     def _committee(self, height: int):
         """Deterministic committee for checkpoint `height`: the
@@ -506,6 +590,18 @@ class PosDB:
         used by the consensus bond-seizure rule."""
         return any(v["slashed"] and v["pkh"] == pkh
                    for v in self.validators.values())
+
+    def is_slashed_position(self, pos: dict) -> bool:
+        """Seizure check for one bond position: slashed if the owner's
+        validator identity OR the delegated validator is slashed.
+        (Delegated bonds ARE seized — delegators share validator risk.)"""
+        if self.is_slashed_pkh(pos["pkh"]):
+            return True
+        d = pos.get("delegate")
+        if d is not None:
+            v = self.validators.get(d)
+            return bool(v is not None and v["slashed"])
+        return False
 
     # -- attestations -------------------------------------------------------------
     def add_vote(self, raw: bytes) -> dict:
@@ -591,7 +687,50 @@ class PosDB:
         weight = self._bucket_weight(height, bh)
         if weight * QUORUM_DEN >= total * QUORUM_NUM:
             self.finalized[height] = bh
+            self._distribute(height, bh)
             self._save()
+
+    def _distribute(self, height: int, bh: bytes) -> None:
+        """Distribute the epoch's validator-pool inflow pro-rata to the
+        validators who attested the finalized checkpoint.
+
+        Epoch = blocks (prev_finalized_height, height]. Inflow is the
+        ACTUAL coinbase pool payments (subsidy + fee shares). Rounding
+        dust and any non-voter remainder accrue to undistributed_sats.
+        Journaled via _cur_journal when running inside apply_block so
+        reorgs undo distributions; gossip-path finality is not journaled
+        (same limitation as `finalized` itself)."""
+        prev = max([f for f in self.finalized if f < height] or [0])
+        inflow = sum(a for h, a in self.inflow_by_height.items()
+                     if prev < h <= height)
+        if inflow <= 0:
+            return
+        bucket = self.votes.get((height, bh), {})
+        tot = 0
+        for pub, rec in bucket.items():
+            v = self.validators.get(pub)
+            if v is not None and v["active"] and not v["slashed"]:
+                tot += rec["weight"]
+        if tot <= 0:
+            self.undistributed_sats += inflow
+            if self._cur_journal is not None:
+                self._cur_journal.append(("rwdust", inflow))
+            return
+        dust = inflow
+        for pub, rec in bucket.items():
+            v = self.validators.get(pub)
+            if v is None or not v["active"] or v["slashed"]:
+                continue
+            amt = inflow * rec["weight"] // tot
+            if amt:
+                self.rewards[pub] = self.rewards.get(pub, 0) + amt
+                dust -= amt
+                if self._cur_journal is not None:
+                    self._cur_journal.append(("rwd", pub, amt))
+        if dust:
+            self.undistributed_sats += dust
+            if self._cur_journal is not None:
+                self._cur_journal.append(("rwdust", dust))
 
     # -- reorg guard ---------------------------------------------------------------
     def is_reorg_safe(self, fork_height: int) -> bool:
@@ -625,6 +764,9 @@ class PosDB:
             "slashed": sum(1 for v in self.validators.values()
                            if v["slashed"]),
             "confiscated_sats": self.confiscated_sats,
+            "pool_inflow_sats": sum(self.inflow_by_height.values()),
+            "rewards_total_sats": sum(self.rewards.values()),
+            "undistributed_sats": self.undistributed_sats,
             "total_eligible_bond_sats": self.eligible_bond_total(),
             "quorum_sats": (self.eligible_bond_total() * QUORUM_NUM
                             + QUORUM_DEN - 1) // QUORUM_DEN,
@@ -658,6 +800,7 @@ class PosDB:
                 "bond_alpha": self.bonded.get(v["pkh"], 0) / 1e8,
                 "registered_height": v["registered"],
                 "last_attested_height": self.last_attested.get(pub),
+                "rewards_sats": self.rewards.get(pub, 0),
                 "active": v["active"],
                 "slashed": v["slashed"]})
         return out

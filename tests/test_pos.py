@@ -123,9 +123,10 @@ class PosFixture(unittest.TestCase):
             chain.add_block(blk)
         return blk
 
-    def _add_validator(self, key, unlock_offset=5000):
+    def _add_validator(self, key, unlock_offset=5000, delegate_pub=None):
         """Bond `key` with BOND sats (POSBOND, unlock=tip+offset) +
-        register pubkey. One tx carries the bond payload and register."""
+        register pubkey. `delegate_pub` attributes weight to another
+        validator. One tx carries bond + register payloads."""
         chain = self.chain
         coins = mature_coinbases(chain, self.funder.script_p2pkh)
         assert coins, "need a mature coinbase"
@@ -135,7 +136,8 @@ class PosFixture(unittest.TestCase):
         pub = crypto.serialize_pubkey(key.pubkey_point, True)
         tx = sign_tx(coin_key[0], coin_key[1], [
             (pos.posbond_spk(unlock), BOND),
-            (script.script_op_return(pos.encode_bond(unlock, pkh)), 0),
+            (script.script_op_return(
+                pos.encode_bond(unlock, pkh, delegate_pub)), 0),
             (script.script_op_return(pos.encode_register(pub)), 0),
             (script.script_p2pkh(self.funder.pubkey_hash),
              coin.txout.value - BOND - FEE),
@@ -477,6 +479,90 @@ class TestBondSeizure(PosFixture):
         tx.locktime = locktime
         with self.assertRaises(ChainError):
             self.chain.add_block(self._mine_with_tx(tx))
+
+
+class TestDelegation(PosFixture):
+    """Delegated bonds: weight follows the delegate, funds stay with
+    the funder, seizure follows the delegate's slash."""
+
+    def test_delegated_weight_counts_for_delegate(self):
+        delegator = WalletKey(88)
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        before = self.pos._eligible_bond(self.val.pubkey_hash)
+        self._add_validator(delegator, delegate_pub=val_pub)
+        after = self.pos._eligible_bond(self.val.pubkey_hash)
+        self.assertEqual(after - before, BOND)
+        # delegator's own validator identity gets nothing
+        self.assertEqual(
+            self.pos._eligible_bond(delegator.pubkey_hash), 0)
+
+    def test_delegated_bond_still_pays_funder(self):
+        # position owner pkh is the delegator's — unstake goes to them
+        delegator = WalletKey(88)
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        self._add_validator(delegator, unlock_offset=15,
+                            delegate_pub=val_pub)
+        rec = next(p for p in self.pos.positions.values()
+                   if p.get("delegate") == val_pub)
+        self.assertEqual(rec["pkh"], delegator.pubkey_hash)
+
+    def test_delegated_bond_seized_when_delegate_slashed(self):
+        delegator = WalletKey(88)
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        self.pos._slash(val_pub, self.chain.height, "test", {})
+        # delegated position: owner pkh not slashed, delegate is -> pool ok
+        self._add_validator(delegator, unlock_offset=15,
+                            delegate_pub=val_pub)
+        # emulate TestBondSeizure spend path manually is complex here;
+        # assert the consensus predicate directly instead
+        rec = next(p for p in self.pos.positions.values()
+                   if p.get("delegate") == val_pub)
+        self.assertTrue(self.pos.is_slashed_position(rec))
+
+
+class TestRewards(PosFixture):
+    """Pool inflow -> pro-rata voter rewards at finality."""
+
+    POOL_KEY = WalletKey(77)
+    PARAMS = replace(constants.REGTEST,
+                     validator_pool_spk=POOL_KEY.script_p2pkh)
+
+    def test_rewards_accrued_at_finality(self):
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        self.assertTrue(self.pos.inflow_by_height)   # pool payments seen
+        self.pos.add_vote(self._vote(self.val, 110, cp.hash))
+        self.assertIn(110, self.pos.finalized)
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        epoch_inflow = sum(a for h, a in
+                           self.pos.inflow_by_height.items() if h <= 110)
+        earned = self.pos.rewards.get(val_pub, 0)
+        self.assertGreater(earned, 0)
+        # single voter takes the whole epoch minus rounding dust
+        self.assertEqual(earned + self.pos.undistributed_sats,
+                         epoch_inflow)
+        st = self.pos.status()
+        self.assertEqual(st["rewards_total_sats"], earned)
+        self.assertEqual(st["pool_inflow_sats"],
+                         sum(self.pos.inflow_by_height.values()))
+
+    def test_rewards_split_pro_rata(self):
+        self._add_validator(WalletKey(33))       # equal second bond
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        self.pos.add_vote(self._vote(self.val, 110, cp.hash))
+        self.pos.add_vote(self._vote(WalletKey(33), 110, cp.hash))
+        self.assertIn(110, self.pos.finalized)
+        p1 = crypto.serialize_pubkey(self.val.pubkey_point, True)
+        p2 = crypto.serialize_pubkey(WalletKey(33).pubkey_point, True)
+        r1, r2 = (self.pos.rewards.get(p, 0) for p in (p1, p2))
+        self.assertAlmostEqual(r1, r2, delta=BOND)   # ~equal weights
 
 
 class TestSlashAccounting(PosFixture):
