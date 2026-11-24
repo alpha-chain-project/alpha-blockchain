@@ -94,39 +94,44 @@ def main() -> int:
         print("error: nothing to claim", file=sys.stderr)
         return 1
 
-    # -- pick a mature pool UTXO ----------------------------------------------
+    # -- pick mature pool UTXOs (a claim may spend several) -------------------
     mature = chain.height - params.coinbase_maturity
-    pool_coins = [
-        (k, c) for k, c in chain.utxo.items()
-        if c.txout.script_pubkey == pool_spk
-        and c.height <= mature
-        and c.txout.value >= amount + FEE_SATS
-    ]
-    if not pool_coins:
-        print("error: no mature pool UTXO big enough", file=sys.stderr)
+    pool_coins = sorted(
+        ((k, c) for k, c in chain.utxo.items()
+         if c.txout.script_pubkey == pool_spk and c.height <= mature),
+        key=lambda kv: -kv[1].txout.value)
+    need = amount + FEE_SATS
+    chosen, covered = [], 0
+    for k, c in pool_coins:
+        chosen.append((k, c))
+        covered += c.txout.value
+        if covered >= need:
+            break
+    if covered < need:
+        print(f"error: pool UTXOs cover {covered / COIN:.4f} ALPHA, "
+              f"need {need / COIN:.4f}", file=sys.stderr)
         return 1
-    pool_coins.sort(key=lambda kv: -kv[1].txout.value)
-    (txid, n), coin = pool_coins[0]
-    change = coin.txout.value - amount - FEE_SATS
+    change = covered - amount - FEE_SATS
 
     # -- build + sign -----------------------------------------------------------
     payload = encode_claim(vkey.priv, params, amount, vkey.pubkey_hash)
     tx = Transaction(version=2,
-                     vin=[TxIn(OutPoint(txid, n))],
+                     vin=[TxIn(OutPoint(txid, n)) for (txid, n), _ in chosen],
                      vout=[TxOut(0, script.script_op_return(payload)),
                            TxOut(amount, script.script_p2wpkh(
                                vkey.pubkey_hash)),
                            TxOut(change, pool_spk)],
                      locktime=0)
-    sighash = tx.signature_hash(pool_spk, 0, 1)   # SIGHASH_ALL
-    sig = crypto.ecdsa_sign_der(sighash, pool_priv) + b"\x01"
-    tx.vin[0].script_sig = (script.push_data(sig)
-                            + script.push_data(pool_key.pubkey))
+    for i, (_, coin) in enumerate(chosen):
+        sighash = tx.signature_hash(pool_spk, i, 1)   # SIGHASH_ALL
+        sig = crypto.ecdsa_sign_der(sighash, pool_priv) + b"\x01"
+        tx.vin[i].script_sig = (script.push_data(sig)
+                                + script.push_data(pool_key.pubkey))
 
     print(f"claim txid : {hash_to_hex(tx.txid())}")
     print(f"amount     : {amount / COIN} ALPHA -> {args.address}")
-    print(f"pool input : {hash_to_hex(txid)}:{n} "
-          f"({coin.txout.value / COIN} ALPHA)")
+    print(f"pool inputs: {len(chosen)} "
+          f"({covered / COIN:.4f} ALPHA)")
     print(f"fee        : {FEE_SATS} sats")
     if args.dry_run:
         print("dry-run: not broadcast")
