@@ -19,6 +19,8 @@ exe-test.log
 release-pkg/*.exe
 # secrets / scratch — never commit
 _vps.py
+_deploy*.py
+_deploy*.tar.gz
 _scan*.py
 _scan*.b64
 .tmp_wallets/
