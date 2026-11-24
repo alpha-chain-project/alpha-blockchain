@@ -34,6 +34,31 @@ generatetoaddress 1 alpha1…</pre>
   <div class="card"><h3>📡 Stratum mining</h3>
     <p>TCP stratum server (<code>--stratum</code>) for standard mining software.
     Per-session extranonce, vardiff and rate-limited submits.</p></div>
+  <div class="card"><h3>🌐 Browser mining</h3>
+    <p>Mine directly in this tab — SHA-256d in JavaScript via
+    <code>getwork</code>/<code>submitwork</code>. No install, no account;
+    rewards pay straight to your address.</p></div>
+</div>
+<div class="card" style="margin-top:28px" id="browser-miner">
+  <h3>🌐 Browser miner</h3>
+  <p class="sub" style="margin-top:0">Proof-of-work in your browser tab.
+  Best on <b>regtest/testnet</b> — mainnet difficulty needs real miner
+  software (see above).</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0">
+    <input id="mine-address" type="text" placeholder="alphart1… payout address"
+      style="flex:1;min-width:280px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg-1);color:var(--ink)">
+    <label style="font-size:13px;color:var(--ink-dim)">
+      <input type="checkbox" id="mine-pool"> pool shares
+    </label>
+    <button id="mine-start" class="btn btn-primary" style="padding:10px 22px">Start</button>
+    <button id="mine-stop" class="btn btn-ghost" style="padding:10px 22px">Stop</button>
+  </div>
+  <div id="mine-stats" class="mono" style="font-size:13px;color:var(--ink-dim);min-height:20px"></div>
+  <div id="mine-status" style="margin-top:8px;font-size:13px;color:var(--accent-1)"></div>
+  <p style="font-size:12px;color:var(--mut);margin-top:10px">
+    Browser JS hashing is slow by design — honest demo of the full
+    getwork→hash→submitwork→block pipeline. Every share and block is
+    independently verified by the node; fake submissions are rejected.</p>
 </div>
 <div class="grid g2" style="margin-top:28px">
   <div class="card"><h3>Block reward rules</h3>
@@ -55,5 +80,11 @@ generatetoaddress 1 alpha1…</pre>
 launch waits for the security program (Phases 5, 13, 15).</div>
 </div></section>
 </main>
-<script src="assets/site.js"></script><script>nav('mine');footer();</script>
+<script src="assets/site.js"></script><script src="js/miner.js"></script><script>
+nav('mine');footer();
+document.getElementById('mine-start').onclick = function () {
+  AlphaMiner.start(document.getElementById('mine-pool').checked);
+};
+document.getElementById('mine-stop').onclick = function () { AlphaMiner.stop(); };
+</script>
 </body></html>
