@@ -1,0 +1,5 @@
+# Alpha Blockchain runtime dependencies.
+# Everything else is Python stdlib. `cryptography` enables the audited
+# OpenSSL-backed ECDSA/AES paths; without it the built-in fallbacks run
+# (mainnet requires the audited backend — see AUDIT_READINESS.md).
+cryptography==50.0.2

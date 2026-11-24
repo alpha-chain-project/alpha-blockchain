@@ -229,6 +229,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   verification; pos.json is journaled state rebuilt by replay.
 - Tests: test_pos 45 (+7 rotation). Suite: **116/116**.
 
+### Phase 15 prep — audit readiness final pass (2026-11-24)
+- `AUDIT_READINESS.md` updated to current state: OP_CLAIM/OP_ROTATE in
+  scope, delegation+rotation no longer listed as missing, fuzzing and
+  adversarial suites marked done, testnet deploy marked done, §LRP
+  long-range policy, auditor quickstart added.
+- `requirements.txt` created — pins `cryptography==50.0.2` (sole
+  runtime dep; everything else stdlib).
+- Repo verified clean: no secrets tracked (`_vps.py`,
+  `community_main.json`, `*.key`, `.env` all gitignored).
+
 ### Ops — public testnet on VPS (2026-11-24)
 - v2 codebase deployed to `alphabetin@68.178.163.58:~/alpha-v2`,
   testnet node on P2P `:20333` (public, ufw-open) + RPC `127.0.0.1:20332`

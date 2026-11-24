@@ -15,8 +15,9 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
   sighash (legacy + segwit + taproot paths), script interpreter (incl.
   CLTV/CSV), merkle/witness commitments.
 - `alpha/pos.py` — validator registry, POSBOND positions, attestations,
-  quorum/finality, committee sampling, equivocation slashing,
-  journal/undo correctness, `pool_share`.
+  quorum/finality, committee sampling, delegation, equivocation
+  slashing, reward claims (OP_CLAIM), key rotation (OP_ROTATE),
+  journal/undo correctness, `pool_share`, `bond_pkh` inheritance.
 - `alpha/constants.py` — all network params, emission schedule,
   `last_issuance_height` truncation.
 
@@ -54,9 +55,8 @@ otherwise. Mainnet launch remains blocked until a real audit completes.
 6. Long-range recovery — policy now SPECIFIED (see §LRP below); fresh
    nodes must not trust pos.json snapshots without checkpoint
    verification.
-7. Delegation is implemented (delegate gets weight + slash risk,
-   funder keeps funds); validator key rotation and an unbonding-
-   withdrawal queue beyond CLTV expiry are NOT implemented.
+7. Delegation and key rotation (OP_ROTATE) are implemented; an
+   unbonding-withdrawal queue beyond CLTV expiry is NOT implemented.
 8. P2P eclipse/Sybil resistance is partial (rate limits + bans, no
    AS-map or peer diversity scoring yet).
 
@@ -103,11 +103,33 @@ Rules for node operators and implementers:
 - `test_pool.py`, `test_wallet_encryption.py`, others — pool shares,
   wallet crypto round-trips
 
-## Pre-audit checklist (must be true before engaging auditor)
+## Pre-audit checklist
 
-- [ ] Secrets rotated (`_vps.py`, `community_main.json`, `.tmp_wallets/`)
-- [ ] `testnet_pool.key` confirmed gitignored (done: `*.key` in .gitignore)
-- [ ] Testnet deployed with `validator_pool_spk` active (params set;
-      deploy pending)
-- [ ] Reproducible build / pinned deps documented
-- [ ] Fuzzing pass on script interpreter + P2P framing (not yet done)
+- [ ] Secrets rotated (`_vps.py`, `community_main.json`, `.tmp_wallets/`,
+      VPS SSH password — all user actions, still pending)
+- [x] `testnet_pool.key` gitignored (`*.key` in .gitignore; file never committed)
+- [x] Testnet deployed with `validator_pool_spk` active — VPS node live
+      at `68.178.163.58:20333` (P2P) + stratum `:20335`, systemd-managed
+- [x] Reproducible build / pinned deps — `requirements.txt` pins
+      `cryptography==50.0.2` (only runtime dep; stdlib otherwise)
+- [x] Fuzzing pass — `tools/fuzz.py`: 100k iters × 4 surfaces (tx/block
+      deserializers, script engine, PoS payloads, P2P framing), clean
+- [x] Adversarial consensus suite — `tests/test_adversarial.py` (11 cases)
+- [x] Performance baseline — `tools/bench.py` +
+      `PERFORMANCE_BENCHMARK_REPORT.md` (real measurements only)
+
+## Auditor quickstart
+
+```bash
+pip install -r requirements.txt   # cryptography==50.0.2 (only dep)
+python -m unittest discover -s tests   # 116 tests, ~50 s
+python tools/fuzz.py --iters 20000     # quick fuzz smoke
+python tools/bench.py                  # perf baseline
+python alphad.py --chain regtest --datadir ./data-audit --rpcport 18499
+```
+
+Key entry points: `alphad.py` (daemon), `alpha/node.py` (P2P+hooks),
+`alpha/rpc.py` (JSON-RPC), `alphaweb.py` (explorer UI). Consensus
+rules live in `alpha/blockchain.py::_connect_block` (3-phase:
+resolve → parallel script-verify → accounting) with PoS hooks in
+`alpha/pos.py::PosDB.apply_block` (journaled, reorg-safe).
