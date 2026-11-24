@@ -6,6 +6,7 @@ equivocation slashing, and chain replay/undo integrity.
 """
 
 import unittest
+from dataclasses import replace
 
 from alpha import constants, crypto, miner, pos, script, staking as _stk, \
     utils
@@ -262,6 +263,158 @@ class TestReorgGuard(PosFixture):
         self.assertEqual(self.chain.height, 113)
         self.assertIn(110, self.pos.finalized)
         self.assertEqual(self.pos.finalized[110], cp.hash)
+
+
+class TestCommittedVotes(PosFixture):
+    """Attestations committed inside blocks via POSV OP_RETURN outputs."""
+
+    def _commit_votes(self, votes):
+        """Mine a block carrying `votes` in a POSV OP_RETURN tx."""
+        chain = self.chain
+        (ck, coin), = mature_coinbases(chain)[:1]
+        tx = sign_tx(ck[0], ck[1], [
+            (script.script_op_return(
+                pos.encode_votes_payload(votes)), 0),
+            (script.script_p2pkh(self.funder.pubkey_hash),
+             coin.txout.value - FEE),
+        ], self.funder)
+        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
+        b.txs.append(tx)
+        b.compute_merkle()
+        assert miner.mine_block(b, chain.params.pow_limit_bits)
+        chain.add_block(b)
+        return b
+
+    def test_committed_vote_finalizes(self):
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        vote = self._vote(self.val, 110, cp.hash)
+        carrier = self._commit_votes([vote])       # block 111
+        self.assertEqual(self.chain.height, 111)
+        self.assertEqual(self.pos.finalized.get(110), cp.hash)
+        self.assertTrue(pos.verify_vote(self.chain.params, vote))
+        listed = self.pos.votes_for(110)
+        self.assertEqual(len(listed), 1)
+        self.assertTrue(listed[0]["finalized"])
+
+    def test_reorg_voids_committed_votes(self):
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        # second validator so the single vote does NOT finalize
+        self._add_validator(WalletKey(55))
+        while self.chain.height < 112:
+            mine_block(self.chain, self.funder)
+        cp2 = self.chain.get_block_index(110)
+        vote = self._vote(self.val, 110, cp2.hash)
+        self._commit_votes([vote])                  # carrier ~114
+        self.assertNotIn(110, self.pos.finalized)   # 1/2 < 2/3
+        self.assertTrue(self.pos.votes_for(110))
+
+        # heavier side branch disconnects the carrier block
+        e = self.chain.get_block_index(
+            self.chain.height - 2)
+        for _ in range(3):
+            b = mine_on(self.chain, e, self.funder)
+            e = self.chain.index[b.hash()]
+        self.assertFalse(self.pos.votes_for(110))
+
+    def test_committed_duplicate_rejected(self):
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        vote = self._vote(self.val, 110, cp.hash)
+        self._commit_votes([vote])
+        # same vote committed again in a later block -> duplicate, no crash
+        self._commit_votes([vote])
+        self.assertEqual(len(self.pos.votes_for(110)), 1)
+
+    def test_garbage_posv_payload_ignored(self):
+        chain = self.chain
+        (ck, coin), = mature_coinbases(chain)[:1]
+        tx = sign_tx(ck[0], ck[1], [
+            (script.script_op_return(b"POS" + b"\x01\x03" + b"\xff" * 40), 0),
+            (script.script_p2pkh(self.funder.pubkey_hash),
+             coin.txout.value - FEE),
+        ], self.funder)
+        b = miner.create_block_template(chain, None, self.funder.script_p2pkh)
+        b.txs.append(tx)
+        b.compute_merkle()
+        assert miner.mine_block(b, chain.params.pow_limit_bits)
+        chain.add_block(b)                          # must not raise
+        self.assertFalse(self.pos.votes_for())
+
+
+class TestSlashAccounting(PosFixture):
+    def test_confiscation_accounted(self):
+        self._add_validator(WalletKey(33))
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cpA = self.chain.get_block_index(110)
+        self.pos.add_vote(self._vote(self.val, 110, cpA.hash))
+        e = self.chain.get_block_index(107)
+        for _ in range(5):
+            b = mine_on(self.chain, e, self.funder)
+            e = self.chain.index[b.hash()]
+        cpB = self.chain.get_block_index(110)
+        self.pos.add_vote(self._vote(self.val, 110, cpB.hash))
+        st = self.pos.status()
+        self.assertEqual(st["confiscated_sats"], BOND)
+        self.assertEqual(self.pos.slash_events[0]["confiscated_sats"], BOND)
+
+
+class TestRewardSplit(unittest.TestCase):
+    """Consensus-enforced validator pool share in the coinbase."""
+
+    POOL_SPK = None
+
+    def setUp(self):
+        self.pool_key = WalletKey(77)
+        self.POOL_SPK = self.pool_key.script_p2pkh
+        self.params = replace(
+            constants.REGTEST,
+            validator_pool_spk=self.POOL_SPK,
+            pos_subsidy_share_bps=500,     # 5%
+            pos_fee_share_bps=2000)       # 20%
+        self.chain = Blockchain(self.params)
+        self.key = WalletKey(5)
+        for _ in range(105):
+            mine_block(self.chain, self.key)
+
+    def _pool_paid(self, block):
+        return sum(o.value for o in block.txs[0].vout
+                   if o.script_pubkey == self.POOL_SPK)
+
+    def test_coinbase_pays_pool_share(self):
+        tip = self.chain.blocks[self.chain.tip.hash]
+        subsidy = self.chain.subsidy(self.chain.height)
+        self.assertEqual(self._pool_paid(tip),
+                         subsidy * 500 // 10000)   # no fees in regtest blocks
+        miner_out = tip.txs[0].vout[0]
+        self.assertEqual(
+            miner_out.value + self._pool_paid(tip), subsidy)
+
+    def test_missing_pool_output_rejected(self):
+        b = miner.create_block_template(self.chain, None,
+                                        self.key.script_p2pkh)
+        b.txs[0].vout = [o for o in b.txs[0].vout
+                         if o.script_pubkey != self.POOL_SPK]
+        b.compute_merkle()
+        assert miner.mine_block(b, self.chain.params.pow_limit_bits)
+        with self.assertRaises(ChainError):
+            self.chain.add_block(b)
+
+    def test_underpaid_pool_rejected(self):
+        b = miner.create_block_template(self.chain, None,
+                                        self.key.script_p2pkh)
+        for o in b.txs[0].vout:
+            if o.script_pubkey == self.POOL_SPK:
+                o.value -= 1
+        b.compute_merkle()
+        assert miner.mine_block(b, self.chain.params.pow_limit_bits)
+        with self.assertRaises(ChainError):
+            self.chain.add_block(b)
 
 
 if __name__ == "__main__":

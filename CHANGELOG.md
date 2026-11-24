@@ -116,6 +116,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   delegation/reward-disbursement/confiscation — Phase 6b.
 - Tests: 66/66 pass.
 
+### Phase 6c/8 — committed votes, reward split, perf (2026-11-25)
+- `alpha/pos.py` v2: POSV OP_RETURN payload commits attestations inside
+  blocks (`encode_votes_payload`/`find_pos_votes`); `apply_block` runs
+  full `add_vote` validation per committed vote and journals
+  `cvote`/`cfinal` ops so reorgs void committed votes and any finality
+  they created. Slash confiscation accounting (`confiscated_sats`,
+  persisted, in `posinfo`/slash events) — on-chain seizure still Phase 6d.
+- `alpha/constants.py`: `validator_pool_spk`, `pos_subsidy_share_bps`
+  (500 = 5%), `pos_fee_share_bps` (2000 = 20%). All networks leave the
+  pool spk unset → split OFF until ops defines the pool spend path.
+- `alpha/miner.py`: coinbase emits `[miner_out, pool_out]` when the pool
+  spk is configured.
+- `alpha/blockchain.py`: consensus check — coinbase must pay ≥ the
+  protocol share to `validator_pool_spk` ("coinbase missing validator
+  pool share"); O(1) intra-block UTXO lookups via txid map (was O(n²));
+  O(1) `total_supply()` via incremental `_supply` tracking (exact across
+  reorgs; recomputes after assumeutxo snapshot).
+- `alpha/aes.py`, `alpha/crypto.py`: cryptography-backed backends with
+  pure-Python fallbacks (Phase 9 partial).
+- `alpha/rpc.py`: sensitive-method ACL + `--no-sensitive-rpc`.
+- `alpha/net.py`/`alpha/node.py`: P2P rate limits, peer violations,
+  banning, getdata caps, self-connect rejection.
+- `tests/test_adversarial.py`: 11 consensus attack tests; `test_pos.py`
+  +9 (committed votes, reorg-void, reward split, confiscation);
+  `test_pool.py` new. Wallet ResourceWarning fixed.
+- Tests: 90/90 pass (1 skip).
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

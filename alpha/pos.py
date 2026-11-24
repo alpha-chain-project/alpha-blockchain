@@ -1,37 +1,43 @@
-"""pos — hybrid PoS finality layer (Phase 6 v1).
+"""pos — hybrid PoS finality layer (Phase 6 v2).
 
-Honest scope: this is a *finality/checkpoint* layer on top of the PoW chain,
-not a full PoS block-production consensus. PoW still produces every block;
-validators attest to checkpoints and a finalized checkpoint cannot be
-reverted by an ordinary PoW reorganization.
+Honest scope: this is a *finality/checkpoint + reward-accounting* layer on
+top of the PoW chain, not a full PoS block-production consensus. PoW still
+produces every block; validators attest to checkpoints (gossiped or
+committed inside blocks) and a finalized checkpoint cannot be reverted by
+an ordinary PoW reorganization.
 
-What v1 implements (deterministic, consensus-adjacent, journaled):
+What v2 implements (deterministic, consensus-adjacent, journaled):
   * Validator registry — pubkey registration via OP_RETURN ("POS" payload).
   * Bond = open CLTV stake positions (alpha/staking.py stake_spk) owned by
     hash160(validator pubkey). Bond weight is real locked UTXO value.
-  * Signed attestations ("posvote" P2P message / RPC) — domain-separated
-    ECDSA over (network magic, checkpoint height, block hash). Replay-safe
-    across networks and heights.
+  * Signed attestations — domain-separated ECDSA over (network magic,
+    checkpoint height, block hash). Replay-safe across networks/heights.
+    Delivered via "posvote" P2P gossip OR committed in blocks through
+    POSV OP_RETURN outputs (consensus-visible, reorg-journaled).
   * Stake-weighted quorum: 2/3 of eligible bonded stake finalizes a
     checkpoint (block hash at height H, H % interval == 0).
   * Finality guard: Blockchain._activate consults is_reorg_safe(); a reorg
     that would disconnect a finalized checkpoint is rejected.
+  * Reward split (consensus-enforced when params.validator_pool_spk is
+    set): coinbase must pay pos_subsidy_share_bps of subsidy +
+    pos_fee_share_bps of fees to the pool script. Off by default.
   * Equivocation slashing: two different attested hashes at the same
-    checkpoint height from one validator = slashable; the validator is
-    permanently excluded from quorum/weight. (Fund confiscation needs a
-    consensus bond type — Phase 6b; v1 enforces exclusion + evidence log.)
-  * Journal/undo per block height so reorgs restore registry/bond state.
-  * JSON persistence for registry, finality and slash events.
+    checkpoint height from one validator = slashable; permanent exclusion
+    + confiscation accounting (confiscated_sats). On-chain bond seizure
+    still needs a consensus bond type (Phase 6d).
+  * Inactivity tracking + unbonding-delay weight exclusion.
+  * Journal/undo per block height so reorgs restore registry/bond/vote
+    state; slashing itself is permanent across reorgs (evidence is
+    objective).
 
-Known v1 limitations (documented, not hidden):
-  * Attestations are gossiped, not yet committed inside blocks (planned:
-    vote transactions / coinbase commitments in Phase 6b).
+Known v2 limitations (documented, not hidden):
   * Validator set is "all bonded, non-slashhed validators" — no committee
-    sampling yet.
-  * Stake weight is snapshotted at vote time; finality recomputes weights
-    excluding slashed/unbonded validators.
-  * Reward disbursement (5% subsidy / 20% fee share) is accounting-stage;
-    on-chain split pending a validator-pool output design.
+    sampling or delegation yet.
+  * Confiscation is accounting-stage; the locked UTXOs are not yet swept
+    by consensus.
+  * Reward pool accumulation is tracked by the coinbase rule; distribution
+    to validators is a later phase.
+  * Long-range checkpoint-sync policy for fresh nodes is not specified.
 
 Wire formats
 ------------
@@ -44,6 +50,9 @@ Attestation (posvote P2P payload / posevidence hex):
     pubkey(33) | height u32 LE | blockhash(32) | siglen u8 | sig DER
 Signed digest = sha256d(VOTE_DOMAIN | network_magic u32 LE |
                         height u32 LE | blockhash)
+
+Committed attestations (POSV OP_RETURN output inside any block tx):
+    "POS" | ver(1)=1 | OP_VOTES(0x03) | repeat( len u16 LE | attestation )
 """
 
 import json
@@ -56,6 +65,7 @@ from .utils import hash160, hash_to_hex, sha256d
 MAGIC = b"POS"
 VERSION = 1
 OP_REGISTER = 0x01
+OP_VOTES = 0x03      # committed attestations carried inside a block
 # No unregister op: exiting = unstake (bond drops below min_bond and the
 # validator becomes ineligible automatically). Slashing is permanent.
 
@@ -69,6 +79,10 @@ def encode_register(pubkey: bytes) -> bytes:
     return MAGIC + bytes([VERSION, OP_REGISTER]) + pubkey
 
 
+MAX_COMMITTED_VOTES = 64          # per OP_RETURN payload
+MAX_VOTE_PAYLOAD_BYTES = 1 << 20  # sanity cap (block weight limits anyway)
+
+
 def parse_payload(data: bytes):
     """Return (op, arg_bytes) for a POS OP_RETURN payload, else None."""
     if not data or data[:3] != MAGIC or len(data) < 5 \
@@ -77,7 +91,33 @@ def parse_payload(data: bytes):
     op = data[4]
     if op == OP_REGISTER and len(data) == 5 + 33:
         return op, data[5:38]
+    if op == OP_VOTES:
+        return op, data[5:]
     return None
+
+
+def encode_votes_payload(votes: list) -> bytes:
+    """Serialize committed attestations for an OP_RETURN output.
+
+    Wire: "POS" | ver | OP_VOTES | repeat( len u16 LE | vote bytes ).
+    Each vote is self-delimiting (see parse_vote), so no count is needed.
+    """
+    body = b"".join(len(v).to_bytes(2, "little") + v for v in votes)
+    return MAGIC + bytes([VERSION, OP_VOTES]) + body
+
+
+def iter_committed_votes(arg: bytes):
+    """Yield raw vote blobs from a POSV payload body."""
+    off = 0
+    n = 0
+    while off + 2 <= len(arg) and n < MAX_COMMITTED_VOTES:
+        ln = int.from_bytes(arg[off:off + 2], "little")
+        off += 2
+        if ln == 0 or off + ln > len(arg):
+            return
+        yield arg[off:off + ln]
+        off += ln
+        n += 1
 
 
 def find_pos_payload(tx):
@@ -88,9 +128,26 @@ def find_pos_payload(tx):
         ops = _script.script_ops(txo.script_pubkey)
         if len(ops) == 2 and ops[1].data is not None:
             p = parse_payload(ops[1].data)
-            if p is not None:
+            if p is not None and p[0] == OP_REGISTER:
                 return p
     return None
+
+
+def find_pos_votes(tx):
+    """Yield every committed attestation carried by this tx's POSV
+    OP_RETURN outputs."""
+    for txo in tx.vout:
+        typ, _ = _script.solver(txo.script_pubkey)
+        if typ != _script.TX_NULL_DATA:
+            continue
+        ops = _script.script_ops(txo.script_pubkey)
+        if len(ops) != 2 or ops[1].data is None:
+            continue
+        p = parse_payload(ops[1].data)
+        if p is None or p[0] != OP_VOTES \
+                or len(p[1]) > MAX_VOTE_PAYLOAD_BYTES:
+            continue
+        yield from iter_committed_votes(p[1])
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +225,9 @@ class PosDB:
         self.last_attested: dict[bytes, int] = {}
         self.finalized: dict[int, bytes] = {}    # height -> blockhash
         self.slash_events: list = []
+        # accounting-stage confiscation: bonded sats of slashed validators.
+        # On-chain sweep still requires a consensus bond type (Phase 6d).
+        self.confiscated_sats: int = 0
         self.journal: dict[int, list] = {}
         self._load()
 
@@ -190,6 +250,7 @@ class PosDB:
                 "finalized": {str(h): hash_to_hex(bh)
                               for h, bh in self.finalized.items()},
                 "slash_events": self.slash_events[-500:],
+                "confiscated_sats": self.confiscated_sats,
             }
             tmp = p + ".tmp"
             with open(tmp, "w") as f:
@@ -214,6 +275,8 @@ class PosDB:
             for h, bh in data.get("finalized", {}).items():
                 self.finalized[int(h)] = bytes.fromhex(bh)
             self.slash_events = data.get("slash_events", [])
+            self.confiscated_sats = int(
+                data.get("confiscated_sats", 0))
         except (OSError, ValueError, KeyError):
             pass
 
@@ -251,6 +314,20 @@ class PosDB:
                             "pkh": pkh, "active": True,
                             "registered": height, "slashed": False}
                         j.append(("reg", arg, prev))
+            # committed attestations (POSV OP_RETURN) — votes carried
+            # inside this block, processed with full add_vote validation
+            for raw_vote in find_pos_votes(tx):
+                pv = parse_vote(raw_vote)
+                if pv is None:
+                    continue
+                vpub, vheight, vbh = pv[0], pv[1], pv[2]
+                was_final = vheight in self.finalized
+                res = self.add_vote(raw_vote)
+                if res.get("accepted"):
+                    j.append(("cvote", vheight, vbh, vpub))
+                    if (not was_final
+                            and self.finalized.get(vheight) == vbh):
+                        j.append(("cfinal", vheight, vbh))
             # open stake positions (same rules as StakeDB)
             sp = _stk.find_payload(tx)
             if sp is None or not tx.vout:
@@ -301,6 +378,18 @@ class PosDB:
                     self.validators.pop(pub, None)
                 else:
                     self.validators[pub] = prev
+            elif op == "cvote":
+                # attestation committed in the disconnected block is void
+                h, bh, pub = rest
+                bucket = self.votes.get((h, bh))
+                if bucket is not None and pub in bucket:
+                    del bucket[pub]
+                    if not bucket:
+                        self.votes.pop((h, bh), None)
+            elif op == "cfinal":
+                h, bh = rest
+                if self.finalized.get(h) == bh:
+                    self.finalized.pop(h, None)
         self._save()
 
     # -- eligibility ------------------------------------------------------------
@@ -378,9 +467,16 @@ class PosDB:
         if v is None or v["slashed"]:
             return
         v["slashed"] = True
+        # accounting-stage confiscation of the validator's eligible bond.
+        # The locked UTXOs themselves stay unspendable-by-consensus until
+        # a dedicated slash-bond output type exists (Phase 6d) — this
+        # tracks what WOULD be seized so reports/ accounting stay honest.
+        conf = self._eligible_bond(v["pkh"])
+        self.confiscated_sats += conf
         self.slash_events.append({
             "pubkey": hash_to_hex(pub), "height": height,
-            "reason": reason, "evidence": evidence})
+            "reason": reason, "confiscated_sats": conf,
+            "evidence": evidence})
         self._save()
 
     def _bucket_weight(self, height: int, bh: bytes) -> int:
@@ -434,6 +530,7 @@ class PosDB:
             "inactive_validators": inactive,
             "slashed": sum(1 for v in self.validators.values()
                            if v["slashed"]),
+            "confiscated_sats": self.confiscated_sats,
             "total_eligible_bond_sats": self.eligible_bond_total(),
             "quorum_sats": (self.eligible_bond_total() * QUORUM_NUM
                             + QUORUM_DEN - 1) // QUORUM_DEN,

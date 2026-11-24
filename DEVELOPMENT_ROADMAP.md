@@ -45,9 +45,16 @@ next steps) and a `CHANGELOG.md` entry. **No mainnet until Phase 15 passes.**
   message, RPC (`posinfo/posvalidators/posvotes/posfinality/posevidence/
   posregister/posvote`). 10 regression tests. Enabled on regtest+testnet;
   **mainnet flag OFF pending 6b/audit**.
-- Remaining (6b): committee sampling, in-block vote commitments, delegation,
-  reward disbursement (95/5, 80/20 splits), slashable bond confiscation,
-  long-range/partition recovery spec, validator key management product.
+- ✅ v2 landed (`alpha/pos.py`, 2026-11-25): everything in v1 plus
+  **committed in-block attestations** (POSV OP_RETURN, reorg-journaled),
+  **consensus-enforced reward split** (`validator_pool_spk` +
+  5%/20% bps params — off until pool spk is set), **slash confiscation
+  accounting** (`confiscated_sats`), inactivity tracking, unbonding-delay
+  weight exclusion. 19 PoS tests.
+- Remaining (6d): on-chain bond seizure (needs consensus bond type),
+  committee sampling, delegation, reward distribution from pool,
+  long-range/partition recovery spec, validator key management product,
+  mainnet `validator_pool_spk` decision.
 
 ## Phase 7 — Exact 21M supply enforcement
 - Consensus-level supply invariant tests at every height

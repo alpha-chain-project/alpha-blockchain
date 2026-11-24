@@ -47,7 +47,8 @@ class TestEncryption(unittest.TestCase):
 
     def test_disk_has_no_plaintext(self):
         self.w.encrypt("pw")
-        raw = open(self.w.path).read()
+        with open(self.w.path, encoding="utf-8") as f:
+            raw = f.read()
         self.assertIn('"encrypted": true', raw)
         self.assertNotIn("keys\":[\"", raw)  # no plaintext WIFs
 

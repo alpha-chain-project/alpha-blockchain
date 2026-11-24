@@ -39,8 +39,18 @@ def create_coinbase(height: int, params, payout_script: bytes, fees: int,
     if subsidy is None:
         subsidy = params.initial_subsidy >> (
             min(height // params.halving_interval, constants.MAX_HALVINGS))
-    reward = subsidy
-    vout = [TxOut(reward + fees, payout_script)]
+    # PoS reward split (alpha/pos.py): when the network defines a validator
+    # pool script, the coinbase must carve out the protocol share —
+    # pos_subsidy_share_bps of subsidy + pos_fee_share_bps of fees.
+    pool_spk = getattr(params, "validator_pool_spk", None)
+    pool = 0
+    if pool_spk is not None:
+        pool = (subsidy * getattr(params, "pos_subsidy_share_bps", 0)
+                // 10000
+                + fees * getattr(params, "pos_fee_share_bps", 0) // 10000)
+    vout = [TxOut(subsidy + fees - pool, payout_script)]
+    if pool:
+        vout.append(TxOut(pool, pool_spk))
     if with_commitment is not None:
         commitment_script = (bytes([script.OP_RETURN, 0x24])
                              + b"\xaa\x21\xa9\xed" + with_commitment)

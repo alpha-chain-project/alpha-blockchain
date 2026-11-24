@@ -122,6 +122,10 @@ class Blockchain:
         # cumulative subsidy issued (incl. genesis); None = unknown
         # (e.g. after assumeutxo snapshot load) -> cap check skipped
         self._issued: int | None = params.initial_subsidy
+        # cached UTXO sum; the net UTXO delta of a block equals its
+        # issued_delta (coinbase reward minus collected fees), so this
+        # stays exact across connects/disconnects. None -> recompute.
+        self._supply: int | None = 0
         self.orphans: dict[bytes, list] = {}           # prev_hash -> [Block]
         self.known_orphan: set = set()
 
@@ -211,7 +215,11 @@ class Blockchain:
         return self.params.initial_subsidy >> halvings
 
     def total_supply(self) -> int:
-        return sum(utxo.txout.value for utxo in self.utxo.values())
+        """Sum of all UTXO values — O(1) via incremental tracking
+        (falls back to a full scan after an assumeutxo snapshot load)."""
+        if self._supply is None:
+            return sum(utxo.txout.value for utxo in self.utxo.values())
+        return self._supply
 
     # -- difficulty ---------------------------------------------------------------
     def next_work_required(self, prev: BlockIndexEntry) -> int:
@@ -304,6 +312,7 @@ class Blockchain:
         # cumulative issuance is unknowable from a UTXO snapshot alone
         # (burned coins aren't visible) -> disable the supply-cap check
         self._issued = None
+        self._supply = None
         return {"base_blockhash": hash_to_hex(base_hash),
                 "coins_loaded": len(utxo)}
 
@@ -524,6 +533,10 @@ class Blockchain:
 
         prev_mtp = entry.parent.median_time_past() if entry.parent else 0
 
+        # txid -> (position, tx) for O(1) intra-block output lookups
+        # (was O(txs) scan per input -> O(n^2) on dense blocks)
+        txmap = {t.txid(): (i, t) for i, t in enumerate(block.txs)}
+
         # -- per-transaction validation --------------------------------------
         for tx_i, tx in enumerate(block.txs):
             if tx.is_coinbase():
@@ -538,8 +551,8 @@ class Blockchain:
                 coin = self.utxo.get(key) or view.get(key)
                 if coin is None:
                     # outputs created earlier in this same block are spendable
-                    coin = self._utxo_from_block_txs(
-                        block, tx_i, key, height, mtp)
+                    coin = self._utxo_from_txmap(
+                        txmap, tx_i, key, height, mtp)
                 if coin is None:
                     raise ChainError("input spent or missing")
                 if coin.is_coinbase and (height - coin.height
@@ -598,9 +611,25 @@ class Blockchain:
         self._check_witness_commitment(block)
 
         # -- block reward ------------------------------------------------------
+        subsidy = self.subsidy(height)
         reward = block.txs[0].total_output_value()
-        if reward > self.subsidy(height) + fees:
+        if reward > subsidy + fees:
             raise ChainError("coinbase pays too much")
+        # PoS reward split: when the network defines a validator pool
+        # script, the coinbase must pay at least the protocol share of
+        # subsidy + fees to it (alpha/pos.py accounting).
+        pool_spk = getattr(self.params, "validator_pool_spk", None)
+        if pool_spk is not None:
+            pool_need = (subsidy
+                         * getattr(self.params, "pos_subsidy_share_bps", 0)
+                         // 10000
+                         + fees
+                         * getattr(self.params, "pos_fee_share_bps", 0)
+                         // 10000)
+            pool_paid = sum(o.value for o in block.txs[0].vout
+                            if o.script_pubkey == pool_spk)
+            if pool_paid < pool_need:
+                raise ChainError("coinbase missing validator pool share")
 
         # -- index hook (token layer etc.): runs while spent coins still exist
         if self.on_block_connected is not None:
@@ -621,8 +650,8 @@ class Blockchain:
                     coin = self.utxo.pop(key, None)
                     if coin is None:
                         # spent an output created earlier in this block
-                        coin = self._consume_intrablock(
-                            block, tx_i, key, height, mtp)
+                        coin = self._utxo_from_txmap(
+                            txmap, tx_i, key, height, mtp)
                     if coin is None:
                         raise ChainError("internal: missing spend")
                     if key[0] not in block_txids:
@@ -638,26 +667,19 @@ class Blockchain:
             if self._issued + issued_delta > constants.MAX_MONEY:
                 raise ChainError("supply cap exceeded")
             self._issued += issued_delta
+        if self._supply is not None:
+            self._supply += issued_delta
         return applied_spent, issued_delta
 
-    def _utxo_from_block_txs(self, block: Block, before_tx: int, key,
-                             height: int, mtp: int = 0) -> UTXO | None:
+    @staticmethod
+    def _utxo_from_txmap(txmap: dict, before_tx: int, key,
+                         height: int, mtp: int = 0) -> UTXO | None:
         """Look up an output created by an earlier tx in the same block."""
-        for tx in block.txs[:before_tx]:
-            if tx.txid() == key[0]:
-                n = key[1]
-                if n < len(tx.vout):
-                    return UTXO(tx.vout[n], height, tx.is_coinbase(), mtp)
-        return None
-
-    def _consume_intrablock(self, block: Block, before_tx: int, key,
-                            height: int, mtp: int) -> UTXO | None:
-        for tx in block.txs[:before_tx]:
-            if tx.txid() == key[0]:
-                n = key[1]
-                if n < len(tx.vout):
-                    return UTXO(tx.vout[n], height, tx.is_coinbase(), mtp)
-        return None
+        hit = txmap.get(key[0])
+        if hit is None or hit[0] >= before_tx or key[1] >= len(hit[1].vout):
+            return None
+        tx = hit[1]
+        return UTXO(tx.vout[key[1]], height, tx.is_coinbase(), mtp)
 
     def _check_witness_commitment(self, block: Block) -> None:
         has_witness = block.has_witness()
@@ -685,6 +707,8 @@ class Blockchain:
         spent, issued_delta = self.undo.pop(height, ({}, 0))
         if self._issued is not None:
             self._issued -= issued_delta
+        if self._supply is not None:
+            self._supply -= issued_delta
         # remove outputs created by this block (reverse tx order)
         for tx in reversed(block.txs):
             tid = tx.txid()

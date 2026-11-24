@@ -137,6 +137,38 @@ class TestBlockAttacks(unittest.TestCase):
         with self.assertRaises(ChainError):
             self.chain.add_block(b)
 
+    def test_total_supply_matches_utxo_sum(self):
+        """Incremental supply cache must equal a full UTXO scan, including
+        after spends (fees) — catches disconnect/accounting drift."""
+        (txid, vout), coin = mature_coinbase(self.chain)
+        tx = spend_tx(txid, vout, coin.txout.value,
+                      self.key.script_p2pkh, self.key)
+        b = finish_block(self.chain, self.key, txs=[tx])
+        self.chain.add_block(b)
+        expect = sum(c.txout.value for c in self.chain.utxo.values())
+        self.assertEqual(self.chain.total_supply(), expect)
+        # disconnect path: mine a side branch that reorgs the spend block
+        e = self.chain.get_block_index(self.chain.height - 1)
+        from alpha.block import Block, BlockHeader
+        for _ in range(2):
+            height = e.height + 1
+            cb = miner.create_coinbase(
+                height, self.chain.params, self.key.script_p2pkh, 0,
+                extra_data=b"/side/" + height.to_bytes(4, "little"),
+                subsidy=self.chain.subsidy(height))
+            sb = Block(txs=[cb])
+            sb.header = BlockHeader(
+                version=constants.BLOCK_VERSION, prev_hash=e.hash,
+                merkle=b"\x00" * 32,
+                timestamp=max(utils.now(), e.median_time_past() + 1),
+                bits=self.chain.next_work_required(e), nonce=0)
+            sb.compute_merkle()
+            assert miner.mine_block(sb, self.chain.params.pow_limit_bits)
+            self.chain.add_block(sb)
+            e = self.chain.index[sb.hash()]
+        expect = sum(c.txout.value for c in self.chain.utxo.values())
+        self.assertEqual(self.chain.total_supply(), expect)
+
     def test_supply_cap_blocks_excess_issuance(self):
         """A chain whose cumulative subsidy would exceed 21M is rejected."""
         from dataclasses import replace

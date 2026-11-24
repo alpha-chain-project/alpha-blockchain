@@ -119,6 +119,14 @@ class ChainParams:
     pos_finality_window: int = 0      # votes accepted this many blocks deep
     pos_unbonding_delay: int = 0      # stake exitable within N blocks
                                     # doesn't count toward voting weight
+    # -- PoS reward split (consensus-enforced when pool spk is set) ---------
+    validator_pool_spk: bytes | None = None
+        # scriptPubKey that MUST receive the validator share of every
+        # coinbase. None = disabled (miner keeps 100% — pre-PoS behavior).
+        # MUST differ from any miner payout script or enforcement is
+        # vacuous. Set only when the pool spend path is defined.
+    pos_subsidy_share_bps: int = 500   # 5% of block subsidy -> pool
+    pos_fee_share_bps: int = 2000      # 20% of tx fees -> pool
 
     @property
     def pow_interval(self) -> int:
