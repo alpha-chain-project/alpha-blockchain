@@ -295,8 +295,14 @@ def _cryptography_ecdsa_verify(msg32: bytes, sig, pubkey) -> bool | None:
         if not (1 <= r < ORDER_N and 1 <= s < ORDER_N):
             return False
         if isinstance(pubkey, (bytes, bytearray)):
-            q = parse_pubkey(bytes(pubkey))
-            q_bytes = serialize_pubkey(q, True)
+            # Feed SEC1 bytes straight to OpenSSL — parse_pubkey() is
+            # pure-Python EC decompression and was the real bottleneck
+            # (~2.5 ms/verify). from_encoded_point validates on-curve
+            # itself; anything it rejects falls back below.
+            q_bytes = bytes(pubkey)
+            if not ((len(q_bytes) == 33 and q_bytes[0] in (2, 3))
+                    or (len(q_bytes) == 65 and q_bytes[0] == 4)):
+                return None
         else:
             q_bytes = serialize_pubkey(pubkey, True)
         vk = ec.EllipticCurvePublicKey.from_encoded_point(

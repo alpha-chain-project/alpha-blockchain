@@ -9,18 +9,31 @@ no projections or fabricated figures.
 | Metric | Measured | Notes |
 |---|---|---|
 | Regtest block cycle (template + mine + connect) | **~2,820 blocks/s** | trivial regtest PoW; includes full `_connect_block` validation |
-| ECDSA verify (secp256k1, cryptography/OpenSSL path) | **~404 ops/s** | per-call Python overhead incl. DER decode + pubkey parse |
+| ECDSA verify (secp256k1, cryptography/OpenSSL path) | **~697 ops/s** | after SEC1-direct `from_encoded_point` (was ~404); ~1.4 ms/verify |
+| Script verify in block connect (12 signed inputs) | **10.7 ms → 9.8 ms** | parallel worker pool (`verify_workers`, auto ≤4); ~9% on this workload |
 | Script eval pair (scriptSig + P2PKH spk) | **~174,900 evals/s** | bare interpreter, no signature checks |
+
+## Parallel signature verification (implemented)
+
+- `_connect_block` now splits validation into three phases:
+  sequential input resolution → **parallel script verification**
+  (`ThreadPoolExecutor`, `Blockchain(verify_workers=N)`; `None` =
+  auto ≤4, `0/1` = sequential) → sequential sigops/fee/bond accounting.
+- Deterministic: errors re-raised in job order — first failure is
+  identical to sequential; <8 jobs or workers≤1 stays sequential.
+- Honest result: **~9% block-connect improvement** on a 12-input
+  signed-tx block. The remaining cost is the pure-Python script
+  interpreter (GIL-bound), not OpenSSL — threading cannot fix that.
+  Real speedup needs a compiled script engine or batched native
+  verification; documented as future work, not claimed.
 
 ## Honest interpretation
 
-- **ECDSA verify is the bottleneck**: ~2.5 ms/verify means a block
-  carrying ~400 signature checks approaches block-interval limits on
-  slow CPUs. This is exactly why Phase 8 lists *parallel signature
-  verification* — not yet implemented. Mainnet blocks at 120 s spacing
-  have huge headroom today, but high-throughput chains will need it.
-- Script interpretation itself is fast (~175k evals/s); the cost is
-  dominated by EC math, not script dispatch.
+- ECDSA verify improved ~1.7× (404→697 ops/s) by removing the
+  pure-Python `parse_pubkey` step — SEC1 bytes go straight to
+  `EllipticCurvePublicKey.from_encoded_point`.
+- Script interpretation itself is fast (~175k evals/s); per-input
+  cost is dominated by EC verify + sighash, not script dispatch.
 - Regtest numbers measure validation+connect throughput, NOT real PoW
   hashrate (regtest target is trivially easy). No mainnet hashrate or
   TPS claims are made anywhere.
@@ -36,7 +49,8 @@ no projections or fabricated figures.
 
 ## Not yet benchmarked (Phase 8 remainder)
 
-- Parallel sig-verify (needs worker pool design)
+- ~~Parallel sig-verify~~ — implemented (`verify_workers`), ~9% measured;
+  further gains need compiled script engine / native batching
 - Mempool under load / eviction behavior
 - UTXO set growth over long chains (snapshot/flush tuning)
 - P2P throughput under peer load

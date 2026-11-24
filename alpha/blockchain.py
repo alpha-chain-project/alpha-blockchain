@@ -108,10 +108,15 @@ def make_genesis_block(params) -> Block:
 # ---------------------------------------------------------------------------
 class Blockchain:
     def __init__(self, params=None, data_dir: str | None = None,
-                 autoload: bool = True):
+                 autoload: bool = True, verify_workers: int | None = None):
         self.params = params or constants.MAINNET
         self.data_dir = data_dir
         self.lock = threading.RLock()
+        # parallel script verification: None -> auto (<=4 workers);
+        # 0/1 -> sequential. Perf-only — results are identical either way.
+        self.verify_workers = (min(4, os.cpu_count() or 1)
+                               if verify_workers is None
+                               else verify_workers)
 
         self.index: dict[bytes, BlockIndexEntry] = {}
         self.blocks: dict[bytes, Block] = {}
@@ -543,6 +548,9 @@ class Blockchain:
         txmap = {t.txid(): (i, t) for i, t in enumerate(block.txs)}
 
         # -- per-transaction validation --------------------------------------
+        # Phase 1 (sequential): resolve every input — order-sensitive
+        # checks (double-spend, maturity, sums) stay in tx order.
+        resolved = []
         for tx_i, tx in enumerate(block.txs):
             if tx.is_coinbase():
                 continue
@@ -582,19 +590,21 @@ class Blockchain:
                 "spks": [view[t.prevout.key()].txout.script_pubkey
                          for t in tx.vin],
             }
-            # pass 2: verify every input script + sigops
+            resolved.append((tx_i, tx, view, prevouts, tx_in_sum,
+                             bond_pkhs, bond_recs))
+
+        # Phase 2: script verification — independent per input, so it
+        # runs on a worker pool when profitable (deterministic: errors
+        # are re-raised in job order, identical to sequential).
+        self._verify_block_scripts(resolved, height, prev_mtp, flags)
+
+        # Phase 3 (sequential): sigops, sequence locks, bond-seizure,
+        # fees — deterministic per-tx accounting.
+        for (tx_i, tx, view, prevouts, tx_in_sum,
+             bond_pkhs, bond_recs) in resolved:
             for n_in, txin in enumerate(tx.vin):
                 coin = view[txin.prevout.key()]
-                try:
-                    script.verify_script(
-                        txin.script_sig, coin.txout.script_pubkey, tx,
-                        n_in, coin.txout.value, flags,
-                        block_height=height, block_time=prev_mtp,
-                        all_prevouts=prevouts)
-                except script.ScriptError as e:
-                    raise ChainError(f"script verification failed: {e}")
-
-                # sigops: p2sh redeem + witness program (weighted per BIP141)
+                # sigops: p2sh redeem + witness program (weighted BIP141)
                 total_sigops_weight += 4 * script.count_p2sh_sigops(
                     txin.script_sig, coin.txout.script_pubkey)
                 total_sigops_weight += script.count_witness_sigops(
@@ -699,6 +709,46 @@ class Blockchain:
         if self._supply is not None:
             self._supply += issued_delta
         return applied_spent, issued_delta
+
+    def _verify_block_scripts(self, resolved: list, height: int,
+                              prev_mtp: int, flags: int) -> None:
+        """Verify every resolved input script.
+
+        Input scripts are independent given prevouts, so verification
+        parallelizes cleanly. Errors are re-raised in job order — the
+        first failure is identical to the sequential result, keeping
+        consensus behavior deterministic."""
+        jobs = []
+        for (_tx_i, tx, view, prevouts, _sum, _bp, _br) in resolved:
+            for n_in, txin in enumerate(tx.vin):
+                coin = view[txin.prevout.key()]
+                jobs.append((tx, txin, coin, n_in, prevouts))
+
+        def run(job):
+            tx, txin, coin, n_in, prevouts = job
+            try:
+                script.verify_script(
+                    txin.script_sig, coin.txout.script_pubkey, tx,
+                    n_in, coin.txout.value, flags,
+                    block_height=height, block_time=prev_mtp,
+                    all_prevouts=prevouts)
+                return None
+            except Exception as e:                      # noqa: BLE001
+                return e
+
+        workers = self.verify_workers
+        if workers <= 1 or len(jobs) < 8:
+            errs = [run(j) for j in jobs]
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                errs = list(ex.map(run, jobs))
+        for e in errs:
+            if e is None:
+                continue
+            if isinstance(e, script.ScriptError):
+                raise ChainError(f"script verification failed: {e}")
+            raise e
 
     @staticmethod
     def _utxo_from_txmap(txmap: dict, before_tx: int, key,
