@@ -139,7 +139,11 @@
 
   function api(path, cb) {
     fetch("/api/" + path).then(function (r) { return r.json(); })
-      .then(cb).catch(function (e) { setStatus("API error: " + e); });
+      .then(cb)
+      .catch(function (e) {
+        setStatus("API error: " + e);
+        if (cb) cb({ error: "network/parse failure" });
+      });
   }
 
   function getWork(pool, cb) {
