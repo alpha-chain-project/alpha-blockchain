@@ -59,7 +59,54 @@ def point_add(p, q):
     return (x3, y3)
 
 
+def _sec1_to_point(data: bytes):
+    """Decode SEC1 bytes to an (x, y) point — the cheap half of
+    parse_pubkey (no scalar multiplication, just one modular sqrt)."""
+    if len(data) == 33 and data[0] in (0x02, 0x03):
+        x = int.from_bytes(data[1:], "big")
+        if x >= FIELD_P:
+            raise ValueError("x coordinate out of range")
+        y = pow((x * x * x + CURVE_B) % FIELD_P,
+                (FIELD_P + 1) // 4, FIELD_P)
+        if (y & 1) != (data[0] & 1):
+            y = FIELD_P - y
+        p = (x, y)
+    elif len(data) == 65 and data[0] == 0x04:
+        p = (int.from_bytes(data[1:33], "big"),
+             int.from_bytes(data[33:65], "big"))
+    else:
+        raise ValueError("bad public key encoding")
+    if not is_on_curve(p):
+        raise ValueError("public key not on curve")
+    return p
+
+
+def _openssl_mul_g(k: int):
+    """k*G via OpenSSL scalar multiplication (~100x faster than the
+    pure-Python double-and-add). Returns (x, y) or None when the
+    audited backend is unavailable."""
+    try:
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import (
+            Encoding, PublicFormat)
+    except ImportError:
+        return None
+    k %= ORDER_N
+    if k == 0:
+        return None
+    try:
+        vk = ec.derive_private_key(k, ec.SECP256K1()).public_key()
+        return _sec1_to_point(vk.public_bytes(
+            Encoding.X962, PublicFormat.CompressedPoint))
+    except Exception:
+        return None
+
+
 def point_mul(k: int, p=G):
+    if p is G:
+        fast = _openssl_mul_g(k)
+        if fast is not None:
+            return fast
     if p is None or k % ORDER_N == 0:
         return None
     k %= ORDER_N

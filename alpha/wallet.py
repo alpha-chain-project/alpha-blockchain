@@ -699,7 +699,13 @@ def verify_message(address: str, signature_b64: str, message: str,
         if q is None:
             return False
         pubkey = crypto.serialize_pubkey(q, compressed)
-        spk = script.script_p2pkh(hash160(pubkey))
-        return script.extract_destination(spk, params) == address
+        h = hash160(pubkey)
+        # Accept both legacy P2PKH and native segwit P2WPKH destinations —
+        # default wallet addresses are bech32, and a P2PKH-only check made
+        # every sign->verify roundtrip fail for them.
+        for spk in (script.script_p2pkh(h), script.script_p2wpkh(h)):
+            if script.extract_destination(spk, params) == address:
+                return True
+        return False
     except (ValueError, IndexError):
         return False

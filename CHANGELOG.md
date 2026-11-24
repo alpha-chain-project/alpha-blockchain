@@ -301,6 +301,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Responsive: burger breakpoint 1024px, full-width dropdown panel,
   netchip hidden <420px, focus-visible outlines added.
 
+### Live-test fixes — wallet sign/verify, posbond RPC, EC fast path (2026-11-25)
+- Found via live regtest RPC testing:
+  - `verifymessage` was P2PKH-only → every bech32 sign→verify failed.
+    Now accepts P2PKH + P2WPKH destinations (+ regression test).
+  - `point_mul(k*G)` ran pure-Python ~50ms/op — wallet `addresses()`
+    took **45.7s** for 149 keys (all wallet RPCs appeared hung).
+    `_openssl_mul_g` fast path (SEC1 decode is one modular sqrt):
+    addresses() **45.7s → 1.46s**, keygen ~20 → ~482/s, suite 49s → 28s.
+  - New `posbond` RPC — bond ALPHA as slashable POSBOND position
+    (unlock height, optional delegate, auto-register). Previously
+    bonding was impossible via RPC/wallet.
+- Live-verified on node: sendtoaddress roundtrip, sign/verify message,
+  posbond → register → posvote → **finality at height 330**.
+- Tests: +1 signmessage roundtrip. Suite: **122/122**.
+
 ### Breaking changes
 - **MAINNET/TESTNET economics changed** (50 ALPHA/10 min/210k halvings ->
   10 ALPHA/120 s/1,051,200 halvings, hard 21M cap). Genesis block hash

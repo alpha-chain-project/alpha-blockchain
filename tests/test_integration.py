@@ -239,6 +239,26 @@ class TestReorg(unittest.TestCase):
         self.assertEqual(len(k2_utxos), 3)   # alt heights 3,4,5
 
 
+class TestSignedMessages(unittest.TestCase):
+    def test_bech32_sign_verify_roundtrip(self):
+        """Default bech32 addresses must verify their own signatures —
+        regression: verify_message was P2PKH-only and always failed."""
+        from alpha.wallet import verify_message
+        w = Wallet(constants.REGTEST)
+        w.keys = [WalletKey(7)]
+        addr = w.new_address("bech32")   # generates a fresh key
+        sig = w.sign_message(addr, "hello alpha")
+        self.assertTrue(verify_message(addr, sig, "hello alpha",
+                                       constants.REGTEST))
+        self.assertFalse(verify_message(addr, sig, "tampered",
+                                        constants.REGTEST))
+        # the SAME key's legacy P2PKH address also verifies
+        signer = w.keys[-1]
+        p2pkh = signer.address("legacy", constants.REGTEST)
+        self.assertTrue(verify_message(p2pkh, sig, "hello alpha",
+                                       constants.REGTEST))
+
+
 class TestNode(unittest.TestCase):
     def test_node_end_to_end(self):
         with tempfile.TemporaryDirectory() as td:

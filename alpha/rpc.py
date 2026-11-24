@@ -1938,6 +1938,69 @@ class RPCMethods:
             self.node.broadcast_peers("posvote", raw)
         return res
 
+    def posbond(self, amount, address: str | None = None,
+                blocks: int = 1000, delegate_address: str | None = None,
+                fee_rate=1):
+        """Bond ALPHA as a slashable POSBOND position.
+
+        Builds one tx carrying: the POSBOND output (bare CLTV, anyone-
+        can-spend after `blocks` from tip — consensus restricts spend
+        proceeds to owner, or pool if slashed), the OP_RETURN bond
+        payload, and — if this pubkey isn't registered yet — the
+        OP_RETURN register payload. `delegate_address` attributes the
+        bond's voting weight to another validator (delegation); the
+        funder keeps withdrawal rights.
+        """
+        pos = self.node.pos
+        if not pos.enabled:
+            raise RPCError(RPC_INVALID_PARAMS, "pos not enabled on this network")
+        chain = self.node.chain
+        if address is None:
+            _, address = self._funded_address()
+            if address is None:
+                raise RPCError(RPC_WALLET_INSUFFICIENT_FUNDS,
+                               "wallet has no spendable outputs")
+        key = self.node.wallet._key_for_address(address)
+        if key is None:
+            raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                           "address not in wallet")
+        try:
+            sats = int(round(float(amount) * constants.COIN))
+        except (TypeError, ValueError):
+            raise RPCError(RPC_INVALID_PARAMS, "bad amount")
+        if sats < pos.min_bond:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           f"below minimum bond ({pos.min_bond / constants.COIN:g} ALPHA)")
+        blocks = int(blocks)
+        if blocks < 1:
+            raise RPCError(RPC_INVALID_PARAMS, "blocks must be >= 1")
+        unlock = chain.height + blocks
+        pub = crypto.serialize_pubkey(key.pubkey_point, True)
+        delegate_pub = None
+        if delegate_address is not None:
+            dkey = self.node.wallet._key_for_address(delegate_address)
+            if dkey is None:
+                raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                               "delegate address not in wallet")
+            delegate_pub = crypto.serialize_pubkey(dkey.pubkey_point, True)
+        outputs = [(_pos.posbond_spk(unlock), sats),
+                   (script.script_op_return(
+                       _pos.encode_bond(unlock, key.pubkey_hash,
+                                        delegate_pub)), 0)]
+        if pub not in pos.validators:
+            outputs.append((script.script_op_return(
+                _pos.encode_register(pub)), 0))
+        # Inputs may come from any wallet UTXO — the bond OWNER is the
+        # pkh/pubkey in the payload, not the funding source (a third
+        # party can bond for a validator, like delegation).
+        tx = self.node.wallet.create_transaction(
+            chain, outputs, fee_rate, change_address=address)
+        self.node.submit_tx(tx)
+        return {"txid": tx.txid_hex(), "unlock_height": unlock,
+                "amount": sats / constants.COIN,
+                "delegate": delegate_address,
+                "registered": pub in pos.validators}
+
     # -- mining -------------------------------------------------------------------
     def generatetoaddress(self, nblocks: int, address: str,
                           extranonce: int = 0, maxtries: int = 0):
