@@ -203,6 +203,26 @@ class Mempool:
             old_fee += entry.fee
         return old_fee
 
+    def ancestors_of(self, txid: bytes) -> set:
+        """All mempool ancestor txids of txid (excluding txid itself)."""
+        entry = self.txs.get(txid)
+        return self._ancestors(entry.tx) if entry is not None else set()
+
+    def package_entries(self, txid: bytes) -> list:
+        """txid + its mempool ancestors as entries, parents before
+        children (dependency order) — usable directly as block content."""
+        out, seen = [], set()
+
+        def visit(t):
+            if t in seen or t not in self.txs:
+                return
+            seen.add(t)
+            for i in self.txs[t].tx.vin:
+                visit(i.prevout.txid)
+            out.append(self.txs[t])
+        visit(txid)
+        return out
+
     def _ancestors(self, tx) -> set:
         out = set()
         stack = [t.prevout.txid for t in tx.vin]

@@ -10,7 +10,7 @@ import time
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import constants, crypto, ai as _ai, amm as _amm, dex as _dex, enterprise as _ent, escrow as _esc, identity as _id, merkleproof, pos as _pos, script, staking as _stk, tokens as _tokens, wallet as _wallet, web3 as _w3
+from . import constants, crypto, ai as _ai, amm as _amm, dex as _dex, enterprise as _ent, escrow as _esc, identity as _id, market as _market, merkleproof, pos as _pos, script, staking as _stk, tokens as _tokens, wallet as _wallet, web3 as _w3
 from .base58 import b58encode_check
 from .block import Block
 from .transaction import (
@@ -158,7 +158,8 @@ def difficulty(bits: int, params) -> float:
 # exposed to less-trusted local tooling).
 SENSITIVE_METHODS = frozenset({
     "dumpprivkey", "importprivkey", "encryptwallet", "walletpassphrase",
-    "walletpassphrasechange", "stop", "setpooladdress",
+    "walletpassphrasechange", "stop", "setpooladdress", "pruneblockchain",
+    "dumpmnemonic", "importmnemonic",
     "generatetoaddress", "generate",
 })
 
@@ -185,9 +186,30 @@ class RPCMethods:
         h = hex_to_hash(blockhash)
         entry = self.node.chain.index.get(h)
         block = self.node.chain.get_block(h)
-        if entry is None or block is None:
+        if entry is None:
             raise RPCError(RPC_INVALID_PARAMS, "block not found")
+        if block is None:
+            # header/index known but body pruned — Bitcoin-compatible error
+            raise RPCError(RPC_MISC_ERROR,
+                           "Block not available (pruned data)")
         return block_to_json(block, entry, self.node.chain, int(verbosity))
+
+    def pruneblockchain(self, height: int | None = None):
+        """Enable/disable block-body pruning (Bitcoin `pruneblockchain`).
+
+        `height` = number of recent blocks to KEEP (min 288 like
+        Bitcoin); omit/0 to disable pruning entirely."""
+        chain = self.node.chain
+        if height is None or int(height) <= 0:
+            chain.set_prune(None)
+            return {"pruned": False, "pruneheight": None}
+        keep = max(288, int(height))
+        if keep >= chain.height:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "keep-blocks must be smaller than chain height")
+        pruned = chain.set_prune(keep)
+        return {"pruned": True, "pruneheight": chain.prune_height(),
+                "blocks_pruned_now": pruned}
 
     def getblockheader(self, blockhash: str):
         h = hex_to_hash(blockhash)
@@ -220,7 +242,8 @@ class RPCMethods:
             "chainwork": f"{chain.tip.chainwork:064x}",
             "initialblockdownload": False,
             "size_on_disk": sum(len(b.serialize()) for b in chain.blocks.values()),
-            "pruned": False,
+            "pruned": chain.prune_keep is not None,
+            "pruneheight": chain.prune_height(),
             "supply": coins(chain.total_supply()),
         }
 
@@ -600,6 +623,29 @@ class RPCMethods:
         except ValueError:
             raise RPCError(RPC_INVALID_ADDRESS_OR_KEY, "address not in wallet")
 
+    def dumpmnemonic(self):
+        """Export the wallet's BIP39 recovery phrase (sensitive)."""
+        w = self.node.wallet
+        if w.is_encrypted() and w.is_locked():
+            raise RPCError(RPC_MISC_ERROR, "wallet is locked")
+        m = w.mnemonic()
+        if m is None:
+            raise RPCError(RPC_MISC_ERROR,
+                           "wallet has no mnemonic (not HD-BIP39)")
+        return m
+
+    def importmnemonic(self, words: str, passphrase: str = ""):
+        """Restore an HD wallet from a BIP39 recovery phrase."""
+        w = self.node.wallet
+        if w.keys or w.hd_seed is not None:
+            raise RPCError(RPC_MISC_ERROR,
+                           "wallet already has keys/seed")
+        try:
+            w.init_hd_mnemonic(words, passphrase)
+        except ValueError as e:
+            raise RPCError(RPC_INVALID_ADDRESS_OR_KEY, str(e))
+        return {"hd": True, "mnemonic_words": len(words.split())}
+
     def importprivkey(self, wif: str):
         try:
             k = self.node.wallet.import_wif(wif)
@@ -934,6 +980,47 @@ class RPCMethods:
         info_out = self.node.tokens.registry.get(tout)
         return {"expected_out": est / (10 ** info_out.decimals)
                 if info_out else est, "token_out": tout.hex()}
+
+    # -- market data (DEX fills + AMM swaps -> trades/OHLCV) ---------------------
+    def dexmarkets(self):
+        """All markets with trade count, volumes and last price."""
+        out = []
+        for m in self.node.market.markets():
+            out.append({
+                "market": m["market"],
+                "trades": m["trades"],
+                "base_volume": m["base_volume"],
+                "quote_volume": m["quote_volume"],
+                "last_price": m["last_price"],
+                "last_ts": m["last_ts"],
+            })
+        return out
+
+    def dextrades(self, market: str | None = None, limit: int = 100):
+        """Newest-first executed trades (DEX fills + AMM swaps)."""
+        limit = max(1, min(int(limit), 1000))
+        out = []
+        for t in self.node.market.iter_trades(market=market, limit=limit):
+            out.append({
+                "txid": hash_to_hex(t["txid"]),
+                "height": t["height"], "ts": t["ts"],
+                "source": t["source"], "market": t["market"],
+                "base_amount": t["base_amount"],
+                "quote_amount": t["quote_amount"],
+                **{k: v for k, v in t.items()
+                   if k in ("price_alphasats", "buyer", "seller",
+                            "trader", "token_in")},
+            })
+        return out
+
+    def dexohlcv(self, market: str, interval="1h", limit: int = 200):
+        """OHLCV candles: interval = 1m/5m/15m/30m/1h/4h/1d or seconds."""
+        try:
+            secs = _market.interval_seconds(interval)
+        except ValueError as e:
+            raise RPCError(RPC_INVALID_PARAMS, str(e))
+        limit = max(1, min(int(limit), 1000))
+        return self.node.market.candles(market, secs, limit)
 
     # -- Identity (DID + verifiable credentials) --------------------------------
     def registeridentity(self, label: str, address: str = None):
@@ -1492,9 +1579,43 @@ class RPCMethods:
                       address: str = None):
         """Merchant invoice / payment link — share invoice_id with payer."""
         sat = int(Decimal(str(amount_alpha)) * 10**8)
-        tx = self._op(_esc.inv_create(sat, label), address)
+        addr = address or self._funded_address()[1]
+        tx = self._op(_esc.inv_create(sat, label), addr)
         return {"invoice_id": tx.txid_hex(),
-                "uri": f"alpha:{sat} — {label}"}
+                "merchant": addr,
+                "uri": self.paymenturi(addr, amount_alpha, label)}
+
+    @staticmethod
+    def paymenturi(address: str, amount_alpha, label: str = "",
+                   message: str = "", chain: str = "alpha") -> str:
+        """BIP21-style payment request URI for wallets/QR codes."""
+        from urllib.parse import quote
+        uri = f"{chain}:{address}?amount={amount_alpha}"
+        if label:
+            uri += f"&label={quote(label)}"
+        if message:
+            uri += f"&message={quote(message)}"
+        return uri
+
+    def getinvoice(self, invoice_id: str):
+        """Public invoice status — safe for merchant checkout polling."""
+        inv = self.node.escrow.get_invoice(hex_to_hash(invoice_id))
+        if inv is None:
+            raise RPCError(RPC_INVALID_PARAMS, "unknown invoice")
+        return {
+            "invoice_id": invoice_id,
+            "amount": inv["amt"] / 1e8,
+            "label": inv["label"],
+            "paid": inv["paid"],
+            "merchant": script.extract_destination(
+                inv["merchant"], self.node.params),
+            "payer": script.extract_destination(
+                inv["payer"], self.node.params) if inv.get("payer") else None,
+            "pay_txid": hash_to_hex(inv["pay_txid"])
+            if inv.get("pay_txid") else None,
+            "height": inv["height"],
+            "pay_height": inv.get("pay_height"),
+        }
 
     def payinvoice(self, invoice_id: str):
         """Pay a merchant invoice — sends ALPHA to the merchant."""
@@ -2293,6 +2414,7 @@ class RPCMethods:
         return None
 
     def getpeerinfo(self):
+        now_t = time.time()
         out = []
         for p in self.node.peers:
             out.append({
@@ -2303,8 +2425,17 @@ class RPCMethods:
                 "subver": (p.peer_version.get("user_agent") or b"").decode(
                     "utf-8", "replace"),
                 "startingheight": p.peer_version.get("start_height", 0),
+                "services": p.peer_version.get("services"),
+                "connection_time": int(now_t - p.connected_at),
             })
         return out
+
+    def getbanlist(self):
+        """Currently banned peers (ip -> seconds remaining)."""
+        now_t = time.time()
+        return [{"address": ip,
+                 "ban_seconds_remaining": int(until - now_t)}
+                for ip, until in self.node.banned.items() if until > now_t]
 
     def getconnectioncount(self):
         return len([p for p in self.node.peers if p.handshake_done])

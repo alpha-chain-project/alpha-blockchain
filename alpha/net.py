@@ -398,6 +398,7 @@ class Peer(threading.Thread):
         self.alive = True
         self.handshake_done = False
         self.peer_version = {}
+        self.connected_at = time.time()   # for uptime reporting
         # node-level nonce: every connection of this node shares it, so a
         # remote nonce equal to ours reveals a self-connection
         self.nonce = getattr(node, "p2p_nonce", None) or int.from_bytes(
@@ -502,6 +503,18 @@ class PeerServer(threading.Thread):
                 except socket.timeout:
                     continue
                 if self.node.is_banned(addr[0]):
+                    try:
+                        conn.close()
+                    except OSError:
+                        pass
+                    continue
+                # inbound ceiling: without a cap an eclipse attacker can
+                # occupy every peer slot with connections that never
+                # complete a useful handshake
+                max_in = getattr(self.node, "MAX_INBOUND", 32)
+                with self.node.peers_lock:
+                    inbound = sum(1 for p in self.node.peers if p.inbound)
+                if inbound >= max_in:
                     try:
                         conn.close()
                     except OSError:

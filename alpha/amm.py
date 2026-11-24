@@ -97,6 +97,8 @@ class AmmDB:
         self.shares: dict[tuple, int] = {}        # (pool_id, spk) -> LP shares
         self.journal: dict[int, list] = {}
         self.needs_rebuild = False
+        self.trade_log = None                     # alpha.market.TradeLog
+        self._block_ts = 0
 
     def quote(self, pool, tin, amt):
         if tin == pool["ta"]:
@@ -108,6 +110,7 @@ class AmmDB:
 
     def apply_block(self, block, height, token_db, lookup_script):
         journal = []
+        self._block_ts = getattr(block.header, "timestamp", 0)
         for tx in block.txs:
             p = find_amm_payload(tx)
             if p is None:
@@ -187,8 +190,15 @@ class AmmDB:
             else:
                 pool["rb"] += p["amt"]; pool["ra"] -= out
                 j.append(("swapres", pool, "b", -p["amt"], out))
+            if self.trade_log is not None:
+                self.trade_log.add_amm_swap(
+                    height, self._block_ts, tx.txid(),
+                    pool["ta"], pool["tb"], p["tin"], p["amt"], out,
+                    sender)
 
     def unapply_block(self, height, token_db):
+        if self.trade_log is not None:
+            self.trade_log.remove_height(height, "amm")
         journal = self.journal.pop(height, None)
         if journal is None:
             if height <= max(self.journal, default=-1):

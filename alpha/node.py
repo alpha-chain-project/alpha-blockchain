@@ -26,6 +26,8 @@ from .enterprise import EntDB
 from .escrow import EscrowDB
 from .staking import StakeDB
 from .pos import PosDB
+from .market import TradeLog
+from .addrman import AddrManager, is_public_ip
 from .transaction import Transaction
 from .wallet import Wallet
 
@@ -54,6 +56,10 @@ class Node:
         self.tokens = TokenDB()
         self.dex = DexDB()
         self.amm = AmmDB()
+        # market-data index: DEX fills + AMM swaps -> OHLCV/trade APIs
+        self.market = TradeLog()
+        self.dex.trade_log = self.market
+        self.amm.trade_log = self.market
         self.identity = IdentityDB()
         self.web3 = Web3DB()
         self.ai = AiDB()
@@ -104,7 +110,7 @@ class Node:
         self.pool = Pool(self, data_dir)
         self.peers: list = []
         self.peers_lock = threading.RLock()
-        self.addr_pool: set = set()          # learned (ip,port) peers
+        self.addr_pool = AddrManager()   # prefix-bucketed (eclipse-safe)
         self.banned: dict = {}               # ip -> ban-until epoch
         self._violations: dict = {}          # ip -> strike count
         self.p2p_nonce = int.from_bytes(os.urandom(8), "little")
@@ -116,6 +122,7 @@ class Node:
             self.server = net.PeerServer(self, "0.0.0.0", self.port)
             self.server.start()
         threading.Thread(target=self._addr_maintainer, daemon=True).start()
+        threading.Thread(target=self._feeler_loop, daemon=True).start()
         threading.Thread(target=self._pool_maintainer, daemon=True).start()
         # seed the addr pool with public seeds so the maintainer has targets
         try:
@@ -127,10 +134,10 @@ class Node:
                 sp = int(parts[1]) if len(parts) > 1 else default_port
                 try:
                     ip = _s.gethostbyname(host)
-                    self.addr_pool.add((ip, sp))
+                    self.addr_pool.add(ip, sp)
                     # same-host nodes: also try loopback (hairpin-safe)
                     if ip != "127.0.0.1":
-                        self.addr_pool.add(("127.0.0.1", sp))
+                        self.addr_pool.add("127.0.0.1", sp)
                 except Exception:
                     pass
         except Exception:
@@ -147,27 +154,74 @@ class Node:
                 pass
             time.sleep(60)
 
+    MAX_OUTBOUND = 10            # outbound peer target
+    MAX_INBOUND = 32             # inbound peer ceiling (eclipse cap)
+
+    def _learn_addr(self, ip: str, port: int) -> None:
+        """Gossip-learned address: pool it, never dial immediately.
+
+        Dialing every advertised address let one peer make us open
+        unlimited outbound connections (Sybil amplification). The
+        maintainer dials later, diversity-sampled and capped. Private
+        IPs are dropped unless regtest (LAN discovery covers local).
+        """
+        if self.params.name == "regtest" or is_public_ip(ip):
+            self.addr_pool.add(ip, port)
+
     def _addr_maintainer(self):
-        """Keep outbound connections topped up from the learned addr pool."""
-        import random, time
+        """Keep outbound connections topped up — prefix-diverse picks."""
+        import time
         while not self.stopped:
             time.sleep(45)
             try:
                 with self.peers_lock:
+                    outbound = sum(1 for p in self.peers if not p.inbound)
                     connected = {p.addr[0] for p in self.peers if p.addr}
-                    want = 8 - len(self.peers)
+                want = self.MAX_OUTBOUND - outbound
                 if want <= 0:
                     continue
-                cands = [a for a in self.addr_pool
-                         if a[0] not in connected]
-                random.shuffle(cands)
-                for ip, port in cands[:want]:
+                now_t = time.time()
+                banned = {ip for ip, until in self.banned.items()
+                          if until > now_t}
+                exclude = connected | banned
+                for ip, port in self.addr_pool.select(want, exclude):
                     try:
                         self.connect(ip, port)
                     except Exception:
                         pass
             except Exception:
                 pass
+
+    FEELER_INTERVAL = 300        # seconds between feeler rounds
+    FEELER_TIMEOUT = 4           # bare TCP probe timeout
+
+    def _feeler_loop(self):
+        """Bitcoin-style feeler: probe addrman entries with a bare TCP
+        connect — no handshake — to verify reachability. Failed probes
+        count toward eviction, so stale/Sybil entries decay out.
+        Skipped when routing outbound via Tor proxy."""
+        import socket as _s
+        import time
+        time.sleep(60)             # let addrman populate first
+        while not self.stopped:
+            try:
+                if self.proxy:
+                    time.sleep(self.FEELER_INTERVAL)
+                    continue
+                with self.peers_lock:
+                    connected = {p.addr[0] for p in self.peers if p.addr}
+                for ip, port in self.addr_pool.feeler_candidates(
+                        2, connected):
+                    try:
+                        s = _s.create_connection((ip, port),
+                                                 timeout=self.FEELER_TIMEOUT)
+                        s.close()
+                        self.addr_pool.note_feeler(ip, port, True)
+                    except OSError:
+                        self.addr_pool.note_feeler(ip, port, False)
+            except Exception:
+                pass
+            time.sleep(self.FEELER_INTERVAL)
 
     # ------------------------------------------------------------------
     # lifecycle
@@ -418,11 +472,7 @@ class Node:
 
     def _msg_addr(self, peer, payload: bytes) -> None:
         for ts, services, ip, port in net.unpack_addr(payload):
-            self.addr_pool.add((ip, port))
-            if len(self.addr_pool) > 2000:
-                self.addr_pool = set(list(self.addr_pool)[-2000:])
-            if not any(p.addr[0] == ip for p in self.peers):
-                net.connect_peer(self, ip, port, timeout=5)
+            self._learn_addr(ip, port)
 
     def _msg_notfound(self, peer, payload: bytes) -> None:
         pass
@@ -444,11 +494,7 @@ class Node:
         """BIP155 variable-length network addresses."""
         for services, ip, port, ts, netid in net.unpack_addrv2(payload):
             if netid in (net.ADDRV2_IPV4, net.ADDRV2_IPV6):
-                self.addr_pool.add((ip, port))
-                if len(self.addr_pool) > 2000:
-                    self.addr_pool = set(list(self.addr_pool)[-2000:])
-                if not any(p.addr[0] == ip for p in self.peers):
-                    net.connect_peer(self, ip, port, timeout=5)
+                self._learn_addr(ip, port)
 
     # -- bloom filters (BIP37) ---------------------------------------------------
     def _msg_filterload(self, peer, payload: bytes) -> None:

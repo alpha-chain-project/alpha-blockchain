@@ -258,6 +258,8 @@ class EscrowDB:
                     if paid >= inv["amt"]:
                         inv["paid"] = True
                         inv["payer"] = sender
+                        inv["pay_txid"] = tx.txid()
+                        inv["pay_height"] = height
                         j.append(("inv_paid", inv))
 
     def _spk_of(self, pkh, db):
@@ -290,6 +292,9 @@ class EscrowDB:
                 self.invoices.pop(rec[1], None)
             elif rec[0] == "inv_paid":
                 rec[1]["paid"] = False
+                rec[1].pop("payer", None)
+                rec[1].pop("pay_txid", None)
+                rec[1].pop("pay_height", None)
             elif rec[0] == "bal":
                 _, tid, spk, delta = rec
                 key = (tid, spk)
@@ -316,5 +321,14 @@ class EscrowDB:
     def list_invoices(self, params):
         return [{"invoice_id": hash_to_hex(i["id"]), "label": i["label"],
                  "amount": i["amt"] / 1e8, "paid": i["paid"],
-                 "merchant": _script.extract_destination(i["merchant"], params)}
+                 "merchant": _script.extract_destination(i["merchant"], params),
+                 "payer": _script.extract_destination(i["payer"], params)
+                 if i.get("payer") else None,
+                 "pay_txid": hash_to_hex(i["pay_txid"])
+                 if i.get("pay_txid") else None,
+                 "pay_height": i.get("pay_height"),
+                 "height": i["height"]}
                 for i in self.invoices.values()]
+
+    def get_invoice(self, iid: bytes):
+        return self.invoices.get(iid)

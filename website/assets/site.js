@@ -38,6 +38,7 @@ const MORE = [
   ['dex.html','DEX'],
   ['ecosystem.html','Ecosystem'],
   ['downloads.html','Downloads'],
+  ['dashboard.html','Node Dashboard','dash'],
   ['news.html','News'],
   ['about.html','About'],
   ['community.html','Community'],

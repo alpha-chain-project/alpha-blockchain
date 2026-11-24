@@ -299,6 +299,34 @@ class TestNode(unittest.TestCase):
             self.assertEqual(len(n2.wallet.keys), 1)
             n2.stop()
 
+    def test_pruned_node(self):
+        with tempfile.TemporaryDirectory() as td:
+            n1 = Node(constants.REGTEST, td, port=0, listen=False)
+            spk = n1.wallet.new_address("bech32")
+            spk = script.script_for_address(spk, constants.REGTEST)
+            for _ in range(400):
+                n1.generate_block(spk)
+            self.assertEqual(len(n1.chain.blocks), 401)
+            # enable pruning: keep last 288 bodies
+            n1.chain.set_prune(288)
+            self.assertLess(len(n1.chain.blocks), 401)
+            self.assertEqual(n1.chain.prune_height(), 401 - 288)
+            # old body gone, header/index still known
+            old = n1.chain.active[5]
+            self.assertIsNone(n1.chain.get_block(old.hash))
+            self.assertTrue(n1.chain.is_pruned(old.hash))
+            self.assertIsNotNone(n1.chain.get_block_index(5))
+            n1.stop()
+            # restart: marker persists, bodies re-pruned after replay
+            n2 = Node(constants.REGTEST, td, port=0, listen=False)
+            self.assertEqual(n2.chain.prune_keep, 288)
+            self.assertIsNone(n2.chain.get_block(old.hash))
+            self.assertEqual(n2.chain.height, 400)
+            # recent body still served
+            tip = n2.chain.tip
+            self.assertIsNotNone(n2.chain.get_block(tip.hash))
+            n2.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

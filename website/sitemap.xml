@@ -18,6 +18,7 @@
   <url><loc>/dex.html</loc><priority>0.5</priority></url>
   <url><loc>/ecosystem.html</loc><priority>0.6</priority></url>
   <url><loc>/downloads.html</loc><priority>0.6</priority></url>
+  <url><loc>/dashboard.html</loc><priority>0.4</priority></url>
   <url><loc>/news.html</loc><priority>0.5</priority></url>
   <url><loc>/about.html</loc><priority>0.5</priority></url>
   <url><loc>/community.html</loc><priority>0.4</priority></url>

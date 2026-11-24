@@ -139,6 +139,22 @@ class Blockchain:
         #   on_block_disconnected(entry)
         self.on_block_connected = None
         self.on_block_disconnected = None
+        # prune mode: keep last N block bodies in memory; None = keep all.
+        # Persisted in <data_dir>/prune.json and re-applied after _load
+        # (blocks.dat replay rebuilds every body, so the setting must be
+        # re-enforced on each start). Disk reclaim for old bodies still
+        # requires the assumeutxo snapshot flow — documented limitation.
+        self.prune_keep: int | None = None
+        if data_dir:
+            marker = os.path.join(data_dir, "prune.json")
+            try:
+                if os.path.exists(marker):
+                    import json as _json
+                    with open(marker) as f:
+                        self.prune_keep = int(
+                            _json.load(f)["keep_blocks"])
+            except Exception:
+                self.prune_keep = None
         # optional PoS finality guard: callable(fork_entry) -> bool.
         # Returning False rejects a reorg that would undo a finalized
         # checkpoint (alpha/pos.py wires this on the node).
@@ -213,6 +229,8 @@ class Blockchain:
                 self.add_block(block, store=False)
             except ChainError:
                 continue  # skip known side-chain / invalid data on load
+        if self.prune_keep:
+            self.prune(self.prune_keep)
 
     # -- money supply -----------------------------------------------------------
     def subsidy(self, height: int) -> int:
@@ -278,6 +296,31 @@ class Blockchain:
             if self.blocks.pop(e.hash, None) is not None:
                 pruned += 1
         return pruned
+
+    def set_prune(self, keep_blocks: int | None) -> int:
+        """Enable/disable prune mode and persist it across restarts.
+
+        Returns bodies pruned by the immediate pass (0 when disabling).
+        """
+        self.prune_keep = keep_blocks
+        if self.data_dir:
+            import json as _json
+            marker = os.path.join(self.data_dir, "prune.json")
+            if keep_blocks is None:
+                try:
+                    os.remove(marker)
+                except OSError:
+                    pass
+            else:
+                with open(marker, "w") as f:
+                    _json.dump({"keep_blocks": int(keep_blocks)}, f)
+        return self.prune(keep_blocks) if keep_blocks else 0
+
+    def prune_height(self) -> int | None:
+        """Lowest height whose body is still available, or None if unpruned."""
+        if not self.prune_keep:
+            return None
+        return max(0, self.height - self.prune_keep + 1)
 
     def is_pruned(self, h: bytes) -> bool:
         """True if `h` is a known block whose body has been pruned."""

@@ -87,9 +87,12 @@ class DexDB:
         self.orders: dict[bytes, dict] = {}   # order_id -> order
         self.journal: dict[int, list] = {}
         self.needs_rebuild = False
+        self.trade_log = None                  # alpha.market.TradeLog (optional)
+        self._block_ts = 0                     # timestamp of block being applied
 
     def apply_block(self, block, height, token_db, lookup_script):
         journal = []
+        self._block_ts = getattr(block.header, "timestamp", 0)
         for tx in block.txs:
             p = find_dex_payload(tx)
             if p is None:
@@ -133,6 +136,11 @@ class DexDB:
             db._credit(j, order["token_id"], sender, order["amount"])
             del self.orders[p["order_id"]]
             j.append(("fill", order))
+            if self.trade_log is not None:
+                self.trade_log.add_dex_fill(
+                    height, self._block_ts, tx.txid(),
+                    order["token_id"], order["amount"], order["price"],
+                    sender, order["seller"])
         elif op == OP_CANCEL:
             order = self.orders.get(p["order_id"])
             if order is None or sender != order["seller"]:
@@ -142,6 +150,8 @@ class DexDB:
             j.append(("cancel", order))
 
     def unapply_block(self, height: int, token_db) -> None:
+        if self.trade_log is not None:
+            self.trade_log.remove_height(height, "dex")
         journal = self.journal.pop(height, None)
         if journal is None:
             if height <= max(self.journal, default=-1):
@@ -161,6 +171,8 @@ class DexDB:
                     token_db.balances.pop(key, None)
 
     def rebuild(self, chain, token_db) -> None:
+        if self.trade_log is not None:
+            self.trade_log.clear_source("dex")
         self.orders.clear()
         self.journal.clear()
         self.needs_rebuild = False

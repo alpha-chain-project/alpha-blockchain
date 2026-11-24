@@ -157,6 +157,7 @@ class Wallet:
         self._unlocked: list[WalletKey] = []      # decrypted keys in memory
         self._unlock_until = 0
         self.hd_seed = None                        # BIP32 seed (if HD wallet)
+        self.hd_mnemonic = None                    # BIP39 sentence (if any)
         self.hd_index = 0                          # next derivation index
         if path and os.path.exists(path):
             self._load()
@@ -202,6 +203,7 @@ class Wallet:
             return
         if data.get("hd_seed"):
             self.hd_seed = bytes.fromhex(data["hd_seed"])
+            self.hd_mnemonic = data.get("hd_mnemonic")
             self.hd_index = data.get("hd_index", 0)
         for wif in data.get("keys", []):
             priv, comp = wif_decode(wif, self.params)
@@ -226,6 +228,8 @@ class Wallet:
             if self.hd_seed is not None:
                 data["hd_seed"] = self.hd_seed.hex()
                 data["hd_index"] = self.hd_index
+                if self.hd_mnemonic:
+                    data["hd_mnemonic"] = self.hd_mnemonic
         tmp = self.path + ".tmp"
         with open(tmp, "w") as f:
             json.dump(data, f, indent=2)
@@ -318,9 +322,33 @@ class Wallet:
         from . import bip32
         import secrets
         self.hd_seed = seed or secrets.token_bytes(32)
+        self.hd_mnemonic = None
         self.hd_index = 0
         self.save()
         return bip32.HDKey.from_seed(self.hd_seed)
+
+    def init_hd_mnemonic(self, words: str,
+                         passphrase: str = "") -> "HDKey":
+        """Initialize HD wallet from a BIP39 recovery phrase.
+
+        The phrase is checksum-verified, converted to its BIP32 seed
+        (PBKDF2-HMAC-SHA512, optional passphrase = "25th word"), and the
+        normalized sentence is stored so it can be exported again —
+        same protection level as hd_seed (never logged, file is 0600).
+        """
+        from . import bip39, bip32
+        entropy = bip39.mnemonic_to_entropy(words)   # raises on bad checksum
+        normalized = bip39.entropy_to_mnemonic(entropy)
+        seed = bip32.seed_from_mnemonic(normalized, passphrase)
+        self.hd_seed = seed
+        self.hd_mnemonic = normalized
+        self.hd_index = 0
+        self.save()
+        return bip32.HDKey.from_seed(seed)
+
+    def mnemonic(self) -> str | None:
+        """The wallet's BIP39 recovery phrase, or None if not mnemonic-backed."""
+        return self.hd_mnemonic
 
     def _hd_key(self) -> "HDKey | None":
         from . import bip32

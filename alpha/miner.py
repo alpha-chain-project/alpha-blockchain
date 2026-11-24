@@ -66,18 +66,30 @@ def create_block_template(chain: Blockchain, mempool: Mempool | None,
     tip = chain.tip
     height = tip.height + 1
 
-    # pick mempool transactions by fee rate, within the weight limit
+    # pick mempool transactions by ancestor (CPFP) package feerate,
+    # within the weight limit. A low-fee parent with a high-fee child
+    # is selected as a package — the package rate is what miners
+    # actually compete on (Bitcoin Core behaviour).
     chosen = []
     fees = 0
     weight = 0
+    chosen_ids = set()
     if mempool is not None:
-        for entry in mempool.ordered_by_fee():
-            w = entry.tx.weight()
-            if weight + w > constants.MAX_BLOCK_WEIGHT:
+        ranked = sorted(mempool.txs,
+                        key=lambda t: -mempool.ancestor_feerate(t))
+        for txid in ranked:
+            if txid in chosen_ids:
                 continue
-            chosen.append(entry.tx)
-            fees += entry.fee
-            weight += w
+            pkg = [e for e in mempool.package_entries(txid)
+                   if e.tx.txid() not in chosen_ids]
+            pw = sum(e.tx.weight() for e in pkg)
+            if weight + pw > constants.MAX_BLOCK_WEIGHT:
+                continue
+            for e in pkg:
+                chosen.append(e.tx)
+                chosen_ids.add(e.tx.txid())
+                fees += e.fee
+                weight += e.tx.weight()
 
     need_witness = any(tx.has_witness() for tx in chosen)
     if need_witness and reserved is None:

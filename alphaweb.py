@@ -59,6 +59,12 @@ _RL_RULES = {
     "utxos": (20, 60),
     "balances": (10, 60),
     "search": (30, 60),
+    # market-data reads — cheap index lookups, still cap per IP
+    "markets": (60, 60),
+    "trades": (60, 60),
+    "ohlcv": (60, 60),
+    "invoice": (60, 60),
+    "peers": (30, 60),
 }
 
 
@@ -211,6 +217,15 @@ class API:
         holders = self.call("gettokenholders", tid)
         return {"info": info, "holders": holders}
 
+    def markets(self):
+        return self.call("dexmarkets")
+
+    def trades(self, market: str, limit: str):
+        return self.call("dextrades", market or "", int(limit))
+
+    def ohlcv(self, market: str, interval: str, limit: str):
+        return self.call("dexohlcv", market, interval, int(limit))
+
     def search(self, q: str):
         q = q.strip()
         if q.isdigit():
@@ -288,6 +303,27 @@ def make_handler(api: API):
                     out = api.balances(qs.get("addrs", [""])[0])
                 elif route.startswith("token/"):
                     out = api.token(route[6:])
+                elif route == "markets":
+                    out = api.markets()
+                elif route == "trades":
+                    out = api.trades(qs.get("market", [""])[0],
+                                     qs.get("limit", ["100"])[0])
+                elif route == "ohlcv":
+                    out = api.ohlcv(qs.get("market", [""])[0],
+                                    qs.get("interval", ["1h"])[0],
+                                    qs.get("limit", ["200"])[0])
+                elif route.startswith("invoice/"):
+                    # public merchant-invoice status (checkout polling)
+                    out = api.call("getinvoice", route[8:])
+                elif route == "peers":
+                    # node dashboard: peers + bans + mempool + chain
+                    out = {
+                        "peers": api.call("getpeerinfo"),
+                        "banned": api.call("getbanlist"),
+                        "connections": api.call("getconnectioncount"),
+                        "mempool": api.call("getmempoolinfo"),
+                        "info": api.call("getblockchaininfo"),
+                    }
                 elif route == "search":
                     out = api.search(qs.get("q", [""])[0])
                 elif route == "minework":

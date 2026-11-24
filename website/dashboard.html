@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Node Dashboard — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain node dashboard: peers, bans, mempool and live chain stats.">
+<link rel="canonical" href="/dashboard.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Node Dashboard — Alpha Blockchain">
+<meta property="og:description" content="Alpha Blockchain node dashboard: peers, bans, mempool and live chain stats.">
+<meta property="og:image" content="/assets/logo-mark.svg">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h2>Node Dashboard</h2>
+<p class="sub">Live view of this node — peers, bans, mempool and chain state. Read-only.</p>
+<div class="stats" id="netstats" style="margin-bottom:24px"></div>
+<div class="card" style="margin-bottom:20px">
+  <h3>Peers <span id="pcount" class="tag"></span></h3>
+  <div class="tablecard"><table id="peers"><thead><tr>
+    <th>Address</th><th>Dir</th><th>Client</th><th>Height</th><th>Up</th>
+  </tr></thead><tbody></tbody></table></div>
+</div>
+<div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+  <div class="card"><h3>Banned peers</h3><div id="bans" class="note">none</div></div>
+  <div class="card"><h3>Mempool</h3><div id="mempool" class="note">loading…</div></div>
+</div>
+<p class="note" style="margin-top:18px">Auto-refreshes every 15s. This page shows public
+node data only — wallet and admin functions are never exposed here.</p>
+</div></section>
+</main>
+<script src="assets/site.js"></script>
+<script>
+nav('dash'); footer(); loadStats('netstats');
+const fmtUp = s => s>=3600?`${(s/3600).toFixed(1)}h`:(s>=60?`${Math.floor(s/60)}m`:`${s}s`);
+async function refresh(){
+  try{
+    const d = await api('peers');
+    const tb = document.querySelector('#peers tbody');
+    tb.innerHTML = (d.peers||[]).map(p=>`<tr>
+      <td class="mono">${esc(p.addr)}</td>
+      <td>${p.inbound?'in':'out'}</td>
+      <td>${esc(p.subver||'—')}</td>
+      <td>${p.startingheight??'—'}</td>
+      <td>${fmtUp(p.connection_time||0)}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="note">no peers connected</td></tr>';
+    el('pcount').textContent = (d.connections??0)+' connected';
+    const bans = d.banned||[];
+    el('bans').innerHTML = bans.length
+      ? bans.map(b=>`<div class="txrow mono">${esc(b.address)} — ${b.ban_seconds_remaining}s left</div>`).join('')
+      : 'none';
+    const m = d.mempool||{};
+    el('mempool').innerHTML = `<dl class="kv">
+      <dt>Transactions</dt><dd>${m.size??0}</dd>
+      <dt>Bytes</dt><dd>${(m.bytes??0).toLocaleString()}</dd>
+      <dt>Min fee</dt><dd>${m.mempoolminfee??'—'}</dd></dl>`;
+  }catch(e){ /* node offline — leave last data */ }
+}
+refresh(); setInterval(refresh, 15000);
+</script>
+</body></html>
