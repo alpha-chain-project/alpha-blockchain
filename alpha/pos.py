@@ -525,8 +525,10 @@ class PosDB:
         try:
             with open(p) as f:
                 data = json.load(f)
+            # NB: _save writes keys via hash_to_hex (display order =
+            # reversed bytes); the inverse is fromhex + [::-1].
             for pk_h, v in data.get("validators", {}).items():
-                self.validators[bytes.fromhex(pk_h)] = {
+                self.validators[bytes.fromhex(pk_h)[::-1]] = {
                     "pkh": bytes.fromhex(v["pkh"]),
                     "active": bool(v["active"]),
                     "registered": int(v["registered"]),
@@ -535,13 +537,13 @@ class PosDB:
                     "bond_pkh": (bytes.fromhex(v["bond_pkh"])
                                  if v.get("bond_pkh") else None)}
             for h, bh in data.get("finalized", {}).items():
-                self.finalized[int(h)] = bytes.fromhex(bh)
+                self.finalized[int(h)] = bytes.fromhex(bh)[::-1]
             self.slash_events = data.get("slash_events", [])
             self.confiscated_sats = int(
                 data.get("confiscated_sats", 0))
             for pk_h, v in data.get("rewards", {}).items():
                 try:
-                    self.rewards[bytes.fromhex(pk_h)] = int(v)
+                    self.rewards[bytes.fromhex(pk_h)[::-1]] = int(v)
                 except (ValueError, TypeError):
                     pass
             self.undistributed_sats = int(

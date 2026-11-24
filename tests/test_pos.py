@@ -890,5 +890,32 @@ class TestKeyRotation(PosFixture):
         self.assertNotIn(new_pub, self.pos.validators)
 
 
+class TestPosPersistence(unittest.TestCase):
+    """pos.json round-trip: hash_to_hex keys must decode back to the
+    same bytes (regression — bytes.fromhex alone left keys reversed,
+    creating ghost validators and inflating quorum after restart)."""
+
+    def test_save_load_roundtrip(self):
+        import tempfile
+        chain = fresh_chain()
+        val = WalletKey(22)
+        pub = crypto.serialize_pubkey(val.pubkey_point, True)
+        bh = b"\x42" * 32
+        with tempfile.TemporaryDirectory() as d:
+            p1 = pos.PosDB(constants.REGTEST, chain, d)
+            p1.validators[pub] = {"pkh": val.pubkey_hash, "active": True,
+                                  "registered": 7, "slashed": False,
+                                  "rotated_to": None, "bond_pkh": None}
+            p1.rewards[pub] = 12345
+            p1.finalized[50] = bh
+            p1._save()
+            p2 = pos.PosDB(constants.REGTEST, chain, d)
+            self.assertIn(pub, p2.validators)
+            self.assertEqual(p2.validators[pub]["registered"], 7)
+            self.assertEqual(p2.rewards.get(pub), 12345)
+            self.assertEqual(p2.finalized.get(50), bh)
+            self.assertEqual(len(p2.validators), 1)  # no ghost entries
+
+
 if __name__ == "__main__":
     unittest.main()
