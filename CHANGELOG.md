@@ -6,6 +6,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Phase 10 cont. — txindex spend value + API security report
+- `alpha/blockchain.py`: new `utxo_txout_lookup(block)` — resolves
+  prevouts to full `TxOut` (value + script_pubkey), incl. intra-block
+  outputs; `on_block_connected` hook now passes it as a 4th arg.
+- `alpha/txindex.py`: spend-side (`direction=-1`) rows record the actual
+  spent amount instead of 0; script-only lookups keep value=0 for
+  back-compat (old blocks/backfill).
+- `alpha/node.py`: hook lambda forwards `txout_lookup` to TxIndex.
+- `tests/test_txindex.py`: 3 tests — spend value, script-lookup
+  back-compat, reorg unapply. Suite: **162 tests**.
+- `API_SECURITY_REPORT.md`: auth model, sensitive-method ACL, RPC +
+  REST rate limits, mining/stratum abuse resistance, index layer,
+  honest residual risks.
+
 ### Spec-gap closure release (security-first)
 - **P2P eclipse/Sybil hardening (HIGH):** new `alpha/addrman.py` —
   /16 + group-diversity buckets, per-group caps, feeler connections,

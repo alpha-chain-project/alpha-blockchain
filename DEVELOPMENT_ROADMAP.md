@@ -99,9 +99,11 @@ next steps) and a `CHANGELOG.md` entry. **No mainnet until Phase 15 passes.**
 - WALLET_SECURITY_TEST_REPORT.md
 
 ## Phase 10 — Explorer, RPC & REST APIs — 🟡 Partial
-- txindex spend-side fix; O(1) lookups; method ACL tiers; rate limits
-- API docs generation; versioning; public endpoint hardening
-- API_SECURITY_REPORT.md
+- ✅ txindex spend-side fix (spent value via `utxo_txout_lookup`);
+  O(1) intra-block lookups; sensitive-method ACL + `--no-sensitive-rpc`;
+  RPC + REST rate limits; full public API guide (`website/api.html`)
+- ✅ API_SECURITY_REPORT.md
+- Remaining: versioning policy, public-endpoint hardening review
 
 ## Phase 11 — Multi-product ecosystem — 🟡 Partial
 - Products as hardened modules: Wallet, Explorer, Mining, Validator, DEX,

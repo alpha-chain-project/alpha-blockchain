@@ -36,7 +36,8 @@ class TxIndex:
         except Exception:
             return None
 
-    def apply_block(self, block, height: int, lookup=None):
+    def apply_block(self, block, height: int, lookup=None,
+                    txout_lookup=None):
         rows = []
         ts = block.header.timestamp
         for tx in block.txs:
@@ -45,16 +46,23 @@ class TxIndex:
                 a = self._addr(vout.script_pubkey)
                 if a:
                     rows.append((a, tid, height, 1, vout.value, ts))
-            if lookup is not None:
+            spend_lookup = txout_lookup or lookup
+            if spend_lookup is not None:
                 for txin in tx.vin:
                     if txin.is_coinbase():
                         continue
-                    spk = lookup(txin.prevout.key())
-                    if spk is None:
+                    prev = spend_lookup(txin.prevout.key())
+                    if prev is None:
                         continue
+                    # txout_lookup yields TxOut (value+spk); the plain
+                    # script lookup yields only script_pubkey bytes.
+                    if isinstance(prev, (bytes, bytearray)):
+                        spk, spent_val = bytes(prev), 0
+                    else:
+                        spk, spent_val = prev.script_pubkey, prev.value
                     a = self._addr(spk)
                     if a:
-                        rows.append((a, tid, height, -1, 0, ts))
+                        rows.append((a, tid, height, -1, spent_val, ts))
         if rows:
             self.db.executemany(
                 "INSERT OR IGNORE INTO addr_tx VALUES(?,?,?,?,?,?)", rows)

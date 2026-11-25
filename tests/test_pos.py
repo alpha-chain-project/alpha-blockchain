@@ -86,7 +86,8 @@ class PosFixture(unittest.TestCase):
         self.pos = pos.PosDB(self.PARAMS, self.chain)
         self.chain.posdb = self.pos   # consensus bond-seizure rule
         self.chain.on_block_connected = (
-            lambda b, e, lookup: self.pos.apply_block(b, e.height, lookup))
+            lambda b, e, lookup, _txo=None:
+                self.pos.apply_block(b, e.height, lookup))
         self.chain.on_block_disconnected = (
             lambda e: self.pos.unapply_block(e))
         self.chain.finality_guard = (
@@ -926,7 +927,7 @@ class TestPosPersistence(unittest.TestCase):
             p = pos.PosDB(constants.REGTEST, chain, d)
             chain.posdb = p
             chain.on_block_connected = (
-                lambda b, e, l: p.apply_block(b, e.height, l))
+                lambda b, e, l, _txo=None: p.apply_block(b, e.height, l))
             chain.on_block_disconnected = (
                 lambda e: p.unapply_block(e))
             chain.finality_guard = (
@@ -947,7 +948,7 @@ class TestPosPersistence(unittest.TestCase):
             p2 = pos.PosDB(constants.REGTEST, chain2, d)
             chain2.posdb = p2
             chain2.on_block_connected = (
-                lambda b, e, l: p2.apply_block(b, e.height, l))
+                lambda b, e, l, _txo=None: p2.apply_block(b, e.height, l))
             chain2.on_block_disconnected = (
                 lambda e: p2.unapply_block(e))
             chain2.finality_guard = (

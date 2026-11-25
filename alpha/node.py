@@ -77,7 +77,7 @@ class Node:
         self.chain.finality_guard = (
             lambda fork: self.pos.is_reorg_safe(fork.height))
         self.chain.on_block_connected = (
-            lambda b, e, lookup: (
+            lambda b, e, lookup, txout_lookup=None: (
                 self.identity.apply_block(b, e.height, lookup),
                 self.tokens.apply_block(b, e.height, lookup, self.identity),
                 self.dex.apply_block(b, e.height, self.tokens, lookup),
@@ -88,7 +88,8 @@ class Node:
                 self.escrow.apply_block(b, e.height, self.tokens, lookup),
                 self.staking.apply_block(b, e.height, lookup),
                 self.pos.apply_block(b, e.height, lookup),
-                self.txindex.apply_block(b, e.height, lookup)))
+                self.txindex.apply_block(b, e.height, lookup,
+                                         txout_lookup)))
         self.chain.on_block_disconnected = (
             lambda e: (
                 self.pos.unapply_block(e),

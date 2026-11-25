@@ -735,7 +735,8 @@ class Blockchain:
         # -- index hook (token layer etc.): runs while spent coins still exist
         if self.on_block_connected is not None:
             self.on_block_connected(block, entry,
-                                    self.utxo_script_lookup(block))
+                                    self.utxo_script_lookup(block),
+                                    self.utxo_txout_lookup(block))
 
         # -- apply to UTXO set --------------------------------------------------
         # `applied_spent` must contain ONLY coins that existed before this
@@ -912,6 +913,24 @@ class Blockchain:
                 for tx in block.txs:
                     if tx.txid() == key[0] and key[1] < len(tx.vout):
                         return tx.vout[key[1]].script_pubkey
+            return None
+        return lookup
+
+    def utxo_txout_lookup(self, block: Block | None = None):
+        """Return a lookup(prevout_key) -> TxOut for block indexing.
+
+        Same resolution as utxo_script_lookup but returns the full
+        TxOut (value + script_pubkey) so spend-side indexes can record
+        the spent amount, not just the sender address.
+        """
+        def lookup(key):
+            coin = self.utxo.get(key)
+            if coin is not None:
+                return coin.txout
+            if block is not None:
+                for tx in block.txs:
+                    if tx.txid() == key[0] and key[1] < len(tx.vout):
+                        return tx.vout[key[1]]
             return None
         return lookup
 
