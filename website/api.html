@@ -3,55 +3,165 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>API Reference — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain API reference: JSON-RPC methods and REST endpoints for stats, blocks, transactions, addresses, mining and wallet.">
-<link rel="canonical" href="/api.html">
+<meta name="description" content="Alpha Blockchain public API: REST endpoints and JSON-RPC methods for explorer data, mining, DEX market data, payments, identity and wallet — with examples.">
+<link rel="canonical" href="https://alphacoin.network/api.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="API Reference — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain API reference: JSON-RPC methods and REST endpoints for stats, blocks, transactions, addresses, mining and wallet.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:description" content="Alpha Blockchain public API: REST endpoints and JSON-RPC for explorer, mining, DEX, payments, identity — with examples.">
+<meta property="og:url" content="https://alphacoin.network/api.html">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="API Reference — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain API reference: JSON-RPC methods and REST endpoints for stats, blocks, transactions, addresses, mining and wallet."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha Blockchain public API reference with examples."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>API reference</h2>
-<p class="sub">Two surfaces: JSON-RPC on the node (<code>alphad</code>, port 18443,
-cookie auth) and the public REST API on <code>alphaweb</code> (<code>/api/*</code>).</p>
-<h3>REST endpoints (public)</h3>
+<p class="sub">Alpha exposes two API surfaces:
+<br><b>1. Public REST API</b> — <code>/api/*</code> on the explorer host. No auth,
+rate-limited per IP, read + broadcast only. Safe for wallets, exchanges,
+dashboards and bots.
+<br><b>2. Node JSON-RPC</b> — on <code>alphad</code> (default port 18443), HTTP Basic
+auth via the node's cookie file. Full node + wallet control for operators.</p>
+
+<h3>Quick start</h3>
+<div class="card"><pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># chain stats
+curl https://alphacoin.network/api/stats
+
+# address balance
+curl https://alphacoin.network/api/address/alpha1q…
+
+# broadcast a signed raw tx
+curl -X POST https://alphacoin.network/api/broadcast -d "hex=02000000…"
+
+# pool mining: fetch a work template
+curl "https://alphacoin.network/api/minework?address=alpha1q…&pool=1"</pre>
+<p style="margin-top:10px">All responses are JSON. Errors return
+<code>{"error": "…"}</code> with HTTP 4xx/5xx. Rate limits return HTTP 429 —
+back off and retry; limits are per-IP and per-route.</p></div>
+
+<h3 style="margin-top:36px">Explorer &amp; chain data</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
-<tr><td class="mono-s">GET /api/stats</td><td>Chain height, supply, difficulty, hashrate, mempool, peers</td></tr>
-<tr><td class="mono-s">GET /api/blocks?n=</td><td>Latest blocks</td></tr>
-<tr><td class="mono-s">GET /api/block/&lt;hash&gt;</td><td>Block detail + transactions</td></tr>
-<tr><td class="mono-s">GET /api/tx/&lt;txid&gt;</td><td>Transaction detail</td></tr>
-<tr><td class="mono-s">GET /api/txs?n=</td><td>Recent transactions</td></tr>
-<tr><td class="mono-s">GET /api/mempool</td><td>Mempool contents</td></tr>
-<tr><td class="mono-s">GET /api/address/&lt;addr&gt;</td><td>Address balance + history</td></tr>
-<tr><td class="mono-s">GET /api/balances?addrs=</td><td>Batch balances (comma-separated)</td></tr>
-<tr><td class="mono-s">GET /api/utxos/&lt;addr&gt;</td><td>Spendable UTXOs for an address</td></tr>
-<tr><td class="mono-s">GET /api/search?q=</td><td>Search block/tx/address</td></tr>
-<tr><td class="mono-s">GET /api/tokens</td><td>Token registry</td></tr>
-<tr><td class="mono-s">POST /api/broadcast</td><td>Broadcast raw tx hex (body: hex=…)</td></tr>
-<tr><td class="mono-s">POST /api/minework · /api/submitwork</td><td>Pool mining share interface</td></tr>
+<tr><td class="mono-s">GET /api/stats</td><td>Chain name, height, supply, difficulty, hashrate, mempool size, peer count</td></tr>
+<tr><td class="mono-s">GET /api/blocks?n=</td><td>Latest N blocks (default 20)</td></tr>
+<tr><td class="mono-s">GET /api/block/&lt;hash&gt;</td><td>Block header + full transaction list</td></tr>
+<tr><td class="mono-s">GET /api/tx/&lt;txid&gt;</td><td>Transaction detail (inputs, outputs, scripts)</td></tr>
+<tr><td class="mono-s">GET /api/txs?n=</td><td>Recent transactions across blocks</td></tr>
+<tr><td class="mono-s">GET /api/mempool</td><td>Pending (unconfirmed) transactions</td></tr>
+<tr><td class="mono-s">GET /api/search?q=</td><td>Universal search — accepts block hash, txid or address</td></tr>
+<tr><td class="mono-s">GET /api/peers</td><td>Connected peers + ban list + connection count</td></tr>
 </table></div>
-<h3 style="margin-top:32px">JSON-RPC highlights</h3>
+
+<h3 style="margin-top:32px">Addresses &amp; balances</h3>
 <div class="card tablecard"><table>
-<tr><th>Method</th><th>Description</th></tr>
-<tr><td class="mono-s">getblockchaininfo · getblockcount · getblockhash</td><td>Chain state</td></tr>
-<tr><td class="mono-s">getblock · getrawtransaction · gettxout</td><td>Chain data</td></tr>
-<tr><td class="mono-s">getblocktemplate · submitblock · generatetoaddress</td><td>Mining</td></tr>
-<tr><td class="mono-s">getwork · submitwork</td><td>Pool share protocol</td></tr>
-<tr><td class="mono-s">sendrawtransaction · createrawtransaction · signrawtransaction</td><td>Transactions</td></tr>
-<tr><td class="mono-s">listunspent · sendtoaddress · getnewaddress</td><td>Wallet (auth required)</td></tr>
-<tr><td class="mono-s">encryptwallet · walletpassphrase · dumpprivkey</td><td>Wallet security (auth required)</td></tr>
+<tr><th>Endpoint</th><th>Description</th></tr>
+<tr><td class="mono-s">GET /api/address/&lt;addr&gt;</td><td>Balance, confirmed/unconfirmed, transaction history, UTXOs</td></tr>
+<tr><td class="mono-s">GET /api/utxos/&lt;addr&gt;</td><td>Spendable UTXOs — build transactions without running a node</td></tr>
+<tr><td class="mono-s">GET /api/balances?addrs=a,b,c</td><td>Batch balances for up to ~50 addresses (comma-separated)</td></tr>
+<tr><td class="mono-s">POST /api/broadcast</td><td>Broadcast a signed raw transaction. Body: <code>hex=&lt;rawtx&gt;</code>. Returns txid or validation error</td></tr>
 </table></div>
-<div class="note"><b>Auth:</b> node RPC requires HTTP Basic auth (cookie file in the node
-datadir). The public <code>/api/*</code> surface is rate-limited and exposes only
-read/broadcast endpoints — wallet and admin methods are never exposed publicly.
-Full method list: <code>alpha/rpc.py</code>.</div>
+<p class="sub" style="margin-top:12px">Address formats: <code>alpha1…</code> mainnet,
+<code>alphat1…</code> testnet, <code>alphart1…</code> regtest. Legacy
+<code>alphaq…</code> P2PKH and <code>alpha1…</code> bech32-style segwit/taproot
+outputs are all supported.</p>
+
+<h3 style="margin-top:32px">Mining</h3>
+<div class="card tablecard"><table>
+<tr><th>Endpoint</th><th>Description</th></tr>
+<tr><td class="mono-s">GET /api/minework?address=&lt;addr&gt;&amp;pool=0|1</td><td>Block template for external miners. Returns <code>workid, data (76-byte header hex), target, height, reward</code>. Rate-limited: 1 template / 5s per address</td></tr>
+<tr><td class="mono-s">GET /api/submitwork?workid=&lt;id&gt;&amp;nonce=&lt;n&gt;</td><td>Submit one nonce, or batch via <code>&amp;nonces=n1,n2,…</code> (max 500). Server re-hashes every nonce — only real solutions count</td></tr>
+<tr><td class="mono-s">GET /api/poolinfo?address=&lt;addr&gt;</td><td>Pool share/credit status for a miner address</td></tr>
+</table></div>
+<p class="sub" style="margin-top:12px">Pool mode (<code>pool=1</code>): coinbase pays the pool
+address; nonces meeting <code>pool_target</code> are credited as shares and the
+block reward is distributed pro-rata. Reference clients:
+<code>mine_alpha.py</code> (solo), <code>pool_miner.py</code> (getwork),
+<code>stratum_miner.py</code> (stratum), and the in-browser miner on
+<a href="mining.html">the mining page</a>. All support <code>--threads N</code>
+CPU control.</p>
+
+<h3 style="margin-top:32px">Market data (DEX &amp; AMM)</h3>
+<div class="card tablecard"><table>
+<tr><th>Endpoint</th><th>Description</th></tr>
+<tr><td class="mono-s">GET /api/markets</td><td>All markets with price, volume, liquidity</td></tr>
+<tr><td class="mono-s">GET /api/trades?market=&lt;id&gt;&amp;limit=</td><td>Recent trades for a market</td></tr>
+<tr><td class="mono-s">GET /api/ohlcv?market=&lt;id&gt;&amp;interval=…</td><td>OHLCV candles (1m/5m/15m/1h/4h/1d)</td></tr>
+<tr><td class="mono-s">GET /api/tokens</td><td>Token registry — all issued Alpha tokens</td></tr>
+<tr><td class="mono-s">GET /api/token/&lt;id&gt;</td><td>Token detail: supply, holders, metadata</td></tr>
+<tr><td class="mono-s">GET /api/dexorders?market=</td><td>Open order-book orders</td></tr>
+<tr><td class="mono-s">GET /api/pools</td><td>AMM pool states (reserves, prices)</td></tr>
+</table></div>
+
+<h3 style="margin-top:32px">Payments &amp; merchant tools</h3>
+<div class="card tablecard"><table>
+<tr><th>Endpoint</th><th>Description</th></tr>
+<tr><td class="mono-s">GET /api/invoices</td><td>List payment invoices</td></tr>
+<tr><td class="mono-s">GET /api/invoice/&lt;id&gt;</td><td>Invoice status — amount, payer, confirmations, escrow state</td></tr>
+<tr><td class="mono-s">GET /api/escrows</td><td>Escrow agreements (open/funded/released/disputed)</td></tr>
+<tr><td class="mono-s">GET /api/loans</td><td>Loan positions (open/funded/repaid/seized)</td></tr>
+<tr><td class="mono-s">GET /api/stakes · /api/stakeinfo</td><td>Staking positions and parameters</td></tr>
+<tr><td class="mono-s">POST /api/support</td><td>Submit a support request / contact message</td></tr>
+</table></div>
+
+<h3 style="margin-top:32px">Identity, NFTs &amp; business layer</h3>
+<div class="card tablecard"><table>
+<tr><th>Endpoint</th><th>Description</th></tr>
+<tr><td class="mono-s">GET /api/identity/&lt;id&gt; · /api/kyc/&lt;id&gt;</td><td>Identity profile + KYC credential status</td></tr>
+<tr><td class="mono-s">GET /api/nfts · /api/nftorders</td><td>NFT registry + marketplace orders</td></tr>
+<tr><td class="mono-s">GET /api/domains · /api/domain/&lt;name&gt;</td><td>Alpha name-service domains and resolution</td></tr>
+<tr><td class="mono-s">GET /api/businesses · /api/business/&lt;id&gt;</td><td>Registered businesses + public info</td></tr>
+<tr><td class="mono-s">GET /api/certs · /api/cert/&lt;id&gt;</td><td>Certificates (supply/provenance) + verification</td></tr>
+<tr><td class="mono-s">GET /api/items · /api/item/&lt;id&gt;</td><td>Physical items registered on-chain</td></tr>
+<tr><td class="mono-s">GET /api/feeds · /api/feedhist/&lt;id&gt;</td><td>Oracle price feeds + history</td></tr>
+<tr><td class="mono-s">GET /api/agents · /api/receipts</td><td>Registered agents + payment receipts</td></tr>
+<tr><td class="mono-s">GET /api/retirements</td><td>RWA retirement certificates</td></tr>
+<tr><td class="mono-s">GET /api/games?game=</td><td>Game achievement records</td></tr>
+</table></div>
+
+<h3 style="margin-top:36px">Node JSON-RPC (operator, auth required)</h3>
+<p class="sub">HTTP POST to <code>http://&lt;node&gt;:18443/</code> with
+<code>Authorization: Basic &lt;base64(user:pass)&gt;</code> — credentials come from
+the node's <code>.cookie</code> file in its datadir. Example:</p>
+<div class="card"><pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">curl -u __cookie__ http://127.0.0.1:18443/ \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getblockchaininfo","params":[]}'</pre>
+<p style="margin-top:10px">Or use the CLI: <code>python alpha_cli.py --chain main
+--rpcport 18443 --datadir ./data-mainnet &lt;method&gt; [args…]</code></p></div>
+
+<h3 style="margin-top:32px">RPC method groups</h3>
+<div class="card tablecard"><table>
+<tr><th>Group</th><th>Methods</th></tr>
+<tr><td><b>Chain</b></td><td class="mono-s">getblockchaininfo getblockcount getbestblockhash getblockhash getblockheader getblock getblockstats getchaintips getblockfilter gettxoutproof verifytxoutproof scantxoutset gettxout estimatesmartfee getmininginfo uptime getnetworkinfo getnetworkhashps getconnectioncount getpeerinfo getbanlist addnode stop</td></tr>
+<tr><td><b>Mempool</b></td><td class="mono-s">getrawmempool getmempoolinfo getmempoolentry listtransactions addresshistory</td></tr>
+<tr><td><b>Transactions</b></td><td class="mono-s">getrawtransaction decoderawtransaction sendrawtransaction createrawtransaction signrawtransaction signrawtransactionwithwallet combinepsbt finalizepsbt decodepsbt getdescriptorinfo deriveaddresses createpsbt walletcreatefundedpsbt walletprocesspsbt decodescript</td></tr>
+<tr><td><b>Wallet</b></td><td class="mono-s">getnewaddress getaddresses getbalance listunspent sendtoaddress sendmany getreceivedbyaddress listreceivedbyaddress validateaddress getwalletinfo importprivkey importmnemonic dumpmnemonic dumpprivkey encryptwallet walletpassphrase walletpassphrasechange walletlock signmessage verifymessage</td></tr>
+<tr><td><b>Mining</b></td><td class="mono-s">generatetoaddress generate getwork submitwork getblocktemplate submitblock getmininginfo poolinfo setpooladdress</td></tr>
+<tr><td><b>Tokens &amp; DEX</b></td><td class="mono-s">createtoken sendtoken minttoken burntoken listtokens gettokeninfo gettokenbalance listtokenbalances gettokenholders dexsell dexfill dexswap dexcancel dexorders dexmarkets dextrades dexohlcv ammcreate ammadd ammremove ammswap ammpools ammquote</td></tr>
+<tr><td><b>Identity</b></td><td class="mono-s">registeridentity issuecredential revokecredential resolveidentity updateidentity alphaidchallenge verifycredential</td></tr>
+<tr><td><b>RWA / NFTs</b></td><td class="mono-s">createrwatoken rwaclawback rwaretire rwadistribute rwabacking retirementcerts mintnft transfernft burnnft listnfts nftsell nftbuy nftorders</td></tr>
+<tr><td><b>Names</b></td><td class="mono-s">registerdomain setdomainaddress transferdomain resolvedomain listdomains</td></tr>
+<tr><td><b>Games / Oracle / Agents</b></td><td class="mono-s">gameachieve gamerecords oraclecreate oraclepublish oraclefeeds oraclelatest oraclehistory agentregister listagents agentreceipt paymentreceipts</td></tr>
+<tr><td><b>Commerce</b></td><td class="mono-s">registeritem supplyevent itemhistory listitems issuecertificate verifycertificate revokecertificate listcertificates registerbusiness updatebusiness listbusinesses businessinfo claimfaucet</td></tr>
+<tr><td><b>DeFi</b></td><td class="mono-s">escrowopen escrowrelease escrowdispute escrowclaim escrowrefund listescrows loanopen loanfund loanrepay loanseize listloans createinvoice getinvoice payinvoice listinvoices kycstatus</td></tr>
+<tr><td><b>PoS</b></td><td class="mono-s">posinfo posvalidators posvotes posfinality posevidence posregister posbond posvote</td></tr>
+</table></div>
+
+<h3 style="margin-top:32px">Address &amp; tx formats</h3>
+<div class="card"><ul>
+<li><b>Addresses</b> — bech32-style: HRP <code>alpha</code>/<code>alphat</code>/<code>alphart</code> + witness version + 20-byte hash. Legacy P2PKH uses <code>alphaq…</code>.</li>
+<li><b>Transactions</b> — standard serialization; <code>decoderawtransaction</code> shows vin/vout/scripts. OP_RETURN used for token/DEX/NFT ops.</li>
+<li><b>Signing</b> — legacy + segwit v0 + taproot (Schnorr) supported; BIP32 HD wallets, BIP39 mnemonics, PSBT workflows.</li>
+</ul></div>
+
+<div class="note"><b>Security notes:</b> the public REST API never exposes wallet or
+admin methods — those require node RPC auth. Broadcast endpoint validates every
+transaction fully before accepting. Mining endpoints verify every submitted
+nonce server-side; fake hashrate earns nothing. For production integrations,
+cache <code>/api/stats</code> and use <code>/api/balances</code> for batch lookups
+to stay well under rate limits.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('api');footer();</script>

@@ -26,14 +26,23 @@ can never claim more than the protocol allows.</p>
     <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python mine_alpha.py --address alpha1…
 # or via RPC:
 generatetoaddress 1 alpha1…</pre>
-    <p style="margin-top:10px">You keep 100% of subsidy + fees.</p></div>
+    <p style="margin-top:10px">You keep 100% of subsidy + fees.</p>
+    <p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = auto,
+    ~75% of cores so your PC stays responsive). Each thread grinds a unique
+    coinbase extranonce — no duplicate work.</p></div>
   <div class="card"><h3>🏊 Pool mining (getwork)</h3>
     <p>The node exposes <code>getwork</code>/<code>submitwork</code> JSON-RPC.
     External miners submit shares; the pool validates every share independently
-    before crediting payouts.</p></div>
+    before crediting payouts.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python pool_miner.py --address alpha1… --threads 4</pre>
+    <p><b>CPU control:</b> <code>--threads N</code> (default auto ~75% of cores),
+    <code>--batch N</code> nonces per submit.</p></div>
   <div class="card"><h3>📡 Stratum mining</h3>
     <p>TCP stratum server (<code>--stratum</code>) for standard mining software.
-    Per-session extranonce, vardiff and rate-limited submits.</p></div>
+    Per-session extranonce, vardiff and rate-limited submits.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python stratum_miner.py --host &lt;node&gt; --port 8335 \
+    --address alpha1… --threads 8</pre>
+    <p><b>CPU control:</b> <code>--threads N</code> (default 4).</p></div>
   <div class="card"><h3>🌐 Browser mining</h3>
     <p>Mine directly in this tab — SHA-256d in JavaScript via
     <code>getwork</code>/<code>submitwork</code>. No install, no account;
@@ -87,6 +96,12 @@ generatetoaddress 1 alpha1…</pre>
       <li>Timestamp/difficulty manipulation is consensus-checked</li>
     </ul></div>
 </div>
+<div class="note"><b>Choosing threads:</b> every miner defaults to ~75% of your
+CPU cores (browser miner defaults to 4 threads, adjustable 1–8/all). Mining is
+CPU-only proof-of-work — more threads = more hashes/sec linearly until you
+saturate cores. Leave headroom if you use the machine for other work; on a
+dedicated box you can use all cores. GPU mining is not used — the PoW is
+SHA-256d, same class as early Bitcoin CPU mining.</div>
 <div class="note"><b>Testnet:</b> mine on regtest/testnet today. Mainnet parameters are set;
 launch waits for the security program (Phases 5, 13, 15).</div>
 </div></section>
