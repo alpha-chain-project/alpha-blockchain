@@ -1,15 +1,24 @@
 """Stratum mining protocol server — the interface real miners/ASICs use.
 
-Solo-mining mode (no pool accounting): each connection authorizes with an
-ALPHA payout address; the node serves block templates as mining.notify jobs
-and accepts mined shares via mining.submit — same wire protocol as
-Slushpool/ckpool, so standard stratum miners can connect directly.
+Two modes per connection (chosen at mining.authorize):
+
+  solo  — username is the ALPHA payout address. The node serves block
+          templates as mining.notify jobs; a submitted nonce that meets
+          the block target is submitted as a full block paying 100% of
+          the reward to that address.
+
+  pool  — username is "<address>@pool". The coinbase pays the pool
+          payout address; nonces meeting the (vardiff-adjusted) share
+          target are credited pro-rata via node.pool, and a block win
+          distributes the reward automatically. vardiff targets ~1
+          share / 5 s per session and is pushed via mining.set_difficulty.
 
 Wire format: newline-delimited JSON over TCP.
   mining.subscribe / mining.extranonce.subscribe / mining.authorize /
-  mining.notify (server->client) / mining.submit
+  mining.notify (server->client) / mining.submit / mining.set_difficulty
 """
 
+import hashlib
 import hmac
 import json
 import os
@@ -25,6 +34,18 @@ from .utils import (BytesReader, compact_to_target, hash_to_hex, now,
                     ser_compact_size)
 
 STRATUM_PORT = 8335
+
+# vardiff tuning: aim ~1 share per VARDIFF_TARGET_SECS per session;
+# adjust at most x4 per VARDIFF_INTERVAL, share mult bounded [1, 2^40]
+VARDIFF_INTERVAL = 30.0
+VARDIFF_TARGET_SECS = 5.0
+SHARE_MULT_MAX = 1 << 40
+SHARE_TARGET_CAP = 1 << 255     # never exceed 2^255 (matches pool cap)
+DIFF1_TARGET = 1 << 224         # stratum difficulty-1 reference
+
+
+def _dsha(b: bytes) -> bytes:
+    return hashlib.sha256(hashlib.sha256(b).digest()).digest()
 
 
 def _load_secret(data_dir: str | None) -> str:
@@ -86,6 +107,13 @@ class StratumSession:
         self.secret = secret
         self.sid = None                # extranonce1 (4 bytes)
         self.payout_spk = None
+        self.pool_mode = False         # "<addr>@pool" at authorize
+        self.credit_addr = None        # miner address for share credit
+        self.share_mult = 1_000_000    # share_target = block_target * mult
+        self.share_target = 0
+        self.cur_block_target = 0
+        self._vd_last = time.time()
+        self._vd_count = 0
         self.jobs = {}                 # job_id -> job dict
         self.job_seq = 0
         self.buf = b""
@@ -119,7 +147,14 @@ class StratumSession:
         need_w = any(e.tx.has_witness()
                      for e in self.node.mempool.txs.values())
         reserved = _secrets.token_bytes(32) if need_w else None
-        blk = self.node.get_block_template(self.payout_spk,
+        # pool mode: coinbase pays the pool payout address; the miner's
+        # own address is only used for share credit
+        if self.pool_mode:
+            tp = script.script_for_address(
+                self.node.pool.payout_address(), self.node.params)
+        else:
+            tp = self.payout_spk
+        blk = self.node.get_block_template(tp,
                                            extra_data=b"/S/" + extra,
                                            reserved=reserved)
         # fees = coinbase reward - subsidy (vout[0] carries reward+fees)
@@ -143,9 +178,18 @@ class StratumSession:
             "bits": blk.header.bits, "height": height,
             "txids": txids, "payout_spk": self.payout_spk,
             "height_num": height, "subsidy": subsidy, "fees": fees,
+            "reward_sats": blk.txs[0].total_output_value(),
+            "block_target": compact_to_target(blk.header.bits),
+            "credit_addr": self.credit_addr,
             "reserved": reserved, "need_witness": need_w,
             "ts": max(now(), tip.median_time_past() + 1),
         }
+        self.cur_block_target = compact_to_target(blk.header.bits)
+        if self.pool_mode:
+            self.share_target = min(
+                self.cur_block_target * self.share_mult,
+                SHARE_TARGET_CAP)
+            self._push_diff()
         if len(self.jobs) > 16:
             self.jobs.pop(next(iter(self.jobs)))
         branch = _merkle_branch([cb.txid()] + txids)
@@ -153,6 +197,40 @@ class StratumSession:
                    "%08x" % blk.header.version, "%08x" % blk.header.bits,
                    "%08x" % self.jobs[jid]["ts"], True])
         return jid
+
+    # -- vardiff -------------------------------------------------------------
+    def _push_diff(self):
+        """Advertise the current share target as a stratum difficulty."""
+        if not self.share_target:
+            return
+        diff = DIFF1_TARGET / self.share_target
+        self.send({"id": None, "method": "mining.set_difficulty",
+                   "params": [diff]})
+
+    def _vardiff(self):
+        """Adjust share_mult toward ~1 share / VARDIFF_TARGET_SECS."""
+        now_t = time.time()
+        elapsed = max(1.0, now_t - self._vd_last)
+        shares = self._vd_count
+        self._vd_last, self._vd_count = now_t, 0
+        rate = shares / elapsed
+        target_rate = 1.0 / VARDIFF_TARGET_SECS
+        if rate <= 0:
+            new_mult = self.share_mult * 4        # too quiet -> easier
+        else:
+            new_mult = int(self.share_mult * target_rate / rate)
+        # clamp step to x4 either direction per interval
+        new_mult = max(1, min(new_mult, SHARE_MULT_MAX))
+        new_mult = max(max(1, self.share_mult // 4),
+                       min(new_mult, self.share_mult * 4))
+        if new_mult == self.share_mult:
+            return
+        self.share_mult = new_mult
+        if self.cur_block_target:
+            self.share_target = min(
+                self.cur_block_target * self.share_mult,
+                SHARE_TARGET_CAP)
+            self._push_diff()
 
     # -- submit -----------------------------------------------------------
     def _submit(self, params):
@@ -185,12 +263,26 @@ class StratumSession:
                 version=job["version"], prev_hash=job["prev"], merkle=root,
                 timestamp=int(ntimeh, 16), bits=job["bits"],
                 nonce=int(nonceh, 16))
-            if not hdr.check_pow(self.node.params.pow_limit_bits):
-                self.send({"id": None, "result": False, "error": None})
+            digest = int.from_bytes(_dsha(hdr.serialize()), "little")
+            stale = job["prev"] != self.node.chain.tip.hash
+            if digest <= job["block_target"]:
+                # full block solution
+                block = Block(hdr, [cb] + job["txs"])
+                self.node.submit_block(block)
+                # pool mode: pay shares only if this block became the tip
+                if self.pool_mode \
+                        and self.node.chain.tip.hash == block.hash():
+                    self.node.pool.on_block(self.node.chain.height,
+                                            job["reward_sats"])
+                self.send({"id": None, "result": True, "error": None})
                 return
-            block = Block(hdr, [cb] + job["txs"])
-            self.node.submit_block(block)
-            self.send({"id": None, "result": True, "error": None})
+            if self.pool_mode and not stale \
+                    and digest <= self.share_target:
+                self.node.pool.add_share(job["credit_addr"])
+                self._vd_count += 1
+                self.send({"id": None, "result": True, "error": None})
+                return
+            self.send({"id": None, "result": False, "error": None})
         except Exception as e:
             self.send({"id": None, "result": False,
                        "error": {"code": 22, "message": str(e)[:120]}})
@@ -231,6 +323,10 @@ class StratumSession:
             if self.payout_spk and (h != tip_h or m != mem_n):
                 tip_h, mem_n = h, m
                 self._build_job()
+            # vardiff: periodically retune the share target (pool mode)
+            if self.pool_mode and self.payout_spk \
+                    and time.time() - self._vd_last >= VARDIFF_INTERVAL:
+                self._vardiff()
 
     def _handle(self, req):
         mid, method, params = req.get("id"), req.get("method"), \
@@ -243,6 +339,11 @@ class StratumSession:
         elif method == "mining.authorize":
             user = params[0] if params else ""
             password = params[1] if len(params) > 1 else ""
+            # "<address>@pool" opts into pool-share mode; bare address = solo
+            pool_mode = False
+            if "@" in user:
+                user, suf = user.rsplit("@", 1)
+                pool_mode = (suf == "pool")
             # constant-time secret check — without it anyone could attach
             # ASICs to a public stratum port and take all the blocks
             if not self.secret or not hmac.compare_digest(
@@ -256,6 +357,12 @@ class StratumSession:
                 return
             first = self.payout_spk is None
             self.payout_spk = spk
+            self.pool_mode = pool_mode
+            self.credit_addr = user
+            if pool_mode:
+                self.share_target = min(
+                    self.cur_block_target * self.share_mult,
+                    SHARE_TARGET_CAP) if self.cur_block_target else 0
             self.reply(mid, True)
             # build a job only on the first authorize — re-authorize must
             # not let a client force template rebuilds (CPU DoS)

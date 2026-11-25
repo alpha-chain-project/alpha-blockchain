@@ -40,8 +40,19 @@ generatetoaddress 1 alpha1…</pre>
   <div class="card"><h3>📡 Stratum mining</h3>
     <p>TCP stratum server (<code>--stratum</code>) for standard mining software.
     Per-session extranonce, vardiff and rate-limited submits.</p>
-    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python stratum_miner.py --host &lt;node&gt; --port 8335 \
-    --address alpha1… --threads 8</pre>
+    <p><b>Solo mode</b> (default): authorize with your payout address —
+    block wins pay you 100%.</p>
+    <p><b>Pool mode</b>: authorize as <code>&lt;address&gt;@pool</code> —
+    shares earn pro-rata rewards, coinbase pays the pool, and the server
+    pushes <code>mining.set_difficulty</code> as vardiff retunes your share
+    target (~1 share / 5s per session, adjusted every 30s).</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px"># solo
+python stratum_miner.py --host &lt;node&gt; --port 8335 \
+    --address alpha1… --threads 8
+
+# pool shares
+python stratum_miner.py --host &lt;node&gt; --port 8335 \
+    --address alpha1… --pool --threads 8</pre>
     <p><b>CPU control:</b> <code>--threads N</code> (default 4).</p></div>
   <div class="card"><h3>🌐 Browser mining</h3>
     <p>Mine directly in this tab — SHA-256d in JavaScript via

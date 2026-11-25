@@ -28,9 +28,11 @@ def dsha(b: bytes) -> bytes:
 
 
 class StratumMiner:
-    def __init__(self, host, port, address, threads, password=""):
+    def __init__(self, host, port, address, threads, password="",
+                 pool=False):
         self.host, self.port, self.address = host, port, address
         self.password = password
+        self.pool = pool
         self.nthreads = threads
         self.sock = None
         self.job = None              # latest notify
@@ -39,6 +41,8 @@ class StratumMiner:
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.blocks_found = 0
+        self.shares_found = 0
+        self.share_diff = 0.0        # from mining.set_difficulty
 
     # -- wire ------------------------------------------------------------
     def connect(self):
@@ -49,7 +53,8 @@ class StratumMiner:
         self._send({"id": 2, "method": "mining.extranonce.subscribe",
                     "params": []})
         self._send({"id": 3, "method": "mining.authorize",
-                    "params": [self.address, self.password]})
+                    "params": [self.address + ("@pool" if self.pool else ""),
+                               self.password]})
         threading.Thread(target=self._reader, daemon=True).start()
 
     def _send(self, obj):
@@ -89,6 +94,13 @@ class StratumMiner:
             return
         # replies: dicts
         if isinstance(msg, dict):
+            # vardiff push: mining.set_difficulty
+            if msg.get("method") == "mining.set_difficulty":
+                try:
+                    self.share_diff = float(msg["params"][0])
+                except Exception:
+                    pass
+                return
             res = msg.get("result")
             if msg.get("id") == 3:
                 print("authorize:", "OK" if res else "FAILED")
@@ -117,8 +129,23 @@ class StratumMiner:
         return (struct.pack("<i", job["version"]) + prev + root
                 + struct.pack("<II", job["ntime"], job["bits"]))
 
+    # DIFF1_TARGET must match alpha/stratum.py — used to convert the
+    # server's mining.set_difficulty float back into a share target int
+    DIFF1 = 1 << 224
+
+    def _share_target(self):
+        """Current pool share target as int, or None in solo mode."""
+        if not self.pool:
+            return None
+        with self.lock:
+            d = self.share_diff
+        if d <= 0:
+            return None
+        return int(self.DIFF1 / d)
+
     def _worker(self, tid):
         target = None
+        share_target = None
         prefix = None
         jid = None
         n = tid
@@ -133,15 +160,22 @@ class StratumMiner:
                 prefix = self._header_prefix(job)
                 target = compact_to_target(job["bits"])
                 n = tid
+            share_target = self._share_target()
             buf = bytearray(prefix + b"\x00\x00\x00\x00")  # 80 bytes total
             while n < 0x100000000 and not self.stop.is_set():
                 buf[76] = n & 0xFF
                 buf[77] = (n >> 8) & 0xFF
                 buf[78] = (n >> 16) & 0xFF
                 buf[79] = (n >> 24) & 0xFF
-                if int.from_bytes(dsha(bytes(buf)), "little") <= target:
+                dv = int.from_bytes(dsha(bytes(buf)), "little")
+                if dv <= target:
                     self._submit(jid, n)
                     break
+                if share_target is not None and dv <= share_target:
+                    self._submit(jid, n)
+                    self.shares_found += 1
+                    if self.shares_found % 50 == 0:
+                        print(f"shares: {self.shares_found}")
                 n += self.nthreads
             # nonce space done for this job — wait for next notify
             time.sleep(0.05)
@@ -185,10 +219,14 @@ def main():
         "ALPHA_STRATUM_PASSWORD", ""),
         help="stratum secret (or set ALPHA_STRATUM_PASSWORD)")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--pool", action="store_true",
+                    help="pool mode: shares earn pro-rata block rewards "
+                         "(username sent as <address>@pool)")
     a = ap.parse_args()
     if not a.password:
         print("warning: no stratum password — server may reject authorize")
-    StratumMiner(a.host, a.port, a.address, a.threads, a.password).run()
+    StratumMiner(a.host, a.port, a.address, a.threads, a.password,
+                 pool=a.pool).run()
 
 
 if __name__ == "__main__":
