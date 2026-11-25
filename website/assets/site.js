@@ -86,6 +86,17 @@ function nav(active) {
   api('stats').then(s => {
     const c = el('netchip');
     if (c) c.textContent = `● ${s.chain} · ${fmt(s.height)} blocks`;
+    // test networks must be unmistakable — coins have no value
+    if (s.chain && s.chain !== 'main') {
+      const b = document.createElement('div');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;' +
+        'background:#7a4a00;color:#fff;text-align:center;font:600 13px/1.4 ' +
+        'system-ui;padding:8px 12px';
+      b.textContent = `TEST NETWORK (${s.chain}) — coins shown here have ` +
+        `NO value. Mainnet launches after the security audit.`;
+      document.body.prepend(b);
+      document.body.style.paddingTop = '34px';
+    }
   }).catch(() => { const c = el('netchip'); if (c) c.textContent = 'node offline'; });
 }
 
@@ -124,6 +135,8 @@ async function loadStats(targetId) {
       <div class="stat"><div class="k">Peers</div><b>${fmt(s.connections)}</b></div>
       <div class="stat"><div class="k">Network</div><b>${s.chain}</b></div>`;
   } catch (e) {
-    el(targetId).innerHTML = '<div class="note">node offline — start alphad then alphaweb</div>';
+    el(targetId).innerHTML = '<div class="note">Network data unavailable — ' +
+      'Alpha mainnet is in pre-launch (security audit phase). ' +
+      'Test networks are clearly marked when online.</div>';
   }
 }
