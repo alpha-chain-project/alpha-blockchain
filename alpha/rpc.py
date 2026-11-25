@@ -2324,11 +2324,34 @@ class RPCMethods:
         return {"payout": address}
 
     # -- getblocktemplate / submitblock (Bitcoin's real mining protocol) --------
+    # GBT longpoll: hold the request until the work state changes
+    # (new tip or mempool change) or the timeout expires — same idea as
+    # Bitcoin Core's longpollid so miners stop hashing stale templates.
+    _LONGPOLL_TIMEOUT = 60.0
+
     def getblocktemplate(self, params=None):
         """Bitcoin-style block template. The miner builds their own coinbase
         (their payout address) and submits the assembled block via submitblock.
+        Accepts {"rules": ["longpoll"], "longpollid": "..."} — the call then
+        blocks until tip/mempool state changes or ~60s elapse.
         """
-        import secrets as _sec
+        import secrets as _sec, time as _t
+        longpoll = False
+        longpollid = None
+        if isinstance(params, dict):
+            rules = params.get("rules") or []
+            longpoll = ("longpoll" in rules) or bool(params.get("longpoll"))
+            longpollid = params.get("longpollid")
+        if longpoll:
+            def _sig():
+                tip = self.node.chain.tip
+                return (tip.hash, tip.height, len(self.node.mempool.txs))
+            sig0 = _sig()
+            deadline = _t.time() + self._LONGPOLL_TIMEOUT
+            while _t.time() < deadline and not self.node.stopped:
+                _t.sleep(0.5)
+                if _sig() != sig0:
+                    break
         payout = self.node.wallet.new_address("bech32")
         reserved = _sec.token_bytes(32)
         blk = self.node.get_block_template(
@@ -2368,11 +2391,14 @@ class RPCMethods:
             "curtime": now(),
             "bits": "%08x" % blk.header.bits,
             "height": height,
-            "capabilities": ["proposal"],
+            "capabilities": (["proposal", "longpoll"] if longpoll
+                             else ["proposal"]),
             "subsidy": coins(subsidy_sats),
             "fees": coins(max(0, coinbase_sats - subsidy_sats)),
             "coinbasevalue": coins(coinbase_sats),
         }
+        if longpoll:
+            resp["longpollid"] = longpollid or _sec.token_hex(8)
         if any(tx.has_witness() for tx in blk.txs[1:]):
             resp["rules"] = ["segwit"]
         return resp

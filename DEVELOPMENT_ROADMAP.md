@@ -43,7 +43,10 @@ next steps) and a `CHANGELOG.md` entry. **No mainnet until Phase 15 passes.**
 - ✅ Mining adversarial coverage: bad-PoW/coinbase/reorg tests
   (`test_adversarial.py`), pool pro-rata/journal/reorg tests,
   stratum auth/pool/vardiff tests (11). Report: MINING_SECURITY_REPORT.md
-- Remaining: GBT longpoll (nice-to-have; `proposal` capability advertised)
+- ✅ GBT `proposal` + **`longpoll`**: `getblocktemplate` accepts
+  `{"rules":["longpoll"],"longpollid":…}` and holds ~60s until tip/mempool
+  changes — miners stop hashing stale templates (verified: returns ~1.5s
+  after a new block, echoes longpollid)
 
 ## Phase 6 — PoS validator & staking security
 - ✅ v1 landed (`alpha/pos.py`, 2026-11-24): OP_RETURN validator registry,
