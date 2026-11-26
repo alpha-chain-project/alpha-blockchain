@@ -67,6 +67,9 @@ _RL_RULES = {
     "invoice": (60, 60),
     "peers": (30, 60),
 }
+# catch-all for routes without a specific rule — every /api/* call proxies
+# an RPC to the node, so nothing may be unlimited (anti-DoS)
+_RL_DEFAULT = (120, 60)
 
 # public testnet faucet — fixed small amount, one claim per address per
 # FAUCET_COOLDOWN seconds, persisted so restarts don't reset it
@@ -329,22 +332,24 @@ def make_handler(api: API):
                 self.send_error(404)
 
         def _client_ip(self) -> str:
-            # behind nginx: real IP comes in X-Forwarded-For
+            # behind nginx: real IP comes in X-Forwarded-For — but only
+            # trust it when the direct peer is a local reverse proxy;
+            # a remote client could otherwise spoof it to bypass limits
+            peer = self.client_address[0]
             xff = self.headers.get("X-Forwarded-For", "")
-            if xff:
+            if xff and peer in ("127.0.0.1", "::1"):
                 return xff.split(",")[0].strip()[:64]
-            return self.client_address[0]
+            return peer
 
         def _api(self, path, qs):
             route = path[5:].strip("/")
             rule = _RL_RULES.get(route) or \
-                _RL_RULES.get(route.split("/", 1)[0])
-            if rule is not None:
-                ip = self._client_ip()
-                limit, window = rule
-                if not _RL.allow(f"{route}:{ip}", limit, window):
-                    self._json({"error": "rate limited — slow down"}, 429)
-                    return
+                _RL_RULES.get(route.split("/", 1)[0]) or _RL_DEFAULT
+            ip = self._client_ip()
+            limit, window = rule
+            if not _RL.allow(f"{route}:{ip}", limit, window):
+                self._json({"error": "rate limited — slow down"}, 429)
+                return
             try:
                 if route == "stats":
                     out = api.stats()

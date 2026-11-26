@@ -3,6 +3,7 @@
 `alphad` runs this; `alpha-cli` (or curl) calls it.
 """
 
+import hmac
 import json
 import os
 import threading
@@ -2630,7 +2631,9 @@ def make_handler(rpc: RPCMethods, auth: str | None = None):
                                  'Basic realm="alphad"')
                 self.end_headers()
                 return False
-            if self.headers.get("Authorization") == expected:
+            # constant-time compare — cookie auth must not leak via timing
+            auth = self.headers.get("Authorization", "")
+            if hmac.compare_digest(auth, expected):
                 return True
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="alphad"')

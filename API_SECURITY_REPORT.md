@@ -14,7 +14,7 @@ Suite at time of writing: **162 tests, 0 failures** (1 skip).
 
 | Control | Status | Detail |
 |---|---|---|
-| RPC auth | ✅ | bitcoind-style `.cookie` HTTP Basic auth; `make_cookie`/`get_cookie` in `alpha/rpc.py`. No cookie configured → **fail-closed** (every request 401), never open. |
+| RPC auth | ✅ | bitcoind-style `.cookie` HTTP Basic auth; `make_cookie`/`get_cookie` in `alpha/rpc.py`. No cookie configured → **fail-closed** (every request 401), never open. Credential compare is `hmac.compare_digest` (constant-time). |
 | Auth bypass | ✅ tested | Requests without `Authorization` are rejected before dispatch (`make_handler._authorized`). |
 | Transport | ⚠️ known | RPC binds `127.0.0.1` by default; remote exposure requires explicit `--rpcbind` + operator TLS/proxy. Documented in `OPS_RUNBOOK.md`. |
 | Public REST | ✅ | `alphaweb.py` is the only internet-facing API surface; it proxies whitelisted read methods only and never exposes wallet/signing RPCs. |
@@ -48,7 +48,13 @@ Per-IP sliding-window limits on every expensive route:
 `minework` 12/min, `submitwork` 60/min, `broadcast` 20/min,
 `address`/`utxos` 20/min (scantxoutset-backed), `balances` 10/min,
 `search` 30/min, market reads 60/min, `support` 10/hour.
+**Catch-all:** every `/api/*` route without a specific rule falls back to
+120 req/min/IP — no unauthenticated route is unlimited.
 Over-limit → HTTP 429. `_stats_cache` prevents stampedes on `/api/stats`.
+
+Client-IP resolution trusts `X-Forwarded-For` **only** when the direct peer
+is localhost (the nginx reverse proxy); remote clients cannot spoof it to
+evade per-IP limits.
 
 ### Mempool / P2P (adjacent, Phase 8/13)
 
