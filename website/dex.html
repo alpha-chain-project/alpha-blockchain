@@ -18,7 +18,7 @@
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Alpha DEX</h2>
-<p class="sub"><span class="pill info">LIVE ON TESTNET/REGTEST — MAINNET PENDING AUDIT</span></p>
+<p class="sub"><span class="pill ok">LIVE — MAINNET + TESTNET</span></p>
 <p class="sub">Two deterministic trading engines, both fully on-chain via
 OP_RETURN meta-protocols — every node replays the same order book, pools and
 candles from blocks. No off-chain matching, no custody, no invented prices.</p>
@@ -82,12 +82,12 @@ candles from blocks. No off-chain matching, no custody, no invented prices.</p>
       <li>No invented prices — market data only from real trades</li>
       <li>Stablecoin issuance postponed; no peg or reserve system</li>
       <li>Reorg-safe indexer with rollback; adversarial tests in suite</li>
-      <li>Mainnet DEX enable waits for the Phase 15 audit</li>
+      <li>PoS-gated features wait for the audit; the DEX itself runs on any chain</li>
     </ul></div>
 </div>
 <div class="card" style="margin-top:14px"><h3>Live markets</h3>
 <div id="markets"><div class="note">loading…</div></div></div>
-<div class="note">Testnet/regtest trading is live today — create a token
+<div class="note">Trading is live on <b>mainnet</b> and testnet — create a token
 (<code>createtoken</code>), list a sell order or add AMM liquidity, and watch
 trades appear on the <a href="explorer.html">explorer</a> and market APIs.
 Coins on test networks have no value.</div>

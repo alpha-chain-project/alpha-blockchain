@@ -38,13 +38,13 @@ cd alpha-blockchain
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (local, trivial difficulty — for learning/testing)
 python alphad.py --chain regtest --datadir data-regtest --rpcport 18499 --port 18444 --stratum --strataport 18435
 
-# testnet (public test network)
-python alphad.py --chain test --datadir data-testnet</pre>
+# mainnet (public network — connect to seeds or the VPS node)
+python alphad.py --chain main --datadir data-mainnet</pre>
 <table style="margin-top:12px">
 <tr><th>Network</th><th>P2P port</th><th>RPC port</th><th>Stratum port</th><th>Status</th></tr>
 <tr><td>regtest (yours)</td><td class="mono-s">18444</td><td class="mono-s">18443 (yours: 18499)</td><td class="mono-s">8335 (yours: 18435)</td><td><span class="pill ok">local</span></td></tr>
 <tr><td>testnet (VPS)</td><td class="mono-s">68.178.163.58:20333</td><td class="mono-s">127.0.0.1:20332</td><td class="mono-s">68.178.163.58:20335</td><td><span class="pill info">public</span></td></tr>
-<tr><td>mainnet</td><td class="mono-s">8333</td><td class="mono-s">8332</td><td class="mono-s">8335</td><td><span class="pill warn">after audit</span></td></tr>
+<tr><td>mainnet</td><td class="mono-s">8333</td><td class="mono-s">8332</td><td class="mono-s">8335</td><td><span class="pill ok">live</span></td></tr>
 </table>
 <p style="font-size:13.5px;color:var(--ink-dim)">RPC is localhost-only with cookie auth — miners on your own machine
 just need the <code>datadir/.cookie</code> file. For remote stratum mining, only the stratum
@@ -101,7 +101,10 @@ grinds nonces through your node's RPC and pays <b>100% of subsidy + fees</b> to 
 python mine_alpha.py --rpcport 18499 --datadir data-regtest --address alphart1…
 
 # testnet via the public stratum is Method C — for a local testnet node:
-python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…</pre>
+python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
+
+# mainnet (local node, default rpc :8332):
+python mine_alpha.py --address alpha1…</pre>
 <p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = auto, ~75% of cores so
 your PC stays responsive), <code>--maxtries N</code> nonces per round, <code>--timeout N</code>
 RPC timeout. Each thread grinds a unique coinbase extranonce — no duplicate work.</p>
@@ -127,7 +130,10 @@ python alphad.py --chain regtest --stratum --strataport 18435 ...
 python stratum_miner.py --host 127.0.0.1 --port 18435 --address alphart1… --threads 8
 
 #    POOL mode (shares earn pro-rata rewards):
-python stratum_miner.py --host 68.178.163.58 --port 20335 --address alphat1… --pool --threads 8</pre>
+python stratum_miner.py --host 68.178.163.58 --port 20335 --address alphat1… --pool --threads 8
+
+# mainnet stratum (solo — block wins pay your alpha1… address 100%):
+python stratum_miner.py --host 68.178.163.58 --port 8335 --address alpha1… --threads 8</pre>
 <p><b>Pool mode:</b> authorize as <code>&lt;address&gt;@pool</code> — the server pushes
 <code>mining.set_difficulty</code> as vardiff retunes your share target (~1 share / 5s per session,
 adjusted every 30s). Set a stratum password via <code>ALPHA_STRATUM_PASSWORD</code> env var if
@@ -191,9 +197,9 @@ CPU-only proof-of-work — more threads = more hashes/sec linearly until you
 saturate cores. Leave headroom if you use the machine for other work; on a
 dedicated box you can use all cores. GPU mining is not used — the PoW is
 SHA-256d, same class as early Bitcoin CPU mining.</div>
-<div class="note"><b>Testnet:</b> mine on regtest/testnet today. Mainnet parameters are set;
-launch waits for the security program (Phases 5, 13, 15). Coins on test networks
-have no value.</div>
+<div class="note"><b>Mainnet is live</b> — PoW-only at launch (PoS finality enables
+after audit). Mine on mainnet today via solo, getwork or stratum; regtest/testnet
+remain available for testing. Coins on test networks have no value.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script src="js/miner.js"></script><script>
