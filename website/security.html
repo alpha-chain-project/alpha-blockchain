@@ -36,17 +36,16 @@ and safe failure.</p>
   <div class="card"><h3 style="color:var(--danger)">Open — tracked criticals</h3>
     <ul>
       <li>Exposed secrets in local files (VPS password, WIF keys) — rotation required</li>
-      <li>Wallet seed encryption-by-default still being hardened</li>
-      <li>Custom crypto (secp256k1/ECDSA/Schnorr/AES) — migration to reviewed libs planned (Phase 9)</li>
+      <li>Wallet hardening continues — BIP44 change chain + fee estimator pending (Phase 9 remainder)</li>
       <li>P2P eclipse/DoS hardening incomplete</li>
-      <li>PoS v1 landed (finality + slashing) — committee, in-block votes, reward splits, bond confiscation still pending (Phase 6b)</li>
+      <li>PoS live on test/regtest — instant seizure, wallet distribution automation and mainnet enable pending</li>
       <li>No independent audit yet — required before mainnet</li>
     </ul></div>
 </div>
 <h3 style="margin-top:36px">Security program</h3>
 <div class="grid g3" style="margin-top:16px">
   <div class="card"><h3>Threat models</h3><p>Per-component models: consensus, mining, validators, wallet, P2P, RPC, data, website, ops, ecosystem — in THREAT_MODELS.md.</p></div>
-  <div class="card"><h3>Testing</h3><p>Unit + integration + consensus regression tests (56 passing), emission verification, reorg tests. Fuzzing &amp; adversarial suites planned (Phase 13).</p></div>
+  <div class="card"><h3>Testing</h3><p>Unit + integration + consensus regression tests (162 passing), emission verification, reorg tests, 11 consensus attack tests, 100k×4-surface fuzz clean. Eclipse simulation + load tests in progress (Phase 13).</p></div>
   <div class="card"><h3>Disclosure</h3><p>Report vulnerabilities privately via the community channels; we aim for coordinated disclosure.</p></div>
 </div>
 <div class="note"><b>Honest status:</b> Alpha is pre-release software under active

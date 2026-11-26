@@ -31,8 +31,8 @@ we distinguish implemented behavior from roadmap explicitly.</p>
 
 <h2>1. Overview</h2>
 <p>Alpha Blockchain is a security-first hybrid blockchain: a Bitcoin-derived
-UTXO/Proof-of-Work base layer extended with a planned Proof-of-Stake finality
-layer. The native currency ALPHA has a hard maximum supply of exactly
+UTXO/Proof-of-Work base layer extended with a Proof-of-Stake finality
+layer live on test networks. The native currency ALPHA has a hard maximum supply of exactly
 21,000,000 coins.</p>
 <p>Design priorities, in order: security, independently verifiable mining,
 secure validation, exact supply enforcement, performance, wallet safety,
@@ -46,14 +46,19 @@ ecosystem breadth, and launch readiness.</p>
   <li><b>Hard cap:</b> cumulative issuance is tracked in consensus and may never exceed 21,000,000 ALPHA; issuance ends at height 10,334,400.</li>
   <li><b>Coinbase maturity:</b> 100 blocks.</li>
   <li><b>Block weight:</b> 4,000,000 WU (BIP141); sigops limit 80,000.</li>
-  <li><b>Mempool:</b> fee-rate ordered, ancestor-aware policy (package acceptance planned).</li>
+  <li><b>Mempool:</b> fee-rate ordered, ancestor-aware policy with package acceptance + CPFP.</li>
 </ul>
 
-<h2>3. Consensus — planned (PoS finality)</h2>
-<p><i>Not implemented.</i> The target design adds bonded validators that attest to
-checkpoints; a 2/3 supermajority finalizes them, making finalized history immune
-to ordinary PoW reorganizations. Slashing applies only to objectively verifiable
-equivocation. Full specification and threat model: THREAT_MODELS.md.</p>
+<h2>3. Consensus — implemented (PoS finality, test networks)</h2>
+<p>Implemented and live on testnet/regtest; mainnet enable is pending the
+external audit. Bonded validators (POSBOND outputs) are selected into a
+deterministic committee and cast attestations inside blocks; a 2/3 supermajority
+finalizes checkpoints, making finalized history immune to ordinary PoW
+reorganizations. Slashing applies only to objectively verifiable equivocation.
+Delegation, unbonding delay, inactivity handling, key rotation (OP_ROTATE) and
+OP_CLAIM reward payouts are implemented; the subsidy/fee split to the validator
+pool is enforced by consensus. Full specification and threat model:
+THREAT_MODELS.md.</p>
 
 <h2>4. Transaction layer</h2>
 <ul>
@@ -68,8 +73,9 @@ equivocation. Full specification and threat model: THREAT_MODELS.md.</p>
 21,000,000 ALPHA in integer alphasats — zero dust. The untruncated schedule
 would exceed the cap by 24,000 ALPHA, so the final era is truncated to
 873,600 blocks. After issuance ends, miners earn transaction fees only.
-Proposed (not yet active) reward split: 95/5 miner/validator on subsidy,
-80/20 on fees.</p>
+Reward split (live on testnet/regtest; activates on mainnet with PoS enable):
+95/5 miner/validator on subsidy, 80/20 on fees — paid from the same 21M supply,
+never new issuance.</p>
 <p>Stablecoin issuance is postponed; no pegged asset exists or is planned for
 launch. The DEX will distinguish native assets from any future bridged assets.</p>
 
@@ -78,7 +84,7 @@ launch. The DEX will distinguish native assets from any future bridged assets.</
   <li>Defense in depth: consensus rules, mempool policy, P2P hardening, RPC auth, encrypted wallet storage.</li>
   <li>RPC is fail-closed: without configured credentials every request is rejected.</li>
   <li>Wallet seeds are encrypted at rest (AES-256-GCM, PBKDF2-derived key); private keys never leave the device in the web wallet.</li>
-  <li>Custom cryptography is being replaced with reviewed libraries (Phase 9).</li>
+  <li>Custom cryptography was replaced with the reviewed <code>cryptography</code> library (Phase 9).</li>
   <li>Known critical items tracked openly: see SECURITY_RISK_REPORT.md — nothing is claimed "unhackable".</li>
 </ul>
 
@@ -86,22 +92,22 @@ launch. The DEX will distinguish native assets from any future bridged assets.</
 <dl class="kv">
   <dt>Magic</dt><dd>0xD9B4BEF9 (mainnet)</dd>
   <dt>P2P port</dt><dd>8333</dd>
-  <dt>RPC port</dt><dd>18443 (cookie auth)</dd>
+  <dt>RPC port</dt><dd>8332 (cookie auth)</dd>
   <dt>Address HRIs</dt><dd>alpha1… (bech32), base58 legacy/P2SH</dd>
   <dt>Genesis</dt><dd>"The Times 03/Jan/2009 Chancellor on brink of second bailout for banks"</dd>
 </dl>
 
 <h2>8. Roadmap</h2>
-<p>Phases 1–4/7 partially complete (audit, threat models, brand, consensus
-hardening, emission). Remaining: mining security hardening, PoS validators,
-performance, wallet crypto migration, API/explorer polish, website redesign,
-adversarial testing, public testnet, independent audit, mainnet.</p>
+<p>Phases 1–5 complete (audit, threat models, brand, consensus hardening,
+emission, mining security). In progress: PoS finality hardening, performance,
+wallet remainder, API polish, adversarial testing, public testnet soak.
+Remaining before mainnet: independent audit, mainnet PoS enable.</p>
 <p>See <a href="roadmap.html">roadmap.html</a> for the live status board.</p>
 
 <h2>9. Risks &amp; disclaimers</h2>
 <ul>
   <li>Alpha is pre-mainnet software; bugs may exist. Do not treat testnet coins as valuable.</li>
-  <li>PoS finality, DEX, payments and enterprise products are not launched.</li>
+  <li>PoS finality, DEX and payments modules are live on testnet/regtest only — not on mainnet.</li>
   <li>No audit has been completed yet; an independent audit is required before mainnet.</li>
   <li>Nothing on this site is financial advice; ALPHA has no guaranteed value.</li>
 </ul>

@@ -28,7 +28,7 @@ Official bridged assets will be clearly labeled when supported.</div>
 </main>
 <script src="assets/site.js"></script>
 <script>
-nav('tok');footer();
+nav('tokens');footer();
 api('tokens').then(ts=>{
   const list=ts.tokens||ts||[];
   document.querySelector('#tokens tbody').innerHTML=list.length?list.map(t=>`

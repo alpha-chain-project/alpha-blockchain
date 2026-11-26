@@ -34,15 +34,15 @@ const MORE = [
   ['api.html','API','api'],
   ['whitepaper.html','Whitepaper','wp'],
   ['security.html','Security','sec'],
-  ['tokens.html','Tokens'],
-  ['dex.html','DEX'],
-  ['ecosystem.html','Ecosystem'],
-  ['downloads.html','Downloads'],
+  ['tokens.html','Tokens','tokens'],
+  ['dex.html','DEX','dex'],
+  ['ecosystem.html','Ecosystem','eco'],
+  ['downloads.html','Downloads','dl'],
   ['dashboard.html','Node Dashboard','dash'],
-  ['news.html','News'],
-  ['about.html','About'],
-  ['community.html','Community'],
-  ['contact.html','Contact'],
+  ['news.html','News','news'],
+  ['about.html','About','about'],
+  ['community.html','Community','comm'],
+  ['contact.html','Contact','contact'],
 ];
 
 function nav(active) {

@@ -24,17 +24,17 @@ audited, upgraded and replaced independently.</p>
 <tr><th>Layer</th><th>Responsibility</th><th>Status</th></tr>
 <tr><td class="num">L4</td><td>Products: Wallet, Explorer, Mining, Validator, DEX, Payments, Dev Platform</td><td><span class="pill info">in progress</span></td></tr>
 <tr><td class="num">L3</td><td>Execution: mempool, UTXO index, parallel sig-verify, fee market</td><td><span class="pill warn">partial</span></td></tr>
-<tr><td class="num">L2</td><td>PoS finality: validator registry, votes, checkpoints, slashing</td><td><span class="pill warn">spec only</span></td></tr>
+<tr><td class="num">L2</td><td>PoS finality: validator registry, POSBOND bonds, committee, in-block votes, delegation, checkpoints, slashing, OP_CLAIM rewards</td><td><span class="pill ok">live (test/regtest)</span></td></tr>
 <tr><td class="num">L1</td><td>PoW chain: UTXO, Script, SHA-256d, subsidy &amp; 21M cap</td><td><span class="pill ok">live (regtest)</span></td></tr>
 <tr><td class="num">L0</td><td>P2P: peer discovery, headers sync, relay, eclipse resistance</td><td><span class="pill warn">partial</span></td></tr>
 </table></div>
 <h3 style="margin-top:36px">Fork choice &amp; finality</h3>
 <div class="grid g2" style="margin-top:16px">
-<div class="card"><h3>Today (PoW only)</h3><p>Longest-chain (most-work) fork choice, like Bitcoin. Reorgs possible but bounded by accumulated work; coinbase maturity = 100 blocks.</p></div>
-<div class="card"><h3>Target (PoW + PoS)</h3><p>PoW selects candidate chains; PoS attestations finalize checkpoints. A finalized checkpoint cannot be silently reverted by an ordinary PoW reorg — recovery rules for validator-quorum outages are specified in THREAT_MODELS.md.</p></div>
+<div class="card"><h3>Now — PoW + PoS (test/regtest)</h3><p>Longest-chain (most-work) fork choice selects blocks; PoS validator attestations vote inside blocks and finalize checkpoints — a finalized checkpoint cannot be silently reverted by an ordinary PoW reorg. Coinbase maturity = 100 blocks.</p></div>
+<div class="card"><h3>Mainnet (pending audit)</h3><p>PoW remains the base security layer; PoS finality is implemented and exercised on testnet/regtest but stays disabled on mainnet until Phase 15 audit. Recovery rules for validator-quorum outages are specified in THREAT_MODELS.md.</p></div>
 </div>
-<div class="note"><b>No overclaiming:</b> until Phase 6 ships and is audited, Alpha's security
-story is "hardened PoW" — not yet hybrid-finality secure.</div>
+<div class="note"><b>No overclaiming:</b> PoS finality is live on test networks today; mainnet's
+security story remains "hardened PoW" until the PoS layer passes the external audit.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('arch');footer();</script>

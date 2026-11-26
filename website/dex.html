@@ -62,7 +62,7 @@ Coins on test networks have no value.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script>
-<script>nav('tok');footer();
+<script>nav('dex');footer();
 api('markets').then(ms=>{
   const el=document.getElementById('markets');
   if(!ms||!ms.length){el.innerHTML='<div class="note">No markets yet — be the first to create a token and trade on testnet.</div>';return;}
