@@ -19,9 +19,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real protocol (10 ALPHA / 120 s / 1,051,200 halvings / 21M cap), PoS,
   mining options, layout, pre-launch status.
 - **`deploy_vps.sh`:** repo URL fixed to `alpha-chain-project` org.
-- **`community_setup.py`:** removed incorrect "25% reserve + Bitcoin
-  schedule" tokenomics claims — allocation is now labeled an off-chain
-  governance plan (multisig tool itself unchanged, verified on regtest).
+- **`community_setup.py` → `multisig_setup.py`:** the 25%-reserve /
+  "Bitcoin schedule" tool is replaced by a generic N-of-M P2SH multisig
+  generator (`--members`, `--required`) with NO allocation assumptions —
+  user decision: no community share system.
 - **VPS hygiene (live fixes):**
   - Old-project `alphaweb.service` (:8080) + `alpha-bot.service` stopped
     and disabled — they were still serving the previous project.
