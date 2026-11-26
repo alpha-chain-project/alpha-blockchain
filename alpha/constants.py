@@ -175,7 +175,7 @@ MAINNET = ChainParams(
     seed_nodes=("68.178.163.58", "seed.alphacoin.network",
                 "seed2.alphacoin.network"),  # DNS seeds + GoDaddy VPS (AWS joins via outbound mesh)
     checkpoints=None,   # cleared: pre-tokenomics chain checkpoints are stale
-    pos_enabled=False,  # mainnet PoS stays OFF until Phase 6b + audit
+    pos_enabled=True,   # PoS enabled on mainnet (owner decision — testnet-proven code)
     pos_checkpoint_interval=720,       # ~24 h at 120 s blocks (proposed)
     pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
     pos_finality_window=10000,

@@ -58,7 +58,10 @@ class StratumMiner:
         threading.Thread(target=self._reader, daemon=True).start()
 
     def _send(self, obj):
-        self.sock.sendall((json.dumps(obj) + "\n").encode())
+        try:
+            self.sock.sendall((json.dumps(obj) + "\n").encode())
+        except OSError:
+            self.stop.set()          # dead socket — let systemd restart us
 
     def _reader(self):
         buf = b""
@@ -78,6 +81,7 @@ class StratumMiner:
                     self._dispatch(json.loads(line))
                 except Exception as e:
                     print("dispatch error:", e)
+        self.stop.set()              # connection lost — exit so systemd restarts
 
     def _dispatch(self, msg):
         # notify: [null, jobid, prevhash, coinb1, coinb2, branch[], ver, bits, ntime, clean]
