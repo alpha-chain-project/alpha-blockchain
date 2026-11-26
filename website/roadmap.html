@@ -3,77 +3,182 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Roadmap — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain development roadmap: 15 phases from audit to mainnet, with honest status tracking.">
+<meta name="description" content="Alpha Blockchain development roadmap: 15 phases from codebase audit to mainnet launch, with honest per-phase status.">
 <link rel="canonical" href="/roadmap.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Roadmap — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain development roadmap: 15 phases from audit to mainnet, with honest status tracking.">
+<meta property="og:description" content="Alpha Blockchain development roadmap: 15 phases from codebase audit to mainnet launch.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Roadmap — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain development roadmap: 15 phases from audit to mainnet, with honest status tracking."><meta name="robots" content="index, follow">
+<meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<style>
+.rm-hero{padding:56px 0 30px;text-align:center}
+.rm-hero h1{font-size:clamp(30px,4.5vw,46px);letter-spacing:-.5px}
+.rm-hero .sub{max-width:640px;margin:14px auto 0}
+.rm-counts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.rm-count{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--line-soft);font-size:13px;color:var(--ink-dim)}
+.rm-count b{font-family:var(--font-mono);font-size:15px}
+.rm-count .dot{width:9px;height:9px;border-radius:50%}
+.tl{position:relative;margin:34px 0 10px;padding-left:34px}
+.tl::before{content:"";position:absolute;left:11px;top:8px;bottom:8px;width:2px;
+  background:linear-gradient(180deg,var(--green),#2a3550 60%,#2a3550)}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-marker{position:absolute;left:-34px;top:20px;width:24px;height:24px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);
+  font-size:11px;font-weight:700;color:#0b1020;border:2px solid var(--surface);z-index:1}
+.tl-item.done .tl-marker{background:var(--green)}
+.tl-item.wip .tl-marker{background:#ffb454}
+.tl-item.todo .tl-marker{background:#3a4560;color:#8b96ab}
+.tl-card{background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;
+  padding:18px 20px;transition:border-color .15s}
+.tl-item.done .tl-card{border-color:rgba(52,224,161,.25)}
+.tl-item:hover .tl-card{border-color:var(--accent)}
+.tl-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tl-head h3{font-size:17px;margin:0;flex:1;min-width:200px}
+.tl-tag{font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);
+  letter-spacing:.5px}
+.tl-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
+@media(max-width:720px){.tl-cols{grid-template-columns:1fr}}
+.tl-col h4{font-size:11px;text-transform:uppercase;letter-spacing:1px;
+  margin:0 0 8px;font-family:var(--font-mono)}
+.tl-col.deliv h4{color:var(--green)}
+.tl-col.remain h4{color:#ffb454}
+.tl-col ul{margin:0;padding:0;list-style:none}
+.tl-col li{font-size:13.5px;color:var(--ink-dim);padding:4px 0 4px 20px;
+  position:relative;line-height:1.5}
+.tl-col.deliv li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:700}
+.tl-col.remain li::before{content:"→";position:absolute;left:2px;color:#ffb454}
+.tl-note{margin-top:10px;font-size:12.5px;color:var(--ink-faint);font-style:italic}
+.legend{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:26px 0 8px;
+  font-size:12.5px;color:var(--ink-dim)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.badge.todo{color:var(--ink-faint)}
+</style>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Development roadmap</h2>
-<p class="sub">15 phases. Status reflects tested, working code only — nothing is
-marked done without executed tests.</p>
-
-<!-- 15-phase progress timeline -->
-<div class="card" style="margin-bottom:20px">
-<svg viewBox="0 0 720 120" style="width:100%;display:block" role="img" aria-label="Roadmap timeline: phases 1 to 15, done green, partial amber, pending gray">
-  <!-- connector line -->
-  <line x1="30" y1="46" x2="690" y2="46" stroke="#22304a" stroke-width="3"/>
-  <g id="tl"></g>
-  <text x="30" y="88" fill="#5a6478" font-size="9.5" font-family="JetBrains Mono,monospace">P1 audit</text>
-  <text x="690" y="88" fill="#5a6478" font-size="9.5" font-family="JetBrains Mono,monospace" text-anchor="end">P15 audit → mainnet</text>
-</svg>
+<div class="rm-hero">
+  <h1>Development roadmap</h1>
+  <p class="sub">15 phases — from codebase audit to a live mainnet. Every phase
+  below lists what was <b>delivered and tested</b> versus what remains.
+  Status reflects executed code and tests only — nothing is marked done
+  without proof.</p>
+  <div class="rm-counts" id="rmcounts"></div>
 </div>
 
-<div class="card" id="phases"></div>
-<div class="note">Full detail: <code>DEVELOPMENT_ROADMAP.md</code> in the repository.
-Changelog: <code>CHANGELOG.md</code>.</div>
+<div class="legend">
+  <span><i style="background:var(--green)"></i>Complete — delivered &amp; tested</span>
+  <span><i style="background:#ffb454"></i>Partial — core landed, items remain</span>
+  <span><i style="background:#3a4560"></i>Planned</span>
+</div>
+
+<div class="tl" id="timeline"></div>
+
+<div class="note" style="margin-top:26px">Mainnet is <b>live</b> — PoW mining
+producing blocks to schedule; PoS finality enables after the external audit.
+Full detail: <code>DEVELOPMENT_ROADMAP.md</code> · Changelog:
+<code>CHANGELOG.md</code> · Audit: <code>AUDIT_REPORT_2026-11-26.md</code>.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script>
 <script>
-const P=[
-["Phase 1","Existing codebase audit","done","Full repo inspection; 12 audit docs; git baseline."],
-["Phase 2","Threat models & emission simulation","done","Per-component threat models; verified 21M emission sim."],
-["Phase 3","Brand identity","done","SVG logo system, design tokens, guidelines + 3D-style renders (OG/social) shipped."],
-["Phase 4/7","Core PoW + 21M supply","wip","Reorg/UTXO fix, exact-21M emission live, MTP/Schnorr/PSBT/extranonce fixes, mempool ancestor packages + CPFP, Bitcoin known-answer vectors. Remaining: full BIP143/BIP341 vector coverage."],
-["Phase 5","Mining security & reward verification","done","Share verification, persistent pool DB + reorg journal, stratum solo+pool+vardiff, GBT proposal+longpoll, adversarial tests — all executed (159-test suite)."],
-["Phase 6","PoS validator & staking","wip","v1+v2 landed: registry, POSBOND bonds, committee, in-block votes, delegation, reward accounting, OP_CLAIM/OP_ROTATE, testnet pool split live. Remaining: instant seizure, wallet distribution automation, mainnet enable."],
-["Phase 8","High-performance execution","wip","Real benchmarks (~2.8k blocks/s connect, ~886 ECDSA sign/s), parallel sig-verify, O(1) UTXO, mempool caps + package limits. Remaining: batched DB writes, EVM decision doc."],
-["Phase 9","Wallet & key-management security","wip","cryptography-backed crypto, BIP39, encrypted wallet persistence, WALLET_SECURITY_REPORT. Remaining: BIP44 change chain, fee estimator, browser-wallet hardening decision."],
-["Phase 10","Explorer, RPC & REST APIs","wip","Fail-closed auth, sensitive ACL, rate limits, full API guide, txindex spend-value fix, API_SECURITY_REPORT. Remaining: versioning, endpoint hardening review."],
-["Phase 11","Multi-product ecosystem","wip","Wallet, Explorer, Mining (browser/getwork/stratum), Payments, Market data, DEX/AMM modules live with tests. Remaining: per-product security reviews."],
-["Phase 12","Website redesign & SEO","wip","21-page rebuild, SEO metadata, sitemap/robots, responsive verified. Remaining: admin dashboard MFA/RBAC."],
-["Phase 13","Adversarial testing","wip","11 consensus attack tests + 100k×4-surface fuzz clean + pool/stratum abuse tests. Remaining: eclipse sim, load tests, dependency scanning."],
-["Phase 14","Public testnet","done","Testnet live on VPS (P2P + RPC + stratum), OPS_RUNBOOK backup/restore verified, public faucet live."],
-["Phase 15","Independent audit & mainnet","wip","MAINNET LIVE (PoW-only, supply 0 at genesis). Independent agent audit done — 4H/4M/2L fixed, 173 tests. Remaining: external human audit, PoS enable, monitoring/soak."],
+const PH=[
+{n:1,t:"Existing codebase audit",s:"done",
+ d:"Full repository inspection, documentation baseline, git checkpoint.",
+ deliv:["Complete repo audit — every module traced","12 audit/planning documents produced","Git baseline checkpoint (bc6df75)"],
+ rem:[]},
+{n:2,t:"Threat models & emission simulation",s:"done",
+ d:"Per-component threat models and architecture decisions locked before coding.",
+ deliv:["Threat models for consensus, mining, validators, wallet, P2P, RPC, DB, website, deploy, supply-chain","TARGET_ARCHITECTURE decisions finalized (PoS state, bond script, vote transport, rewards, params)","Emission simulation proving exactly ≤21,000,000 ALPHA","Security disclosure process (SECURITY.md)"],
+ rem:[]},
+{n:3,t:"Brand identity",s:"done",
+ d:"Logo system, design tokens and marketing assets shipped.",
+ deliv:["Chain logo masters — 3D renders + SVG + variants + favicon","Coin logo set","BRAND_GUIDELINES.md + design tokens","Component previews + OG/social images"],
+ rem:[]},
+{n:4,t:"Core PoW improvements",s:"wip",
+ d:"Bitcoin-derived consensus hardening — reorg safety, signature and mempool rules.",
+ deliv:["Reorg/UTXO integrity fix + regression tests","Parent-MTP, Schnorr leaf/version, PSBT, extranonce fixes","Mempool ancestor packages + CPFP + policy limits","Bitcoin Core known-answer vectors (script/tx/BIP32/BIP39)"],
+ rem:["Full BIP143/BIP341 vector coverage"]},
+{n:5,t:"Mining security & reward verification",s:"done",
+ d:"Pool, stratum and template security proven with adversarial tests.",
+ deliv:["Share verification + stale-job rejection","Persistent pool DB + reorg journal","Stratum solo + pool modes with per-session VARDIFF","GBT proposal + longpoll (~60s tip-change hold)","Adversarial mining tests — bad PoW/coinbase/reorg rejected","MINING_SECURITY_REPORT.md"],
+ rem:[]},
+{n:6,t:"PoS validator & staking",s:"wip",
+ d:"Bonded-validator finality layer — live on testnet/regtest, gated on mainnet.",
+ deliv:["v1: validator registry, CLTV-stake bonds, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","v2: committed in-block POSV attestations, consensus reward split, slash confiscation accounting","6d: POSBOND consensus bonds, committee sampling, testnet pool split live","6e: delegation + pro-rata epoch reward accounting","26 PoS regression tests + fuzz clean"],
+ rem:["Instant bond seizure (script-level slash flag)","On-chain reward claims/distribution automation","Validator key rotation product","Mainnet enable — post-audit"]},
+{n:7,t:"Exact 21M supply enforcement",s:"wip",
+ d:"Hard-capped emission — integer-exact, zero dust.",
+ deliv:["Emission schedule implemented consensus-side","Supply cap enforced in validation","Subsidy + fees integer-exact (no rounding dust)"],
+ rem:["Supply-invariant tests asserted at every height","Reward-split accounting verification (95/5, 80/20)","Published supply audit report"]},
+{n:8,t:"High-performance execution",s:"wip",
+ d:"Measured performance work — real benchmarks only, no fabricated numbers.",
+ deliv:["Benchmark report — ~2.8k blocks/s connect, ~886 ECDSA sign/s","Parallel signature verification","O(1) UTXO lookups","Mempool caps + package limits"],
+ rem:["Batched DB writes","EVM evaluation decision doc"]},
+{n:9,t:"Wallet & key-management security",s:"wip",
+ d:"Self-custody key handling — encrypted at rest, never uploaded.",
+ deliv:["cryptography-backed primitives","BIP39 seeds + BIP32 derivation","AES-256-GCM encrypted seed persistence","Browser wallet — keys never leave device","WALLET_SECURITY_REPORT.md"],
+ rem:["BIP44 change-chain derivation","Fee estimator","Browser-wallet hardening pass"]},
+{n:10,t:"Explorer, RPC & REST APIs",s:"wip",
+ d:"Node interfaces — authenticated, rate-limited, documented.",
+ deliv:["txindex spend-value fix + O(1) intra-block lookups","Fail-closed RPC auth + sensitive-method ACL","Rate limits on RPC + REST","Full public API guide (api.html)","API_SECURITY_REPORT.md"],
+ rem:["API versioning policy","Public-endpoint hardening review"]},
+{n:11,t:"Multi-product ecosystem",s:"wip",
+ d:"Products as hardened modules on one chain.",
+ deliv:["Alpha Wallet (HD, encrypted, PSBT-ready)","Alpha Explorer (blocks/txs/addresses/mempool)","Alpha Mining (browser/getwork/stratum)","Payments — invoices + merchant checkout","Market data + DEX/AMM modules with OHLCV","All modules with tests"],
+ rem:["Per-product security reviews","Indexer reorg-consistency harness","Published DEX architecture doc"]},
+{n:12,t:"Website redesign & SEO",s:"wip",
+ d:"Full site rebuild on a shared design system.",
+ deliv:["21-page rebuild — consistent design system","SEO metadata + sitemap + robots","Responsive verified 360–2560px","SEO_AUDIT.md + SEO_METADATA_MAP.md"],
+ rem:["Admin dashboard auth + MFA + RBAC"]},
+{n:13,t:"Adversarial testing",s:"wip",
+ d:"Attack-surface testing across consensus, network and APIs.",
+ deliv:["11 consensus attack tests","100k-iteration × 4-surface fuzz — clean","Pool/stratum abuse tests","SECURITY_AUDIT_REPORT.md + component reports"],
+ rem:["Eclipse-attack simulation","Load testing","Dependency scanning"]},
+{n:14,t:"Public testnet",s:"done",
+ d:"Public test network live with faucet and ops runbooks.",
+ deliv:["Testnet live on VPS — P2P + RPC + stratum","Public faucet (rate-limited)","OPS_RUNBOOK — backup/restore verified","Install + ops guides"],
+ rem:["Extended soak period (ongoing)"]},
+{n:15,t:"Independent audit & mainnet",s:"wip",
+ d:"External-grade audit → mainnet launch. LAUNCH GATE phase.",
+ deliv:["MAINNET LIVE — genesis 2026-11-26, PoW-only","Agent security audit complete — 4 HIGH / 4 MED / 2 LOW findings fixed","173-test suite green","P2P 8333 · stratum 8335 · RPC 8332 live","Mining live — payouts to operator wallet"],
+ rem:["External human security audit (firm engagement)","PoS finality enable on mainnet","Monitoring + soak period","Mainnet readiness checklist sign-off"]},
 ];
-const cls={done:'done',wip:'wip',todo:'todo'};
-const lbl={done:'Done',wip:'Partial',todo:'Pending'};
-el('phases').innerHTML=P.map(([n,t,s,d])=>`
- <div class="phase" style="display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--line-soft)">
-  <span style="font-family:var(--font-mono);font-size:12px;color:var(--ink-faint);min-width:80px;padding-top:3px">${n}</span>
-  <span class="badge ${cls[s]}" style="height:fit-content">${lbl[s]}</span>
-  <div><b>${t}</b><p style="color:var(--ink-dim);font-size:14px">${d}</p></div></div>`).join('');
-
-// phase timeline — one cell per phase number (P4/7 row maps to slots 4 & 7)
-const STATUSES=['done','done','done','wip','done','wip','wip','wip','wip','wip','wip','wip','wip','done','wip'];
-const COLORS={done:'#34e0a1',wip:'#ffb454',todo:'#3a4560'};
-document.getElementById('tl').innerHTML=STATUSES.map((s,i)=>{
-  const x=26+i*45, col=COLORS[s];
-  return `<g>
-    <rect x="${x}" y="30" width="38" height="32" rx="8" fill="${col}" opacity="${s==='todo'?0.35:0.22}" stroke="${col}" stroke-opacity="0.8"/>
-    <text x="${x+19}" y="50" fill="${s==='todo'?'#8b96ab':col}" font-size="12" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700">${i+1}</text>
-    ${i===14?`<text x="${x+19}" y="78" fill="#ff5d6c" font-size="8.5" text-anchor="middle" font-family="JetBrains Mono,monospace">LAUNCH GATE</text>`:''}
-  </g>`;
-}).join('');
+const CLS={done:'done',wip:'wip',todo:'todo'};
+const LBL={done:'Complete',wip:'Partial',todo:'Planned'};
+const doneN=PH.filter(p=>p.s==='done').length,
+      wipN=PH.filter(p=>p.s==='wip').length,
+      todoN=PH.filter(p=>p.s==='todo').length;
+el('rmcounts').innerHTML=`
+  <div class="rm-count"><span class="dot" style="background:var(--green)"></span><b>${doneN}</b> complete</div>
+  <div class="rm-count"><span class="dot" style="background:#ffb454"></span><b>${wipN}</b> partial</div>
+  <div class="rm-count"><span class="dot" style="background:#3a4560"></span><b>${todoN}</b> planned</div>
+  <div class="rm-count"><b>${PH.length}</b> total phases</div>`;
+el('timeline').innerHTML=PH.map(p=>`
+ <div class="tl-item ${p.s}">
+  <div class="tl-marker">P${p.n}</div>
+  <div class="tl-card">
+   <div class="tl-head">
+    <span class="tl-tag">PHASE ${String(p.n).padStart(2,'0')}</span>
+    <h3>${p.t}</h3>
+    <span class="badge ${CLS[p.s]}">${LBL[p.s]}</span>
+   </div>
+   <p style="color:var(--ink-dim);font-size:14px;margin:8px 0 0">${p.d}</p>
+   <div class="tl-cols">
+    <div class="tl-col deliv"><h4>✓ Delivered &amp; tested</h4><ul>
+     ${p.deliv.map(x=>`<li>${x}</li>`).join('')||'<li style="color:var(--ink-faint)">—</li>'}
+    </ul></div>
+    <div class="tl-col remain"><h4>Remaining</h4><ul>
+     ${p.rem.map(x=>`<li>${x}</li>`).join('')||'<li style="color:var(--green)">Nothing — phase complete</li>'}
+    </ul></div>
+   </div>
+   ${p.n===15?'<div class="tl-note">⛁ Launch gate — mainnet live under PoW; external audit + PoS enable remain before full hybrid consensus.</div>':''}
+  </div>
+ </div>`).join('');
 nav('rm');footer();
 </script>
 </body></html>
