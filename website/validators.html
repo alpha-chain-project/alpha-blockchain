@@ -109,18 +109,22 @@ All commands run on <b>your own node</b> (RPC is localhost-only by design).</p>
 </ul></div>
 
 <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 2</span> Install &amp; start the node</h3>
-<p style="margin:6px 0;font-size:14px"><b>Option A — ready bundle, no Python needed (easiest).</b>
-Download, extract, double-click — done:</p>
+<p style="margin:6px 0;font-size:14px"><b>Option A — ready bundle, no install needed (easiest).
+Download for your system, extract, run — done:</b></p>
 <ul style="margin:6px 0;font-size:13.5px">
   <li><b>Windows:</b> <a href="/downloads/alpha-node-windows.zip"><b>⬇ alpha-node-windows.zip</b></a>
-    → extract anywhere → double-click <code>START-NODE-MAINNET.bat</code></li>
+    → extract → double-click <code>START-NODE-MAINNET.bat</code></li>
+  <li><b>macOS — Apple Silicon</b> (M1/M2/M3/M4): <a href="/downloads/alpha-node-macos-arm64.tar.gz"><b>⬇ macOS arm64</b></a>
+    → <code>tar xzf</code> → double-click <code>START-NODE.command</code> (right-click → Open the first time)</li>
+  <li><b>macOS — Intel</b> (older Macs): <a href="/downloads/alpha-node-macos-x86_64.tar.gz"><b>⬇ macOS Intel</b></a>
+    → same steps as above</li>
   <li><b>Linux:</b> <a href="/downloads/alpha-node-linux.tar.gz"><b>⬇ alpha-node-linux.tar.gz</b></a>
-    → <code>tar xzf alpha-node-linux.tar.gz</code> → <code>cd alpha-node-linux</code> →
-    <code>./START-NODE.sh</code> (or <code>chmod +x alphad && ./alphad --chain main --datadir data-mainnet</code>)</li>
+    → <code>tar xzf</code> → <code>chmod +x alphad START-NODE.sh</code> → <code>./START-NODE.sh</code></li>
 </ul>
-<p style="margin:6px 0;font-size:13.3px;color:var(--ink-faint)">The bundle contains the full
-node (<code>alphad</code>) with Python built in — nothing else to install. The
-<code>README.txt</code> inside has the validator quick-start too.</p>
+<p style="margin:6px 0;font-size:13.3px;color:var(--ink-faint)">Not sure which Mac? Apple menu →
+About This Mac — "Apple M…" chip = arm64, "Intel" = x86_64. Bundles contain the full
+node with Python built in — nothing else to install. Unsigned builds show a normal
+OS warning (SmartScreen on Windows, Gatekeeper on macOS) — click through it.</p>
 <p style="margin:10px 0 6px;font-size:14px"><b>Option B — from source (developers).</b>
 You need the <b>whole project folder</b> (the node is a Python package):</p>
 <ul style="margin:6px 0;font-size:13.5px">

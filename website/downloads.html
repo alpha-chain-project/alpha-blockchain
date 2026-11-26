@@ -21,13 +21,16 @@
 <p class="sub">Bundled executables below (unsigned — code-signing with official releases).
 Source is also available on <a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub</a>.</p>
 <div class="grid g2">
-  <div class="card"><h3>🖥 Full node — ready bundle <span class="pill ok">no install</span></h3>
-    <p>Bundled executable — Python included, nothing to install. Extract and run.</p>
-    <p style="margin:10px 0">
-      <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-windows.zip">⬇ Windows (.zip)</a>
-      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-linux.tar.gz">⬇ Linux (.tar.gz)</a></p>
-    <p style="font-size:13px;color:var(--ink-faint)">Windows: extract → <code>START-NODE-MAINNET.bat</code>.
-    Linux: <code>tar xzf</code> → <code>./START-NODE.sh</code>. First run downloads a chain snapshot automatically.</p></div>
+  <div class="card"><h3>🖥 Full node — ready bundles <span class="pill ok">no install</span></h3>
+    <p>Bundled executables — Python included, nothing to install. Extract and run.</p>
+    <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-windows.zip">⬇ Windows</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-arm64.tar.gz">macOS Apple Silicon</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-x86_64.tar.gz">macOS Intel</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-linux.tar.gz">Linux</a></p>
+    <p style="font-size:13px;color:var(--ink-faint)">All bundles include the full node with
+    Python built in. First run downloads a chain snapshot automatically.
+    Unsigned — normal OS warning on first launch.</p></div>
   <div class="card"><h3>🖥 Full node — from source</h3>
     <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum. Needs Python 3.9+.</p>
     <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">git clone https://github.com/alpha-chain-project/alpha-blockchain.git

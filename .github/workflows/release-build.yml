@@ -1,0 +1,110 @@
+name: release-build
+
+# Builds the bundled alphad node for every platform on version tags
+# (v*) or manually via workflow_dispatch. Artifacts are attached to the
+# GitHub release automatically when run on a tag.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            archive: zip
+          - os: ubuntu-latest
+            name: linux
+            archive: tar.gz
+          - os: macos-14          # Apple Silicon runner
+            name: macos-arm64
+            archive: tar.gz
+          - os: macos-13          # Intel runner
+            name: macos-x86_64
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pyinstaller cryptography==50.0.2
+
+      - name: Build alphad binary
+        run: pyinstaller --onefile --name alphad --console --clean --noconfirm alphad.py
+
+      - name: Package bundle
+        shell: bash
+        run: |
+          set -e
+          BUNDLE="alpha-node-${{ matrix.name }}"
+          mkdir -p "dist/$BUNDLE"
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            cp dist/alphad.exe "dist/$BUNDLE/"
+            cat > "dist/$BUNDLE/START-NODE-MAINNET.bat" <<'EOF'
+          @echo off
+          cd /d "%~dp0"
+          alphad.exe --chain main --datadir data-mainnet
+          EOF
+            cat > "dist/$BUNDLE/START-NODE-TESTNET.bat" <<'EOF'
+          @echo off
+          cd /d "%~dp0"
+          alphad.exe --chain test --datadir data-testnet --port 20333 --rpcport 20332
+          EOF
+          else
+            cp dist/alphad "dist/$BUNDLE/"
+            chmod +x "dist/$BUNDLE/alphad"
+            if [ "${{ matrix.name }}" = "macos-arm64" ] || [ "${{ matrix.name }}" = "macos-x86_64" ]; then
+              cat > "dist/$BUNDLE/START-NODE.command" <<'EOF'
+          #!/bin/bash
+          cd "$(dirname "$0")"
+          ./alphad --chain main --datadir data-mainnet
+          EOF
+              chmod +x "dist/$BUNDLE/START-NODE.command"
+            else
+              cat > "dist/$BUNDLE/START-NODE.sh" <<'EOF'
+          #!/usr/bin/env bash
+          cd "$(dirname "$0")"
+          ./alphad --chain main --datadir data-mainnet
+          EOF
+              chmod +x "dist/$BUNDLE/START-NODE.sh"
+            fi
+          fi
+          cat > "dist/$BUNDLE/README.txt" <<'EOF'
+          ALPHA BLOCKCHAIN NODE BUNDLE
+          Extract and run the start script for your OS.
+          First run downloads a chain snapshot automatically.
+          Validator guide: https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md
+          EOF
+          cd dist
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            7z a -tzip "alpha-node-${{ matrix.name }}.zip" "$BUNDLE" 2>/dev/null || \
+              powershell -c "Compress-Archive -Path '$BUNDLE' -DestinationPath 'alpha-node-${{ matrix.name }}.zip'"
+          else
+            tar -czf "alpha-node-${{ matrix.name }}.tar.gz" "$BUNDLE"
+          fi
+          ls -la "alpha-node-${{ matrix.name }}.${{ matrix.archive }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-node-${{ matrix.name }}
+          path: dist/alpha-node-${{ matrix.name }}.${{ matrix.archive }}
+          retention-days: 30
+
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/alpha-node-${{ matrix.name }}.${{ matrix.archive }}
