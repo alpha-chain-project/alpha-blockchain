@@ -1,15 +1,24 @@
 # Alpha Validator Setup — Mainnet (self-custody)
 
 Run a bonded PoS validator on the Alpha mainnet **without sharing your
-private key with anyone** — including the operator. All commands run on
-the VPS node itself; the RPC port is localhost-only.
+private key with anyone** — including the operator.
+
+**Two ways to run the commands:**
+
+- **Self-hosted (recommended for public validators):** run your own node
+  (`python alphad.py --chain main --datadir ./data-mainnet`) and issue the
+  RPC calls against *your* node. RPC is localhost-only, so this is the only
+  option unless you are the node operator.
+- **Operator path (the project VPS):** the commands below were written for
+  the VPS node (`~/alpha-v2-data-main`, RPC on `127.0.0.1:8332`). Only use
+  this if you operate that node.
 
 PoS is enabled on mainnet. Checkpoint interval: **720 blocks**
 (~24 h at the 120 s target). Minimum bond: **100 ALPHA**.
 
 ## 0. Prerequisites
 
-- Mainnet node running (`alpha-mainnet.service` on the VPS)
+- A synced mainnet node — your own, or the VPS node (`alpha-mainnet.service`)
 - Your ALPHA in the browser wallet (coinbase outputs must have
   **>100 confirmations** before they are spendable — check the explorer)
 
@@ -18,7 +27,11 @@ PoS is enabled on mainnet. Checkpoint interval: **720 blocks**
 Browser wallet → your address → **Show WIF** → copy the `K/L/5…` string.
 This is the private key — anyone holding it controls the coins.
 
-## 2. SSH into the VPS
+## 2. Get shell access to your node
+
+**Self-hosted:** you are already on the machine running `alphad.py`.
+
+**VPS (operator only):**
 
 ```bash
 ssh alphabetin@68.178.163.58
@@ -26,12 +39,17 @@ ssh alphabetin@68.178.163.58
 
 ## 3. Import the key into the node wallet
 
+Set `COOKIE` to your node's cookie file first — `./data-mainnet/.cookie`
+for a self-hosted node, `~/alpha-v2-data-main/.cookie` on the VPS:
+
 ```bash
-COOKIE=$(cat ~/alpha-v2-data-main/.cookie)
+COOKIE=$(cat ./data-mainnet/.cookie)   # adjust path for your datadir
 curl -s -u "$COOKIE" -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"importprivkey","params":["PASTE_WIF_HERE"]}' \
   http://127.0.0.1:8332/
 ```
+
+(If your node uses a different `--rpcport`, replace `8332` accordingly.)
 
 Expected result: `{"result":"alpha1…","error":null}` — the returned
 address must match your wallet address.
@@ -104,16 +122,17 @@ curl -s -u "$COOKIE" -H 'content-type: application/json' \
 
 ## 7. Keep voting (automation)
 
-Checkpoints land every 720 blocks. A cron job can attest automatically:
+Checkpoints land every 720 blocks. A cron job can attest automatically —
+`posvote-cron.sh` works on any node: set `ALPHA_DATADIR` to your datadir
+and `VALIDATOR_ADDRESS` to your `alpha1…` address:
 
 ```bash
+export ALPHA_DATADIR=./data-mainnet
+export VALIDATOR_ADDRESS=alpha1…
 crontab -e
 # every 10 min:
-*/10 * * * * /home/alphabetin/alpha-v2/scripts/posvote-cron.sh
+*/10 * * * * /path/to/alpha-blockchain/scripts/posvote-cron.sh
 ```
-
-(A small wrapper script that runs the step-6 commands; ask for it if you
-want me to add `scripts/posvote-cron.sh` to the repo.)
 
 ## Notes
 

@@ -89,17 +89,34 @@ PoW reorganization.</p>
       <li>Vote window: recent checkpoints only (replay-safe per network)</li>
     </ul></div>
 </div>
-<h3 style="margin-top:32px">How to join (mainnet)</h3>
-<div class="card"><ol style="margin:0;padding-left:20px;line-height:1.9">
-  <li>Hold ≥ <b>100 ALPHA</b> on mainnet — your mined rewards count toward the bond</li>
-  <li>Run a full node and import your key: <code>importprivkey &lt;WIF&gt;</code> —
-    step-by-step in the <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md">validator setup guide</a></li>
-  <li>Bond: <code>posbond</code> RPC locks ALPHA into a slashable POSBOND position (pick an unlock height; optional delegate)</li>
-  <li>Register your validator key: <code>posregister</code></li>
-  <li>Attest checkpoints: <code>posvote height blockhash</code> — the node signs + submits; in-block POSV votes carry weight</li>
-  <li>Earn: your pro-rata share of the validator pool accrues automatically; withdraw on-chain with an OP_CLAIM transaction</li>
+<h3 style="margin-top:32px">Become a validator — 5 steps</h3>
+<div class="card"><p style="margin-top:0">You need three things: <b>≥ 100 ALPHA</b>,
+a <b>computer running the Alpha node</b>, and about <b>30 minutes</b>. Every step
+below links to what you need.</p>
+<ol style="margin:0;padding-left:20px;line-height:1.9">
+  <li><b>Get ALPHA</b> — mine it with the <a href="mining.html">mining guide</a>
+    or receive it in your <a href="wallet.html">web wallet</a>. You need at least
+    100 ALPHA; freshly mined coins need 100 confirmations before spending.</li>
+  <li><b>Run a node</b> — download the software from the
+    <a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub repository</a>
+    and start it: <code>python alphad.py --chain main --datadir ./data-mainnet</code>
+    (<a href="downloads.html">downloads</a> · <a href="developers.html">developer docs</a>).</li>
+  <li><b>Load your wallet</b> — on the wallet page tap <b>Show WIF</b> and copy it,
+    then on your node run <code>importprivkey &lt;WIF&gt;</code> — your existing
+    coins become spendable by the node. (Keep the WIF private — it controls your funds.)</li>
+  <li><b>Bond 100 ALPHA</b> — run <code>posbond</code> on your node. It locks your
+    stake into a slashable POSBOND output and registers your validator pubkey
+    on-chain in the same transaction.</li>
+  <li><b>Attest checkpoints</b> — run <code>posvote height blockhash</code> every
+    checkpoint (~720 blocks). Automate it with cron using
+    <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/scripts/posvote-cron.sh">posvote-cron.sh</a>.</li>
 </ol>
-<p style="color:var(--dim);font-size:13px;margin:10px 0 0">Full node + open port required — validators that go offline simply miss rewards (no penalty beyond lost share; slashing only applies to equivocation). Check <code>posinfo</code> for live validator count, quorum and finalized tip.</p></div>
+<p style="color:var(--dim);font-size:13px;margin:10px 0 0">Every command, copy-paste
+ready: the full walkthrough is in
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md"><b>VALIDATOR_SETUP.md</b></a>.
+Validators that go offline simply miss rewards — no penalty beyond lost share;
+slashing applies only to equivocation (signing two different checkpoints at the
+same height). Check <code>posinfo</code> for live validator count and quorum.</p></div>
 <h3 style="margin-top:32px">RPC</h3>
 <div class="card tablecard"><table>
   <tr><th>Method</th><th>Purpose</th></tr>
