@@ -6,6 +6,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Full-project audit pass (community links, secrets, stale docs, VPS hygiene)
+- **Community links removed:** old-project Telegram/Discord/Reddit URLs
+  stripped from `site.js` (nav dropdown + footer), `community.html`
+  (now "coming soon" cards), `contact.html`, and index JSON-LD `sameAs`.
+  New official channels will be added when created.
+- **Wallet QR scanner vendored:** `html5-qrcode@2.3.8` now served locally
+  (`assets/html5-qrcode.min.js`) instead of unpkg CDN — no third-party
+  JS on the wallet page.
+- **README rewritten:** was describing the old Bitcoin-clone (50 ALPHA /
+  210k halvings / "mainnet live" / wrong GitHub org). Now documents the
+  real protocol (10 ALPHA / 120 s / 1,051,200 halvings / 21M cap), PoS,
+  mining options, layout, pre-launch status.
+- **`deploy_vps.sh`:** repo URL fixed to `alpha-chain-project` org.
+- **`community_setup.py`:** removed incorrect "25% reserve + Bitcoin
+  schedule" tokenomics claims — allocation is now labeled an off-chain
+  governance plan (multisig tool itself unchanged, verified on regtest).
+- **VPS hygiene (live fixes):**
+  - Old-project `alphaweb.service` (:8080) + `alpha-bot.service` stopped
+    and disabled — they were still serving the previous project.
+  - nginx `alpha-ip` vhost repointed `proxy_pass` 8080 → 8090, so
+    `http://<vps>/` now serves the v2 site (was serving the old project).
+  - `alphaweb-v2.service` + `alpha-reg2.service` created (systemd user,
+    auto-restart + linger) — public explorer backend and regtest node
+    now survive reboots; alphaweb bound to 127.0.0.1 (nginx-only path).
+- Verified: 162/162 tests, all Python compiles, all JS parses, 23 website
+  pages + sitemap consistent, no secrets in tracked files, live external
+  site + API responding.
+
 ### Phase 10 cont. — txindex spend value + API security report
 - `alpha/blockchain.py`: new `utxo_txout_lookup(block)` — resolves
   prevouts to full `TxOut` (value + script_pubkey), incl. intra-block

@@ -1,11 +1,11 @@
 
-/* QR scan — camera + image upload via html5-qrcode (lazy-loaded CDN) */
+/* QR scan — camera + image upload via html5-qrcode (lazy-loaded, vendored) */
 let _qrScanner=null,_qrTarget=null;
 function _loadQR(cb){
   if(window.Html5QrcodeScanner){cb();return;}
   const s=document.createElement("script");
-  s.src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
-  s.onload=cb;s.onerror=()=>alert("Scanner library failed to load — check internet");
+  s.src="assets/html5-qrcode.min.js";
+  s.onload=cb;s.onerror=()=>alert("Scanner library failed to load");
   document.head.appendChild(s);
 }
 function scanQR(targetId){

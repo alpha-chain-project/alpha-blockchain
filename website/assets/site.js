@@ -50,9 +50,7 @@ function nav(active) {
     `<a class="nl${k===active?' active':''}" href="${h}">${t}</a>`).join('');
   const moreActive = MORE.some(([, , k]) => k === active);
   const more = MORE.map(([h,t,k]) =>
-    `<a${k===active?' class="active"':''} href="${h}">${t}</a>`).join('') +
-    `<a href="https://t.me/alpha_blockchain_official" target="_blank" rel="noopener">Telegram</a>` +
-    `<a href="https://discord.gg/p89Z2SsCeg" target="_blank" rel="noopener">Discord</a>`;
+    `<a${k===active?' class="active"':''} href="${h}">${t}</a>`).join('');
   const n = document.querySelector('nav.top') || document.querySelector('nav');
   if (!n) return;
   n.classList.add('top');
@@ -116,9 +114,7 @@ function footer() {
       </div>
       <div>Alpha Blockchain — security-first hybrid PoW + PoS · exactly 21,000,000 ALPHA</div>
       <div style="margin-top:6px">© ${new Date().getFullYear()} Alpha Blockchain ·
-        <a href="https://t.me/alpha_blockchain_official" target="_blank" rel="noopener">Telegram</a> ·
-        <a href="https://discord.gg/p89Z2SsCeg" target="_blank" rel="noopener">Discord</a> ·
-        <a href="https://www.reddit.com/r/alphablockchain/" target="_blank" rel="noopener">Reddit</a></div>
+        Community channels — coming soon</div>
     </div>`;
   document.body.appendChild(f);
 }

@@ -1,30 +1,24 @@
 # Alpha Blockchain
 
-A faithful, dependency-free reimplementation of **Bitcoin's technology and
-logic** in pure Python. The coin (ALPHA) works exactly like Bitcoin (BTC):
-same supply, same issuance schedule, same proof-of-work, same UTXO model,
-same Script, same wire formats.
+A security-first hybrid **Proof-of-Work + Proof-of-Stake** blockchain written
+in pure Python — UTXO model, SHA-256d mining, Script engine, SegWit/Taproot
+support, token/DEX/payments layers, and a full web stack (node, explorer,
+wallet, REST + JSON-RPC APIs).
 
-No third-party packages — everything (secp256k1 ECDSA, RIPEMD-160, SHA-256d,
-Base58Check, Bech32, Script interpreter, P2P protocol) is implemented from
-the specs.
+**Exactly 21,000,000 ALPHA — ever.** Emission, subsidy, halving and the supply
+cap are enforced by consensus on every block.
 
-## Download (no technical knowledge needed)
-
-Prebuilt node binaries — download, unzip, run:
-
-| Platform | Download |
-|---|---|
-| Windows | [alphad-windows-latest.zip](https://github.com/alphacoin-network/alpha-blockchain/releases/download/v1.0.0/alphad-windows-latest.zip) → double-click `Start-Alpha-Node.bat` |
-| Linux | [alphad-ubuntu-latest.zip](https://github.com/alphacoin-network/alpha-blockchain/releases/download/v1.0.0/alphad-ubuntu-latest.zip) → `./start-node.sh` |
-| macOS | [alphad-macos-latest.zip](https://github.com/alphacoin-network/alpha-blockchain/releases/download/v1.0.0/alphad-macos-latest.zip) → `./start-node.sh` |
-
-All releases: [GitHub Releases](https://github.com/alphacoin-network/alpha-blockchain/releases)
+> **Status: pre-launch.** Mainnet is not live yet — it launches only after the
+> independent security audit (Phase 15). Test networks (testnet/regtest) are
+> public for development. See `DEVELOPMENT_ROADMAP.md` for honest per-phase
+> status.
 
 ## Run from source
 
 ```bash
-# start the daemon (regtest is the easy-difficulty local chain)
+pip install -r requirements.txt     # cryptography (audited crypto backend)
+
+# local regtest chain (trivial PoW, for development)
 python alphad.py --chain regtest --datadir ./data --rpcport 18443 --port 18444
 
 # CLI (like bitcoin-cli)
@@ -34,179 +28,66 @@ python alpha_cli.py getbalance
 python alpha_cli.py sendtoaddress <address> 1.5
 python alpha_cli.py getblockchaininfo
 
-# connect a second node
-python alphad.py --chain regtest --datadir ./data2 --rpcport 19443 --port 18445
-python alpha_cli.py --rpcport 19443 addnode 127.0.0.1:18444
+# public testnet node
+python alphad.py --chain test --datadir ./data-test --rpcport 20332 --port 20333
 ```
 
-Networks: `--chain main` (Bitcoin-identical economics — 21M supply, 50→halving
-every 210k blocks — with a CPU-friendly launch difficulty `0x1e0fffff`),
-`--chain test`, `--chain regtest` (trivial PoW + 150-block halving like
-Bitcoin Core regtest, for local testing).
+Networks: `--chain main` (mainnet params — do not use pre-launch),
+`--chain test` (public testnet), `--chain regtest` (instant-difficulty local
+chain). RPC uses bitcoind-style `.cookie` auth and fails closed.
 
-## Join the live network (mainnet)
-
-The public mainnet is live — nodes auto-connect to seed nodes, and anyone
-can mine ALPHA like early Bitcoin:
+## Mining
 
 ```bash
-git clone https://github.com/alphacoin-network/alpha-blockchain.git
-cd alpha-blockchain
-
-# 1. run a node — auto-connects to public seed nodes
-python alphad.py --chain main --datadir ./data-mainnet
-
-# 2. mine (rewards go to your wallet)
-python mine_alpha.py --datadir ./data-mainnet
-
-# 3. public explorer: http://68.178.163.58:8080
+python mine_alpha.py --address alpha1… --threads 8     # solo miner
+python pool_miner.py --address alpha1…                  # getwork pool miner
+python stratum_miner.py --address alpha1… --pool        # stratum (solo or pool shares)
 ```
 
-## Offline / LAN operation
+The node also exposes `getwork`/`submitwork`, `getblocktemplate` (with
+`longpoll`), and `submitblock` JSON-RPC for external miners. Browser mining is
+available on the mining page (regtest/testnet).
 
-The network keeps working **without the public internet**:
-
-- **Standalone** — a node mines, signs and validates fully offline
-- **LAN auto-discovery** — nodes on the same local network find each other
-  via UDP broadcast on port **8334** (`ALPHA|<net>|<port>` beacon) and
-  connect automatically — no seed needed
-- **Offline signing** — build + sign txs offline with
-  `createrawtransaction` / `signrawtransaction`, then broadcast later with
-  `sendrawtransaction` when connectivity returns
-- When the internet comes back, the node resyncs from the seed nodes.
-
-### Community setup (founding members only)
-
-```bash
-# community reserve (5 members → 3-of-5 multisig, 25% = 5,250,000 ALPHA)
-python community_setup.py --chain main        # creates wallets + reserve addr
-
-# mine into the reserve / your wallet
-python alpha_cli.py generatetoaddress 100 <reserve_or_your_address> --rpcport 8332
-
-# block explorer + website
-python alphaweb.py --port 8080                 # http://localhost:8080
-```
-
-### VPS / AWS deployment
-
-```bash
-# on Ubuntu/Debian server:
-bash deploy_vps.sh
-```
-
-### Community & tokenomics
-
-- **25% community reserve** — 5,250,000 ALPHA in a 3-of-5 multisig (any 3 of 5
-  members must sign; no single member controls the fund)
-- **75% mined** — 15,750,000 ALPHA released by the Bitcoin-style schedule
-- **Provable burn** — `burnalpha <amount>` destroys coins via OP_RETURN
-- **Atomic swaps** — `createswap/redeemswap/refundswap` HTLC contracts for
-  trustless exchange with Bitcoin-family chains
-
-## Bitcoin equivalence
-
-| Feature | Bitcoin | Alpha |
-|---|---|---|
-| Max supply | 21,000,000 BTC | 21,000,000 ALPHA |
-| Smallest unit | 1 satoshi (10⁻⁸) | 1 alphasat (10⁻⁸) |
-| Actual total issued | 20,999,999.9769 | identical |
-| Block subsidy | 50 → halving every 210,000 blocks | identical |
-| Block time | 10 minutes | identical |
-| Difficulty retarget | every 2016 blocks, ±4× clamp | identical |
-| PoW | SHA-256d(header) ≤ target(nBits) | identical |
-| Block header | 80 B: version, prev, merkle, time, bits, nonce | byte-identical |
-| Coinbase maturity | 100 blocks | identical |
-| Max block weight | 4,000,000 WU | identical |
-| Curve / signatures | secp256k1 + ECDSA + DER | identical (pure Python) |
-| Nonce generation | RFC 6979 deterministic, low-S | identical |
-| Address types | Base58 P2PKH/P2SH, bech32 segwit | identical formats |
-| Private keys | WIF Base58Check | identical |
-| Script | full interpreter: P2PK, P2PKH, P2SH, multisig, OP_RETURN | identical semantics |
-| Timelocks | nLockTime, CLTV (BIP65), CSV (BIP112), RBF flag | identical |
-| Sighash | legacy ALL/NONE/SINGLE/ANYONECANPAY + BIP143 | identical (incl. SINGLE bug) |
-| SegWit | BIP141: witness serialization, wtxid, commitment, P2WPKH/P2WSH | identical |
-| P2P wire | magic + command + checksum framing; version/verack/inv/getdata/tx/block/headers/getheaders/ping/addr | identical format |
-| Mempool | script-verify, finality, RBF replacement | same policy |
-| Reorgs | most-chainwork wins | identical rule |
-| Genesis quirk | coinbase output unspendable | reproduced |
-
-Extras on top of Bitcoin: the **ALP token protocol** (Omni-style assets via
-OP_RETURN — anyone can issue/mint/send/burn tokens), **signed messages**
-(signmessage/verifymessage), **SPV merkle proofs** (gettxoutproof), a
-**bitcoind-style REST API**, and a full **website + block explorer**
-(`alphaweb.py`).
-
-Not implemented (yet): Taproot/BIP340-342, HD wallets (BIP32), bloom
-filters, compact blocks, pruning, fee estimation, descriptor wallets,
-wallet encryption.
-
-## Tokens (ALP protocol)
-
-```bash
-python alpha_cli.py createtoken MyToken 8 1000000      # issue -> token_id
-python alpha_cli.py listtokens                          # registry
-python alpha_cli.py sendtoken <token_id> <addr> 100     # transfer
-python alpha_cli.py gettokenbalance <token_id>          # balances
-python alpha_cli.py minttoken <token_id> 500            # issuer only
-python alpha_cli.py burntoken <token_id> 50
-```
-
-Token state is indexed by a deterministic layer over the base chain —
-decentralized, anyone can build on it.
-
-## Website + Explorer
-
-```bash
-python alphad.py --chain regtest --datadir ./data    # node on :18443
-python alphaweb.py --port 8080                        # site on :8080
-```
-
-Landing page with 3D ALPHA coin, live network stats, block explorer,
-token registry, full API docs, a getting-started guide (`guide.html` —
-wallet safety, confirmations, individual/business use, FAQ) and a
-whitepaper with protocol diagrams (`whitepaper.html`).
-
-See `docs/USECASES.md` for real-world end-to-end flows (merchant checkout,
-escrow, loans, token launches, KYC-gated assets, supply chain, NFT sales)
-and `examples/use_cases.py` for a runnable demo.
-
-## Layout
+## Repository layout
 
 ```
-alpha/
-  constants.py    consensus constants + chain params (main/test/regtest)
-  utils.py        serialization, varints, nBits<->target, pure-py RIPEMD-160
-  crypto.py       secp256k1 ECDSA, RFC6979, DER, low-S
-  base58.py       Base58Check
-  bech32.py       Bech32/Bech32m (BIP173/350)
-  script.py       Script engine: opcodes, P2SH, witness programs, CLTV/CSV
-  transaction.py  UTXO tx model, legacy + segwit serialization, sighash
-  block.py        header, merkle trees, witness commitment
-  blockchain.py   UTXO set, full validation, retarget, reorgs, genesis
-  mempool.py      unconfirmed tx policy + RBF
-  miner.py        block template (BIP34 coinbase) + PoW loop
-  wallet.py       keys, WIF, addresses, coin selection, signing
-  net.py          Bitcoin P2P wire protocol
-  node.py         full node (chain + mempool + peers + wallet)
-  tokens.py       ALP token protocol + deterministic indexer
-  merkleproof.py  partial merkle trees (SPV proofs)
-  rpc.py          bitcoind-style JSON-RPC + /rest/ endpoints
+alpha/            core node: chain, mempool, miner, wallet, net, rpc, pos,
+                  stratum, pool, txindex, addrman + product modules
+                  (tokens, dex, amm, escrow, staking, payments, identity,
+                  web3, ai, enterprise, market)
 alphad.py         daemon entry point
 alpha_cli.py      CLI client
-alphaweb.py       website + explorer server
-website/          full site (index/explorer/tokens/api) + 3D coin logo
-tests/            34 tests incl. real Bitcoin known-answer vectors
+alphaweb.py       website + explorer + public REST API
+website/          23-page site: explorer, wallet, mining, API docs, …
+tests/            162 tests incl. Bitcoin known-answer vectors + fuzz harness
+tools/            benchmarks, fuzzing, emission sim, wallet vectors
+mobile/           Expo wallet app
+docs/             integration guides, use cases, wallet vectors
+brand/            SVG logo system, tokens, renders
+pkg/              node+miner bundles for end users
 ```
+
+## Documentation
+
+- `DEVELOPMENT_ROADMAP.md` — 15-phase plan with honest status
+- `CHANGELOG.md` — per-phase change log
+- `SECURITY_AUDIT_REPORT.md` — master security index (all component reports)
+- `API_SECURITY_REPORT.md` — RPC/REST/stratum security posture
+- `AUDIT_READINESS.md` + `AUDITOR_BRIEF.md` — Phase 15 external-audit scope
+- `OPS_RUNBOOK.md` — deploy, backup/restore, ops procedures
+- `website/api.html` — full public API guide (served with the site)
 
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests
 ```
 
-Includes the ultimate compatibility check: rebuilding **Bitcoin's real
-genesis block** from our primitives and matching its known hash
-`000000000019d6...ce26f`, plus Satoshi's address, known WIF/address/bech32
-vectors, the exact 20,999,999.9769 total supply, live mining, spends,
-reorgs, and P2P sync between two nodes.
+Includes Bitcoin known-answer vectors (genesis block reproduction, address/
+WIF/bech32 vectors), consensus attack tests, reorg tests, pool/stratum tests,
+PoS finality/slashing tests, and a deterministic fuzz harness
+(`tools/fuzz.py` — 100k iterations × 4 surfaces).
+
+## License
+
+See `LICENSE`.

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""community_setup — create the 5-member Alpha community reserve.
+"""community_setup — create an N-of-M multisig community reserve.
 
 Generates:
   * 5 member wallets (each member keeps their own WIF private key)
   * A 3-of-5 multisig reserve address — NO single member can spend alone,
-    any 3 of 5 must sign (trustless community fund, like a board)
-  * An allocation plan: 25% of total supply (5,250,000 ALPHA) reserved
-    for the community, 75% released by Bitcoin-style mining.
+    any 3 of 5 must sign (trustless community fund)
+  * An allocation PLAN file — allocation percentages are an off-chain
+    governance decision, NOT a consensus rule. ALPHA issuance is the
+    10 ALPHA / 120 s emission schedule with halvings every 1,051,200
+    blocks (see EMISSION_SCHEDULE.md); there is no protocol-level
+    community reserve.
 
 Usage:  python community_setup.py [--chain main|regtest]
 """
@@ -21,7 +24,7 @@ from alpha import script
 CHAINS = {"main": constants.MAINNET, "test": constants.TESTNET,
           "regtest": constants.REGTEST}
 TOTAL_SUPPLY = 21_000_000
-RESERVE_PCT = 25
+RESERVE_PCT = 25          # off-chain plan only — not a consensus rule
 MEMBERS = 5
 REQUIRED_SIGS = 3
 
@@ -47,13 +50,13 @@ def main():
     reserve_addr = b58encode_check(
         bytes([params.base58_script_address]) + hash160(redeem))
 
-    reserve_total = TOTAL_SUPPLY * RESERVE_PCT // 100   # 5,250,000
+    reserve_total = TOTAL_SUPPLY * RESERVE_PCT // 100   # plan figure only
     plan = {
         "network": params.name,
         "total_supply": TOTAL_SUPPLY,
         "reserve_pct": RESERVE_PCT,
+        "note": "allocation is an off-chain governance plan, not consensus",
         "reserve_alpha": reserve_total,
-        "mined_supply": TOTAL_SUPPLY - reserve_total,
         "reserve_address": reserve_addr,
         "reserve_type": f"{REQUIRED_SIGS}-of-{MEMBERS} multisig (P2SH)",
         "redeem_script": redeem.hex(),
@@ -77,10 +80,10 @@ def main():
 RESERVE (3-of-5 multisig — any 3 members must approve a spend):
   {reserve_addr}
 
-ALLOCATION
+ALLOCATION PLAN (off-chain governance — NOT enforced by consensus)
   Total supply      : {TOTAL_SUPPLY:>12,} ALPHA
-  Community reserve : {reserve_total:>12,} ALPHA  (25%, held in multisig)
-  Mining release    : {TOTAL_SUPPLY - reserve_total:>12,} ALPHA  (75%, Bitcoin schedule)
+  Community reserve : {reserve_total:>12,} ALPHA  ({RESERVE_PCT}%, held in multisig)
+  Remainder         : {TOTAL_SUPPLY - reserve_total:>12,} ALPHA  (emission schedule)
   Per member share  : {reserve_total // MEMBERS:>12,} ALPHA (when distributed)
 
 Saved to {out} — keep it PRIVATE (contains member WIF keys).
