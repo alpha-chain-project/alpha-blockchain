@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Mainnet genesis — live, supply 0, mining awaits payout address
+- `alpha-mainnet.service` deployed on VPS: P2P `68.178.163.58:8333`,
+  stratum `:8335`, RPC `127.0.0.1:8332` (cookie auth, localhost only).
+- Chain at genesis (height 0), `supply: 0.0` — PoW-only (`pos_enabled=False`),
+  no miner configured until owner supplies payout address.
+- PoW limit `0x1E0FFFFF` with 720-block retarget — difficulty adjusts to
+  real hashrate automatically.
+
 ### Visual-diagram website pass + API security hardening
 - **Inline SVG diagrams added sitewide** so every concept is visual:
   architecture layer stack (L0–L4) + finality flow, index "How Alpha
