@@ -3,22 +3,22 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Validators &amp; Staking — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. v1 live on regtest/testnet.">
+<meta name="description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet.">
 <link rel="canonical" href="/validators.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Validators &amp; Staking — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. v1 live on regtest/testnet.">
+<meta property="og:description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Validators &amp; Staking — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. v1 live on regtest/testnet."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Validators &amp; staking</h2>
-<p class="sub"><span class="pill info">V1 LIVE ON REGTEST/TESTNET — MAINNET PENDING</span></p>
+<p class="sub"><span class="pill ok">LIVE ON MAINNET</span> <span class="pill info">regtest + testnet also running</span></p>
 <p class="sub">Alpha is hybrid: PoW produces blocks, bonded validators attest to
 checkpoints, and a finalized checkpoint cannot be reverted by an ordinary
 PoW reorganization.</p>
@@ -83,22 +83,23 @@ PoW reorganization.</p>
   <div class="card"><h3>Parameters</h3>
     <ul>
       <li>Regtest: checkpoint every 10 blocks, min bond 1 sat (testing)</li>
-      <li>Testnet: every 100 blocks, min bond 100 ALPHA (proposed)</li>
-      <li>Mainnet: every 720 blocks (~24 h), min bond 100 ALPHA — <b>disabled</b> until audit</li>
+      <li>Testnet: every 100 blocks, min bond 100 ALPHA</li>
+      <li><b>Mainnet:</b> every 720 blocks, min bond 100 ALPHA — <b>enabled</b></li>
       <li>Quorum: 2/3 of eligible bonded stake, integer-exact</li>
       <li>Vote window: recent checkpoints only (replay-safe per network)</li>
     </ul></div>
 </div>
-<h3 style="margin-top:32px">How to join (testnet today)</h3>
+<h3 style="margin-top:32px">How to join (mainnet)</h3>
 <div class="card"><ol style="margin:0;padding-left:20px;line-height:1.9">
-  <li>Get test ALPHA — <a href="wallet.html">faucet on the wallet page</a> (10 ALPHA / 24 h per address)</li>
-  <li>Run a node: <code>python alphad.py --chain test --datadir ./data-test --port 20333 --rpcport 20332</code></li>
+  <li>Hold ≥ <b>100 ALPHA</b> on mainnet — your mined rewards count toward the bond</li>
+  <li>Run a full node and import your key: <code>importprivkey &lt;WIF&gt;</code> —
+    step-by-step in the <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md">validator setup guide</a></li>
   <li>Bond: <code>posbond</code> RPC locks ALPHA into a slashable POSBOND position (pick an unlock height; optional delegate)</li>
   <li>Register your validator key: <code>posregister</code></li>
   <li>Attest checkpoints: <code>posvote height blockhash</code> — the node signs + submits; in-block POSV votes carry weight</li>
   <li>Earn: your pro-rata share of the validator pool accrues automatically; withdraw on-chain with an OP_CLAIM transaction</li>
 </ol>
-<p style="color:var(--dim);font-size:13px;margin:10px 0 0">Full node + open port required — validators that go offline simply miss rewards (no penalty beyond lost share; slashing only applies to equivocation).</p></div>
+<p style="color:var(--dim);font-size:13px;margin:10px 0 0">Full node + open port required — validators that go offline simply miss rewards (no penalty beyond lost share; slashing only applies to equivocation). Check <code>posinfo</code> for live validator count, quorum and finalized tip.</p></div>
 <h3 style="margin-top:32px">RPC</h3>
 <div class="card tablecard"><table>
   <tr><th>Method</th><th>Purpose</th></tr>
@@ -110,9 +111,11 @@ PoW reorganization.</p>
 </table></div>
 <div class="note"><b>Honest limitations:</b> instant bond seizure is not possible
 under bare-CLTV bonds (seizure takes effect at unlock height); pool payouts are
-P2PKH-co-signed (no covenant script yet); mainnet enable waits for the Phase 15
-audit + committee-size decision. The old "staking" RPC remains a separate CLTV
-yield product — it is not consensus staking.</div>
+P2PKH-co-signed (no covenant script yet); the reward split activates once the
+validator pool payout address is configured on mainnet. PoS finality itself is
+enabled on mainnet — external audit coverage of the PoS path is ongoing. The
+old "staking" RPC remains a separate CLTV yield product — it is not consensus
+staking.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('val');footer();</script>

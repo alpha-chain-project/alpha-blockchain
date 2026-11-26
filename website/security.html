@@ -55,8 +55,8 @@ and safe failure.</p>
       <li>Exposed secrets in local files (VPS password, WIF keys) — rotation required</li>
       <li>Wallet hardening continues — BIP44 change chain + fee estimator pending (Phase 9 remainder)</li>
       <li>P2P eclipse/DoS hardening incomplete</li>
-      <li>PoS live on test/regtest — instant seizure, wallet distribution automation and mainnet enable pending</li>
-      <li>No independent audit yet — required before mainnet</li>
+      <li>PoS enabled on mainnet — instant bond seizure (CLTV limitation), pool payout automation and external audit coverage remain open</li>
+      <li>No independent audit yet — mainnet launched on internal audit coverage; external audit engagement pending</li>
     </ul></div>
 </div>
 <h3 style="margin-top:36px">Security program</h3>
@@ -65,10 +65,10 @@ and safe failure.</p>
   <div class="card"><h3>Testing</h3><p>Unit + integration + consensus regression tests (162 passing), emission verification, reorg tests, 11 consensus attack tests, 100k×4-surface fuzz clean. Eclipse simulation + load tests in progress (Phase 13).</p></div>
   <div class="card"><h3>Disclosure</h3><p>Report vulnerabilities privately via the community channels; we aim for coordinated disclosure.</p></div>
 </div>
-<div class="note"><b>Honest status:</b> Alpha mainnet is live as PoW-only
-(pre-launch audit program continues; PoS finality enables after audit).
-Testnet coins have no value. Known critical items are tracked openly above —
-nothing is claimed "unhackable".</div>
+<div class="note"><b>Honest status:</b> Alpha mainnet is live with PoW mining and
+PoS finality enabled; the external audit program continues. Testnet coins have
+no value. Known critical items are tracked openly above — nothing is claimed
+"unhackable".</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('sec');footer();</script>

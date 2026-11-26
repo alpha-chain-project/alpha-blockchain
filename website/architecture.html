@@ -49,14 +49,14 @@ audited, upgraded and replaced independently.</p>
     <rect x="90" y="154" width="540" height="58" rx="12" fill="#131a26" stroke="#34e0a1" stroke-opacity=".55"/>
     <text x="112" y="178" fill="#e8edf7" font-family="Space Grotesk,sans-serif" font-size="15" font-weight="700">L2 · PoS finality</text>
     <text x="112" y="196" fill="#8b96ab" font-size="11.5">Registry · bonds · committee votes · checkpoints · slashing · OP_CLAIM</text>
-    <text x="612" y="178" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">test/regtest live</text>
+    <text x="612" y="178" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">mainnet live</text>
   </g>
   <line x1="360" y1="212" x2="360" y2="224" stroke="#5a6478" stroke-width="1.5" marker-end="url(#arr)"/>
   <g>
     <rect x="90" y="226" width="540" height="58" rx="12" fill="#131a26" stroke="#5ee6ff" stroke-opacity=".45"/>
     <text x="112" y="250" fill="#e8edf7" font-family="Space Grotesk,sans-serif" font-size="15" font-weight="700">L1 · PoW chain</text>
     <text x="112" y="268" fill="#8b96ab" font-size="11.5">UTXO · Script (legacy/SegWit/Taproot) · SHA-256d · subsidy &amp; 21M cap</text>
-    <text x="612" y="250" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">live (regtest)</text>
+    <text x="612" y="250" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">live (mainnet)</text>
   </g>
   <line x1="360" y1="284" x2="360" y2="296" stroke="#5a6478" stroke-width="1.5" marker-end="url(#arr)"/>
   <g>
@@ -71,14 +71,14 @@ audited, upgraded and replaced independently.</p>
 <tr><th>Layer</th><th>Responsibility</th><th>Status</th></tr>
 <tr><td class="num">L4</td><td>Products: Wallet, Explorer, Mining, Validator, DEX, Payments, Dev Platform</td><td><span class="pill info">in progress</span></td></tr>
 <tr><td class="num">L3</td><td>Execution: mempool, UTXO index, parallel sig-verify, fee market</td><td><span class="pill warn">partial</span></td></tr>
-<tr><td class="num">L2</td><td>PoS finality: validator registry, POSBOND bonds, committee, in-block votes, delegation, checkpoints, slashing, OP_CLAIM rewards</td><td><span class="pill ok">live (test/regtest)</span></td></tr>
-<tr><td class="num">L1</td><td>PoW chain: UTXO, Script, SHA-256d, subsidy &amp; 21M cap</td><td><span class="pill ok">live (regtest)</span></td></tr>
+<tr><td class="num">L2</td><td>PoS finality: validator registry, POSBOND bonds, committee, in-block votes, delegation, checkpoints, slashing, OP_CLAIM rewards</td><td><span class="pill ok">live (mainnet)</span></td></tr>
+<tr><td class="num">L1</td><td>PoW chain: UTXO, Script, SHA-256d, subsidy &amp; 21M cap</td><td><span class="pill ok">live (mainnet)</span></td></tr>
 <tr><td class="num">L0</td><td>P2P: peer discovery, headers sync, relay, eclipse resistance</td><td><span class="pill warn">partial</span></td></tr>
 </table></div>
 <h3 style="margin-top:36px">Fork choice &amp; finality</h3>
 <div class="grid g2" style="margin-top:16px">
-<div class="card"><h3>Now — PoW + PoS (test/regtest)</h3><p>Longest-chain (most-work) fork choice selects blocks; PoS validator attestations vote inside blocks and finalize checkpoints — a finalized checkpoint cannot be silently reverted by an ordinary PoW reorg. Coinbase maturity = 100 blocks.</p></div>
-<div class="card"><h3>Mainnet (pending audit)</h3><p>PoW remains the base security layer; PoS finality is implemented and exercised on testnet/regtest but stays disabled on mainnet until Phase 15 audit. Recovery rules for validator-quorum outages are specified in THREAT_MODELS.md.</p></div>
+<div class="card"><h3>Now — PoW + PoS (mainnet live)</h3><p>Longest-chain (most-work) fork choice selects blocks; PoS validator attestations vote inside blocks and finalize checkpoints — a finalized checkpoint cannot be silently reverted by an ordinary PoW reorg. Coinbase maturity = 100 blocks.</p></div>
+<div class="card"><h3>Mainnet — hybrid enabled</h3><p>PoW remains the base security layer; PoS finality is enabled on mainnet — bonded validators attest to checkpoints and finalized history is protected from ordinary PoW reorgs. External audit coverage of the PoS path is ongoing; recovery rules for validator-quorum outages are specified in THREAT_MODELS.md.</p></div>
 </div>
 
 <!-- Finality flow diagram -->
@@ -120,8 +120,8 @@ audited, upgraded and replaced independently.</p>
   <line x1="420" y1="86" x2="468" y2="86" stroke="#ff5d6c" stroke-width="1.5" stroke-dasharray="4,3"/>
 </svg>
 
-<div class="note"><b>No overclaiming:</b> PoS finality is live on test networks today; mainnet's
-security story remains "hardened PoW" until the PoS layer passes the external audit.</div>
+<div class="note"><b>No overclaiming:</b> PoS finality is enabled on mainnet; the external
+audit program continues and we do not claim the PoS path is audit-complete until it is.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('arch');footer();</script>

@@ -108,9 +108,9 @@ const PH=[
  deliv:["Share verification + stale-job rejection","Persistent pool DB + reorg journal","Stratum solo + pool modes with per-session VARDIFF","GBT proposal + longpoll (~60s tip-change hold)","Adversarial mining tests — bad PoW/coinbase/reorg rejected","MINING_SECURITY_REPORT.md"],
  rem:[]},
 {n:6,t:"PoS validator & staking",s:"wip",
- d:"Bonded-validator finality layer — live on testnet/regtest, gated on mainnet.",
- deliv:["v1: validator registry, CLTV-stake bonds, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","v2: committed in-block POSV attestations, consensus reward split, slash confiscation accounting","6d: POSBOND consensus bonds, committee sampling, testnet pool split live","6e: delegation + pro-rata epoch reward accounting","26 PoS regression tests + fuzz clean"],
- rem:["Instant bond seizure (script-level slash flag)","On-chain reward claims/distribution automation","Validator key rotation product","Mainnet enable — post-audit"]},
+ d:"Bonded-validator finality layer — live on mainnet + testnet.",
+ deliv:["v1: validator registry, CLTV-stake bonds, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","v2: committed in-block POSV attestations, consensus reward split, slash confiscation accounting","6d: POSBOND consensus bonds, committee sampling, testnet pool split live","6e: delegation + pro-rata epoch reward accounting","26 PoS regression tests + fuzz clean","6f: pos_enabled=True on mainnet — first-validator onboarding underway"],
+ rem:["Instant bond seizure (script-level slash flag)","On-chain reward claims/distribution automation","Validator key rotation product","External audit sign-off for the PoS path"]},
 {n:7,t:"Exact 21M supply enforcement",s:"wip",
  d:"Hard-capped emission — integer-exact, zero dust.",
  deliv:["Emission schedule implemented consensus-side","Supply cap enforced in validation","Subsidy + fees integer-exact (no rounding dust)"],
@@ -145,8 +145,8 @@ const PH=[
  rem:["Extended soak period (ongoing)"]},
 {n:15,t:"Independent audit & mainnet",s:"wip",
  d:"External-grade audit → mainnet launch. LAUNCH GATE phase.",
- deliv:["MAINNET LIVE — genesis 2026-11-26, PoW-only","Agent security audit complete — 4 HIGH / 4 MED / 2 LOW findings fixed","173-test suite green","P2P 8333 · stratum 8335 · RPC 8332 live","Mining live — payouts to operator wallet"],
- rem:["External human security audit (firm engagement)","PoS finality enable on mainnet","Monitoring + soak period","Mainnet readiness checklist sign-off"]},
+ deliv:["MAINNET LIVE — genesis 2026-11-26","Agent security audit complete — 4 HIGH / 4 MED / 2 LOW findings fixed","173-test suite green","P2P 8333 · stratum 8335 · RPC 8332 live","Mining live — payouts to operator wallet","PoS finality enabled on mainnet (pos_enabled=True)"],
+ rem:["External human security audit (firm engagement)","First validator onboarding + pool payout address config","Monitoring + soak period","Mainnet readiness checklist sign-off"]},
 ];
 const CLS={done:'done',wip:'wip',todo:'todo'};
 const LBL={done:'Complete',wip:'Partial',todo:'Planned'};
