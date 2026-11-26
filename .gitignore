@@ -28,3 +28,18 @@ _scan*.b64
 .env
 support.db
 *.key
+*.secret
+stratum.secret
+faucet_state.json
+testnet_pool.key
+# OS / editor junk — never commit
+.DS_Store
+Thumbs.db
+desktop.ini
+*.nsss
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+node_modules/

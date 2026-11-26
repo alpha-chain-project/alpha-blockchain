@@ -4,6 +4,36 @@ You are an **independent security auditor**. You have NOT seen this codebase
 before. Your job: find real vulnerabilities, prove them, and fix critical ones.
 Assume nothing is safe — verify everything against the actual code.
 
+## Phase 0 — Pre-publication checklist (repo goes public)
+
+Before auditing, verify the repo is safe to publish. The owner intends to make
+this repository PUBLIC on GitHub — everything committed, including full git
+history, becomes world-visible.
+
+1. **Secrets scan — working tree:** search all tracked files for passwords,
+   API keys, tokens, private keys, `.env` contents, VPS credentials,
+   connection strings with embedded auth. Known-safe exceptions: the famous
+   Bitcoin test WIF in test vectors, placeholder/example strings.
+2. **Secrets scan — full history:** `git log -p --all` (or pickaxe search) for
+   the same patterns. A secret deleted today is still public forever in
+   history — if found, report it; do NOT rewrite history without owner
+   approval (that requires force-push coordination).
+3. **`.gitignore` coverage:** confirm sensitive patterns are ignored:
+   `_vps.py`, `_deploy*`, `community_*.json`, `*.key`, `*.pem`, `.env`,
+   `*.secret`, `stratum.secret`, `faucet_state.json`, `testnet_pool.key`,
+   wallet/chain data dirs, OS junk (`.DS_Store`, `Thumbs.db`, `desktop.ini`,
+   `*.nsss`, editor dirs).
+4. **OS/editor junk:** verify no `.DS_Store`, `Thumbs.db`, `desktop.ini`,
+   swap files or IDE folders are tracked.
+5. **Infra exposure review:** VPS IPs/hostnames may appear (seed nodes MUST be
+   public for P2P — that's fine); flag anything beyond that: internal
+   hostnames, admin panels, non-public endpoints, credentials in docs.
+6. **Docs consistency:** README/whitepaper claims must match reality — no
+   "mainnet live" claims, no fabricated metrics.
+7. Report Phase-0 results as a separate section in the audit report BEFORE
+   starting the deep audit. If critical secrets are found in history, STOP and
+   tell the owner — publication must wait for rotation/history-cleaning.
+
 ## Scope
 
 Full audit of the Alpha Blockchain codebase (Python, Bitcoin-derived UTXO
