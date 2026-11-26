@@ -26,6 +26,57 @@ integer-exact in alphasats — <b>exactly 21,000,000 ALPHA, zero dust</b>.</p>
   <div class="stat"><b>120s</b><span>block time</span></div>
   <div class="stat"><b>1,051,200</b><span>halving interval</span></div>
 </div>
+
+<!-- Cumulative emission chart -->
+<div class="card" style="margin-bottom:24px">
+<svg viewBox="0 0 720 340" style="width:100%;display:block" role="img" aria-label="Cumulative ALPHA issuance curve approaching the 21 million cap">
+  <!-- gridlines -->
+  <g stroke="#22304a" stroke-width="1">
+    <line x1="60" y1="40" x2="700" y2="40"/><line x1="60" y1="120" x2="700" y2="120"/>
+    <line x1="60" y1="200" x2="700" y2="200"/><line x1="60" y1="280" x2="700" y2="280"/>
+  </g>
+  <!-- axes -->
+  <line x1="60" y1="300" x2="700" y2="300" stroke="#5a6478" stroke-width="1.5"/>
+  <line x1="60" y1="20" x2="60" y2="300" stroke="#5a6478" stroke-width="1.5"/>
+  <!-- 21M cap line -->
+  <line x1="60" y1="20" x2="700" y2="20" stroke="#34e0a1" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="695" y="14" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">21,000,000 cap</text>
+  <!-- cumulative issuance curve -->
+  <polyline points="60,300 125,160 190,90 255,55 320,37 386,29 451,24 516,22 581,21 646,20.5 700,20"
+    fill="none" stroke="url(#emitGrad)" stroke-width="2.5" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="emitGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5ee6ff"/><stop offset="1" stop-color="#7c6cff"/>
+    </linearGradient>
+  </defs>
+  <!-- era boundary ticks -->
+  <g stroke="#5a6478" stroke-width="1">
+    <line x1="125" y1="292" x2="125" y2="300"/><line x1="190" y1="292" x2="190" y2="300"/>
+    <line x1="255" y1="292" x2="255" y2="300"/><line x1="320" y1="292" x2="320" y2="300"/>
+    <line x1="386" y1="292" x2="386" y2="300"/><line x1="451" y1="292" x2="451" y2="300"/>
+    <line x1="516" y1="292" x2="516" y2="300"/><line x1="581" y1="292" x2="581" y2="300"/>
+    <line x1="646" y1="292" x2="646" y2="300"/>
+  </g>
+  <g fill="#5a6478" font-size="9" font-family="JetBrains Mono,monospace" text-anchor="middle">
+    <text x="92" y="314">E0</text><text x="157" y="314">E1</text><text x="222" y="314">E2</text>
+    <text x="287" y="314">E3</text><text x="353" y="314">E4</text><text x="418" y="314">E5</text>
+    <text x="483" y="314">E6</text><text x="548" y="314">E7</text><text x="613" y="314">E8</text>
+    <text x="673" y="314">E9</text>
+  </g>
+  <!-- y labels -->
+  <g fill="#8b96ab" font-size="10" font-family="JetBrains Mono,monospace" text-anchor="end">
+    <text x="54" y="304">0</text><text x="54" y="204">7M</text>
+    <text x="54" y="124">14M</text><text x="54" y="44">21M</text>
+  </g>
+  <!-- end annotation -->
+  <circle cx="700" cy="20" r="4" fill="#34e0a1"/>
+  <text x="700" y="212" fill="#e8edf7" font-size="11" text-anchor="end" font-family="Space Grotesk,sans-serif" font-weight="600">issuance ends at height 10,334,400</text>
+  <text x="700" y="228" fill="#8b96ab" font-size="10.5" text-anchor="end">~39.3 years · fees only afterwards</text>
+</svg>
+<p class="sub" style="text-align:center;margin-top:-8px">Cumulative issuance — each era halves the per-block subsidy;
+the final era is truncated so the total lands on exactly 21,000,000 ALPHA.</p>
+</div>
+
 <div class="card tablecard"><table>
 <tr><th>Era</th><th>Start height</th><th>Blocks</th><th>Subsidy</th><th>Era issued (ALPHA)</th><th>Cumulative</th></tr>
 <tr><td>0</td><td class="num">0</td><td class="num">1,051,200</td><td class="num">10.00000000</td><td class="num">10,512,000.00</td><td class="num">10,512,000.00</td></tr>

@@ -20,6 +20,18 @@
 <h2>Development roadmap</h2>
 <p class="sub">15 phases. Status reflects tested, working code only — nothing is
 marked done without executed tests.</p>
+
+<!-- 15-phase progress timeline -->
+<div class="card" style="margin-bottom:20px">
+<svg viewBox="0 0 720 120" style="width:100%;display:block" role="img" aria-label="Roadmap timeline: phases 1 to 15, done green, partial amber, pending gray">
+  <!-- connector line -->
+  <line x1="30" y1="46" x2="690" y2="46" stroke="#22304a" stroke-width="3"/>
+  <g id="tl"></g>
+  <text x="30" y="88" fill="#5a6478" font-size="9.5" font-family="JetBrains Mono,monospace">P1 audit</text>
+  <text x="690" y="88" fill="#5a6478" font-size="9.5" font-family="JetBrains Mono,monospace" text-anchor="end">P15 audit → mainnet</text>
+</svg>
+</div>
+
 <div class="card" id="phases"></div>
 <div class="note">Full detail: <code>DEVELOPMENT_ROADMAP.md</code> in the repository.
 Changelog: <code>CHANGELOG.md</code>.</div>
@@ -50,6 +62,18 @@ el('phases').innerHTML=P.map(([n,t,s,d])=>`
   <span style="font-family:var(--font-mono);font-size:12px;color:var(--ink-faint);min-width:80px;padding-top:3px">${n}</span>
   <span class="badge ${cls[s]}" style="height:fit-content">${lbl[s]}</span>
   <div><b>${t}</b><p style="color:var(--ink-dim);font-size:14px">${d}</p></div></div>`).join('');
+
+// phase timeline — one cell per phase number (P4/7 row maps to slots 4 & 7)
+const STATUSES=['done','done','done','wip','done','wip','wip','wip','wip','wip','wip','wip','wip','wip','todo'];
+const COLORS={done:'#34e0a1',wip:'#ffb454',todo:'#3a4560'};
+document.getElementById('tl').innerHTML=STATUSES.map((s,i)=>{
+  const x=26+i*45, col=COLORS[s];
+  return `<g>
+    <rect x="${x}" y="30" width="38" height="32" rx="8" fill="${col}" opacity="${s==='todo'?0.35:0.22}" stroke="${col}" stroke-opacity="0.8"/>
+    <text x="${x+19}" y="50" fill="${s==='todo'?'#8b96ab':col}" font-size="12" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700">${i+1}</text>
+    ${i===14?`<text x="${x+19}" y="78" fill="#ff5d6c" font-size="8.5" text-anchor="middle" font-family="JetBrains Mono,monospace">LAUNCH GATE</text>`:''}
+  </g>`;
+}).join('');
 nav('rm');footer();
 </script>
 </body></html>

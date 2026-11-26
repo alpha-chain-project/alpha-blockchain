@@ -6,6 +6,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Visual-diagram website pass + API security hardening
+- **Inline SVG diagrams added sitewide** so every concept is visual:
+  architecture layer stack (L0–L4) + finality flow, index "How Alpha
+  works" stack, mining flow (job→grind→verify→payout + reject path),
+  wallet key-security flow (seed→HD→AES-256-GCM→ciphertext),
+  tokenomics cumulative-emission curve with 21M cap line, roadmap
+  15-phase timeline (done/partial/pending colors + launch gate),
+  security defense-in-depth concentric layers, DEX order settlement
+  flow, validator lifecycle (bond→register→committee→attest→
+  finalize→earn + slash path).
+- **`alphaweb.py` rate-limit hardening:** catch-all 120 req/min/IP on
+  every `/api/*` route without a specific rule — previously unlisted
+  routes (block/, tx/, mempool…) proxied node RPCs unlimited =
+  unauthenticated DoS amplification. `X-Forwarded-For` now trusted
+  only from localhost peers (nginx), closing an IP-spoofing bypass.
+- **`alpha/rpc.py`:** cookie auth compare switched to
+  `hmac.compare_digest` (constant-time).
+- **`pool_miner.py`:** fixed `--help` crash (bare `%` in argparse help).
+- **Stale-page sync (second sweep):** architecture, technology, index,
+  ecosystem, developers, downloads, security, tokenomics, whitepaper,
+  coin, validators, dex, mining — all now reflect implemented state
+  (PoS/DEX/payments/testnet/faucet live on testnet/regtest).
+  Nav highlighting fixed for 8 "More" pages.
+- 162/162 tests pass.
+
 ### Recruitment/onboarding — public faucet + validator guide + ecosystem roadmap
 - **Public faucet (alphaweb):** `GET /api/faucet?address=…` sends a fixed
   10 ALPHA (testnet/regtest only — `claimfaucet` still rejects mainnet).

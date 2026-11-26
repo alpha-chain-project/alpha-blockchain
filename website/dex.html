@@ -22,6 +22,38 @@
 <p class="sub">Two deterministic trading engines, both fully on-chain via
 OP_RETURN meta-protocols — every node replays the same order book, pools and
 candles from blocks. No off-chain matching, no custody, no invented prices.</p>
+<h3 style="margin-top:26px">How a trade settles — order-book path</h3>
+<svg viewBox="0 0 720 130" style="width:100%;max-width:720px;display:block;margin:14px auto" role="img" aria-label="DEX order flow: seller escrows token in protocol state, buyer pays ALPHA directly, fill settles both sides atomically in one transaction">
+  <defs>
+    <marker id="darr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5a6478"/>
+    </marker>
+  </defs>
+  <g font-family="Space Grotesk,sans-serif">
+    <rect x="20" y="40" width="140" height="52" rx="10" fill="#131a26" stroke="#5ee6ff" stroke-opacity=".5"/>
+    <text x="90" y="61" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">Seller</text>
+    <text x="90" y="78" fill="#8b96ab" font-size="9.5" text-anchor="middle">dexsell → token escrowed</text>
+
+    <rect x="215" y="40" width="140" height="52" rx="10" fill="#131a26" stroke="#7c6cff" stroke-opacity=".55"/>
+    <text x="285" y="61" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">Open order</text>
+    <text x="285" y="78" fill="#8b96ab" font-size="9.5" text-anchor="middle">on-chain order book</text>
+
+    <rect x="410" y="40" width="140" height="52" rx="10" fill="#131a26" stroke="#ffb454" stroke-opacity=".55"/>
+    <text x="480" y="61" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">Buyer</text>
+    <text x="480" y="78" fill="#8b96ab" font-size="9.5" text-anchor="middle">dexfill → pays ALPHA</text>
+
+    <rect x="565" y="40" width="135" height="52" rx="10" fill="#131a26" stroke="#34e0a1" stroke-opacity=".6"/>
+    <text x="632" y="61" fill="#34e0a1" font-size="11.5" text-anchor="middle" font-weight="700">Settled</text>
+    <text x="632" y="78" fill="#8b96ab" font-size="9.5" text-anchor="middle">atomic · one tx</text>
+  </g>
+  <g stroke="#5a6478" stroke-width="1.5" fill="none">
+    <line x1="160" y1="66" x2="213" y2="66" marker-end="url(#darr)"/>
+    <line x1="355" y1="66" x2="408" y2="66" marker-end="url(#darr)"/>
+    <line x1="550" y1="66" x2="563" y2="66" marker-end="url(#darr)"/>
+  </g>
+  <text x="360" y="118" fill="#8b96ab" font-size="10.5" text-anchor="middle" font-family="JetBrains Mono,monospace">seller never custodies buyer funds — payment goes straight to seller's address in the same transaction</text>
+</svg>
+
 <div class="grid g2">
   <div class="card"><h3>Order-book DEX</h3>
     <ul>

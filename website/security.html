@@ -21,6 +21,23 @@
 <p class="sub">Defense in depth. We publish what is fixed <i>and</i> what is still open.
 No system is "unhackable" — our goal is layered resistance, continuous testing,
 and safe failure.</p>
+
+<!-- Defense-in-depth layers -->
+<svg viewBox="0 0 720 210" style="width:100%;max-width:720px;display:block;margin:16px auto" role="img" aria-label="Defense in depth: an attack must pass consensus, mempool policy, P2P hardening, RPC auth, rate limits and wallet encryption">
+  <g font-family="Space Grotesk,sans-serif">
+    <!-- outermost -->
+    <rect x="40" y="10" width="640" height="180" rx="18" fill="none" stroke="#ff5d6c" stroke-opacity=".35" stroke-width="1.5"/>
+    <text x="60" y="30" fill="#ff5d6c" font-size="10.5" font-family="JetBrains Mono,monospace">ATTACK SURFACE — must pass every layer below</text>
+    <rect x="70" y="40" width="580" height="140" rx="14" fill="none" stroke="#ffb454" stroke-opacity=".4" stroke-width="1.5"/>
+    <text x="90" y="58" fill="#ffb454" font-size="10" font-family="JetBrains Mono,monospace">L1 · NETWORK — addrman diversity, rate limits, peer bans, eclipse resistance</text>
+    <rect x="100" y="70" width="520" height="100" rx="12" fill="none" stroke="#b48cff" stroke-opacity=".45" stroke-width="1.5"/>
+    <text x="118" y="88" fill="#b48cff" font-size="10" font-family="JetBrains Mono,monospace">L2 · API — fail-closed auth, sensitive ACL, per-IP rate limits, constant-time compare</text>
+    <rect x="130" y="100" width="460" height="58" rx="10" fill="#131a26" stroke="#34e0a1" stroke-opacity=".5"/>
+    <text x="150" y="122" fill="#34e0a1" font-size="11" font-weight="700">L3 · CONSENSUS — every rule re-verified by every node; coinbase cap, PoW, finality</text>
+    <text x="150" y="140" fill="#8b96ab" font-size="10">an attacker needs &gt;chainwork AND &gt;2/3 validator quorum AND a valid script — simultaneously</text>
+  </g>
+  <text x="360" y="188" fill="#5ee6ff" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">L4 · WALLET (separate boundary) — AES-256-GCM at rest, keys never leave device</text>
+</svg>
 <div class="grid g2">
   <div class="card"><h3 style="color:var(--finality)">Fixed &amp; tested</h3>
     <ul>
