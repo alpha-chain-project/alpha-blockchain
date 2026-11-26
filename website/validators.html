@@ -23,6 +23,10 @@
 checkpoints, and a finalized checkpoint cannot be reverted by an ordinary
 PoW reorganization.</p>
 
+<!-- live network status -->
+<div class="card" style="margin:18px 0"><h3 style="margin-top:0">Network status — live</h3>
+<div id="posstats" class="note" style="margin:0">loading…</div></div>
+
 <!-- Validator lifecycle -->
 <svg viewBox="0 0 720 150" style="width:100%;max-width:720px;display:block;margin:16px auto" role="img" aria-label="Validator lifecycle: bond, register, committee, attest, finalize, earn; slashing on equivocation">
   <defs>
@@ -68,17 +72,17 @@ PoW reorganization.</p>
 <div class="grid g2">
   <div class="card"><h3>How it works (implemented)</h3>
     <ul>
-      <li><b>Bond</b> — lock ALPHA in a <b>POSBOND</b> output (consensus-enforced collateral, slashable)</li>
-      <li><b>Register</b> — publish validator pubkey via OP_RETURN</li>
-      <li><b>Committee</b> — deterministic sampling picks the voting committee per checkpoint</li>
+      <li><b>Bond</b> — lock ALPHA in a <b>POSBOND</b> output (consensus-enforced collateral, slashable) — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#5-bond-100-alpha-registers-the-validator-automatically">how: posbond →</a></li>
+      <li><b>Register</b> — publish validator pubkey via OP_RETURN — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#5-bond-100-alpha-registers-the-validator-automatically">same tx as bond →</a></li>
+      <li><b>Committee</b> — deterministic sampling picks the voting committee per checkpoint — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha/pos.py">implementation →</a></li>
       <li><b>Attest</b> — sign checkpoint (height + block hash) with a
-        domain-separated ECDSA vote — committed <b>in-block</b> (POSV) and gossiped</li>
-      <li><b>Finalize</b> — 2/3 of committee stake on one hash finalizes it</li>
+        domain-separated ECDSA vote — committed <b>in-block</b> (POSV) and gossiped — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#6-cast-attestations-posvote">how: posvote →</a></li>
+      <li><b>Finalize</b> — 2/3 of committee stake on one hash finalizes it — <a href="api.html">RPC: posfinality →</a></li>
       <li><b>Protect</b> — consensus rejects any reorg that undoes a finalized checkpoint</li>
-      <li><b>Slash</b> — equivocation = bond seizure to the validator pool</li>
-      <li><b>Earn</b> — pro-rata share of the validator pool (5% subsidy + 20% fees), claimed on-chain via OP_CLAIM</li>
-      <li><b>Rotate</b> — key rotation via OP_ROTATE without losing bond or rewards</li>
-      <li><b>Delegate</b> — bond weight can follow a delegate validator</li>
+      <li><b>Slash</b> — equivocation = bond seizure to the validator pool — <a href="api.html">RPC: posevidence →</a></li>
+      <li><b>Earn</b> — pro-rata share of the validator pool (5% subsidy + 20% fees), claimed on-chain via OP_CLAIM — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#notes">payout notes →</a></li>
+      <li><b>Rotate</b> — key rotation via OP_ROTATE without losing bond or rewards — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha/pos.py">implementation →</a></li>
+      <li><b>Delegate</b> — bond weight can follow a delegate validator — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha/pos.py">implementation →</a></li>
     </ul></div>
   <div class="card"><h3>Parameters</h3>
     <ul>
@@ -117,6 +121,19 @@ ready: the full walkthrough is in
 Validators that go offline simply miss rewards — no penalty beyond lost share;
 slashing applies only to equivocation (signing two different checkpoints at the
 same height). Check <code>posinfo</code> for live validator count and quorum.</p></div>
+<h3 style="margin-top:32px">Where each action happens</h3>
+<div class="card tablecard"><table>
+  <tr><th>You want to…</th><th>Do this</th><th>Guide</th></tr>
+  <tr><td>Get ALPHA to bond</td><td>Mine blocks or receive a transfer</td><td><a href="mining.html">mining.html</a> · <a href="wallet.html">wallet.html</a></td></tr>
+  <tr><td>Run the node software</td><td>Download + <code>python alphad.py --chain main</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub repo</a> · <a href="downloads.html">downloads.html</a> · <a href="developers.html">developers.html</a></td></tr>
+  <tr><td>Import / create keys</td><td><code>importprivkey</code> or <code>getnewaddress</code> on node RPC</td><td><a href="api.html">api.html — wallet methods</a></td></tr>
+  <tr><td>Bond + register</td><td><code>posbond 100 &lt;address&gt; &lt;unlock_height&gt;</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#5-bond-100-alpha-registers-the-validator-automatically">VALIDATOR_SETUP.md §5</a></td></tr>
+  <tr><td>Attest checkpoints</td><td><code>posvote &lt;height&gt; &lt;blockhash&gt; &lt;address&gt;</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#6-cast-attestations-posvote">VALIDATOR_SETUP.md §6</a> · <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/scripts/posvote-cron.sh">auto-vote script</a></td></tr>
+  <tr><td>Check live status</td><td><code>posinfo</code> · <code>posvalidators</code> · <code>posfinality</code></td><td><a href="api.html">api.html — PoS methods</a> · <a href="/api/pos">/api/pos (public JSON)</a></td></tr>
+  <tr><td>Claim rewards</td><td>OP_CLAIM transaction on-chain</td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#notes">VALIDATOR_SETUP.md — notes</a></td></tr>
+  <tr><td>Report a bug / get help</td><td>Community channels</td><td><a href="community.html">community.html</a></td></tr>
+</table></div>
+
 <h3 style="margin-top:32px">RPC</h3>
 <div class="card tablecard"><table>
   <tr><th>Method</th><th>Purpose</th></tr>
@@ -135,5 +152,26 @@ old "staking" RPC remains a separate CLTV yield product — it is not consensus
 staking.</div>
 </div></section>
 </main>
+<script>
+// live PoS network status from /api/pos (public read-only endpoint)
+async function loadPosStats(){
+  const el=document.getElementById('posstats'); if(!el) return;
+  const a=v=>(+v/1e8).toLocaleString(undefined,{maximumFractionDigits:2});
+  try{
+    const r=await fetch('/api/pos'); const d=await r.json(); const i=d.info||{};
+    const vals=(d.validators||[]).length;
+    el.innerHTML=
+      '<span class="pill '+(i.enabled?'ok':'warn')+'">'+(i.enabled?'ENABLED':'DISABLED')+'</span> '+
+      'Validators: <b>'+vals+'</b> · Bonded stake: <b>'+a(i.total_eligible_bond_sats||0)+' ALPHA</b> · '+
+      'Quorum needed: <b>'+a(i.quorum_sats||0)+' ALPHA</b> · '+
+      'Finalized checkpoints: <b>'+(i.finalized_count||0)+'</b>'+
+      (i.finalized_tip_height!=null?' (tip h'+i.finalized_tip_height+')':'')+'<br>'+
+      '<span style="color:var(--ink-faint);font-size:12.5px">Checkpoint every '+
+      (i.checkpoint_interval||'—')+' blocks · min bond '+a(i.min_bond_sats||0)+
+      ' ALPHA · raw JSON: <a href="/api/pos">/api/pos</a></span>';
+  }catch(e){ el.textContent='Network data unavailable — retrying.'; setTimeout(loadPosStats,30000); }
+}
+loadPosStats();
+</script>
 <script src="assets/site.js"></script><script>nav('val');footer();</script>
 </body></html>

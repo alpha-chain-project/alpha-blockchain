@@ -66,6 +66,7 @@ _RL_RULES = {
     "ohlcv": (60, 60),
     "invoice": (60, 60),
     "peers": (30, 60),
+    "pos": (60, 60),
 }
 # catch-all for routes without a specific rule — every /api/* call proxies
 # an RPC to the node, so nothing may be unlimited (anti-DoS)
@@ -299,6 +300,23 @@ class API:
     def ohlcv(self, market: str, interval: str, limit: str):
         return self.call("dexohlcv", market, interval, int(limit))
 
+    def pos(self):
+        """Public PoS finality status: info + validator list + finalized
+        checkpoint summary. Read-only — voting/bonding stay on node RPC."""
+        info = self.call("posinfo")
+        out = {"info": info}
+        try:
+            out["validators"] = self.call("posvalidators")
+        except Exception:
+            out["validators"] = []
+        try:
+            fin = self.call("posfinality")
+            out["finalized_count"] = fin.get("count", 0)
+            out["finalized_tip_height"] = fin.get("tip_height")
+        except Exception:
+            pass
+        return out
+
     def search(self, q: str):
         q = q.strip()
         if q.isdigit():
@@ -408,6 +426,8 @@ def make_handler(api: API):
                 elif route.startswith("invoice/"):
                     # public merchant-invoice status (checkout polling)
                     out = api.call("getinvoice", route[8:])
+                elif route == "pos":
+                    out = api.pos()
                 elif route == "peers":
                     # node dashboard: peers + bans + mempool + chain
                     out = {
