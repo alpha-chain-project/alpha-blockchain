@@ -100,7 +100,7 @@ def _faucet_save():
         pass
 
 
-def faucet_claim(api: API, address: str):
+def faucet_claim(api, address: str):
     """Send FAUCET_AMOUNT test coins to `address` (non-mainnet only —
     enforced again inside claimfaucet). Returns result dict."""
     address = (address or "").strip()
