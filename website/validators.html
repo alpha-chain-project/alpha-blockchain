@@ -93,34 +93,110 @@ PoW reorganization.</p>
       <li>Vote window: recent checkpoints only (replay-safe per network)</li>
     </ul></div>
 </div>
-<h3 style="margin-top:32px">Become a validator — 5 steps</h3>
-<div class="card"><p style="margin-top:0">You need three things: <b>≥ 100 ALPHA</b>,
-a <b>computer running the Alpha node</b>, and about <b>30 minutes</b>. Every step
-below links to what you need.</p>
-<ol style="margin:0;padding-left:20px;line-height:1.9">
-  <li><b>Get ALPHA</b> — mine it with the <a href="mining.html">mining guide</a>
-    or receive it in your <a href="wallet.html">web wallet</a>. You need at least
-    100 ALPHA; freshly mined coins need 100 confirmations before spending.</li>
-  <li><b>Run a node</b> — download the software from the
-    <a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub repository</a>
-    and start it: <code>python alphad.py --chain main --datadir ./data-mainnet</code>
-    (<a href="downloads.html">downloads</a> · <a href="developers.html">developer docs</a>).</li>
-  <li><b>Load your wallet</b> — on the wallet page tap <b>Show WIF</b> and copy it,
-    then on your node run <code>importprivkey &lt;WIF&gt;</code> — your existing
-    coins become spendable by the node. (Keep the WIF private — it controls your funds.)</li>
-  <li><b>Bond 100 ALPHA</b> — run <code>posbond</code> on your node. It locks your
-    stake into a slashable POSBOND output and registers your validator pubkey
-    on-chain in the same transaction.</li>
-  <li><b>Attest checkpoints</b> — run <code>posvote height blockhash</code> every
-    checkpoint (~720 blocks). Automate it with cron using
-    <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/scripts/posvote-cron.sh">posvote-cron.sh</a>.</li>
-</ol>
-<p style="color:var(--dim);font-size:13px;margin:10px 0 0">Every command, copy-paste
-ready: the full walkthrough is in
-<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md"><b>VALIDATOR_SETUP.md</b></a>.
-Validators that go offline simply miss rewards — no penalty beyond lost share;
-slashing applies only to equivocation (signing two different checkpoints at the
-same height). Check <code>posinfo</code> for live validator count and quorum.</p></div>
+<h3 style="margin-top:32px">Become a validator — full walkthrough</h3>
+<p class="sub" style="margin-top:0">You need three things: <b>≥ 100 ALPHA</b>,
+a <b>computer that stays online</b> running the Alpha node, and about
+<b>30 minutes</b>. Do the steps in order — every command is copy-paste ready.
+All commands run on <b>your own node</b> (RPC is localhost-only by design).</p>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 1</span> Get ≥ 100 ALPHA</h3>
+<p style="margin:6px 0">You bond real ALPHA — mined coins count. Mine with the
+<a href="mining.html">mining guide</a> or receive a transfer to your
+<a href="wallet.html">web wallet</a> address. Two rules:</p>
+<ul style="margin:6px 0">
+  <li>Balance must be <b>≥ 100 ALPHA</b> plus a little extra for the bond transaction fee</li>
+  <li>Freshly mined coins need <b>100 confirmations</b> before they can be spent — check on the <a href="explorer.html">explorer</a></li>
+</ul></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 2</span> Install &amp; start the node</h3>
+<p style="margin:6px 0">Download the software from the
+<a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub repository</a>
+(see <a href="downloads.html">downloads</a> · <a href="developers.html">developer docs</a>),
+then in the project folder run:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">python alphad.py --chain main --datadir ./data-mainnet</pre>
+<p style="margin:6px 0;font-size:13.5px">Leave it running — it downloads the chain and
+stays online 24/7 (validators that go offline just miss rewards). Wait until it is
+synced: your node's height should match the <b>"main · N blocks"</b> counter at the top
+of this site. Then open a second terminal in the same folder for the commands below.</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 3</span> Give the node a wallet</h3>
+<p style="margin:6px 0">Pick <b>one</b> of these two options:</p>
+<p style="margin:6px 0;font-size:13.5px"><b>Option A — fresh address</b> (simplest):</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">COOKIE=$(cat ./data-mainnet/.cookie)
+curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getnewaddress","params":[]}' \
+  http://127.0.0.1:8332/</pre>
+<p style="margin:6px 0;font-size:13.5px">It returns an <code>alpha1…</code> address — send your
+≥100 ALPHA to it from the <a href="wallet.html">web wallet</a>, then wait for
+<b>100 confirmations</b>.</p>
+<p style="margin:6px 0;font-size:13.5px"><b>Option B — use your existing web-wallet coins</b>:
+copy your WIF from the wallet page (<b>Show WIF</b>), then:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"importprivkey","params":["PASTE_YOUR_WIF"]}' \
+  http://127.0.0.1:8332/</pre>
+<p style="margin:6px 0;font-size:13.3px;color:var(--ink-faint)">⚠ The WIF controls your funds —
+keep it private, never paste it anywhere except this localhost command. After importing,
+run <code>history -c</code> so it doesn't stay in your shell history.</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 4</span> Check the node sees your coins</h3>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getwalletinfo","params":[]}' \
+  http://127.0.0.1:8332/</pre>
+<p style="margin:6px 0;font-size:13.5px">Look at <code>"balance"</code> — it must show
+<b>≥ 100 ALPHA</b>. If it shows 0, your coins haven't matured yet (wait for the
+100 confirmations) or the address doesn't match.</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 5</span> Bond 100 ALPHA — you are now a validator</h3>
+<p style="margin:6px 0;font-size:13.5px">One command locks your stake into a slashable
+POSBOND output <b>and</b> registers your validator pubkey on-chain:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"posbond","params":[100,"YOUR_ALPHA1_ADDRESS",1000]}' \
+  http://127.0.0.1:8332/</pre>
+<ul style="margin:6px 0;font-size:13.5px">
+  <li><code>100</code> — bond amount in ALPHA (minimum is 100)</li>
+  <li><code>YOUR_ALPHA1_ADDRESS</code> — the <code>alpha1…</code> address from Step 3</li>
+  <li><code>1000</code> — blocks until the bond unlocks (you can withdraw after that)</li>
+</ul>
+<p style="margin:6px 0;font-size:13.5px">Wait ~1 block, then confirm you're registered:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"posinfo","params":[]}' \
+  http://127.0.0.1:8332/</pre>
+<p style="margin:6px 0;font-size:13.5px">You want <code>"validators": 1</code>. 🎉</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 6</span> Attest every checkpoint (~720 blocks)</h3>
+<p style="margin:6px 0;font-size:13.5px">Checkpoints happen every 720 blocks. At each one,
+sign and submit your vote — the node does the signing for you:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">H=$(curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getblockcount","params":[]}' \
+  http://127.0.0.1:8332/ | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"])')
+BH=$(curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getblockhash\",\"params\":[$H]}" \
+  http://127.0.0.1:8332/ | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"])')
+curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"posvote\",\"params\":[$H,\"$BH\",\"YOUR_ALPHA1_ADDRESS\"]}" \
+  http://127.0.0.1:8332/</pre>
+<p style="margin:6px 0;font-size:13.5px">Too manual? Automate it — set two env vars and add
+the script to cron (it only votes on checkpoint heights, safe to run every 10 min):</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">export ALPHA_DATADIR=./data-mainnet
+export VALIDATOR_ADDRESS=alpha1…
+# crontab -e → add:  */10 * * * * /path/to/alpha-blockchain/scripts/posvote-cron.sh</pre>
+<p style="margin:6px 0;font-size:13.3px;color:var(--ink-faint)">Script:
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/scripts/posvote-cron.sh">posvote-cron.sh</a> ·
+full written guide:
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md">VALIDATOR_SETUP.md</a></p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 7</span> Track &amp; earn</h3>
+<ul style="margin:6px 0;font-size:13.5px">
+  <li><b>Your status:</b> <code>posinfo</code> on your node, or the live widget at the top of this page (<code>/api/pos</code>)</li>
+  <li><b>Rewards:</b> your pro-rata share of the validator pool accrues automatically; payouts go out via an on-chain OP_CLAIM transaction</li>
+  <li><b>Bond back:</b> after the unlock height in Step 5, your 100 ALPHA is withdrawable — it is slashable only if you equivocate (sign two different checkpoints at the same height)</li>
+  <li><b>Missed votes:</b> going offline just means missed rewards — no penalty beyond lost share</li>
+</ul></div>
+
+<p class="sub" style="margin-top:8px">Stuck on a step? The
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md">full guide</a>
+has every command with expected output, and
+<a href="community.html">community channels</a> are where validators help each other.</p>
 <h3 style="margin-top:32px">Where each action happens</h3>
 <div class="card tablecard"><table>
   <tr><th>You want to…</th><th>Do this</th><th>Guide</th></tr>
@@ -160,10 +236,11 @@ async function loadPosStats(){
   try{
     const r=await fetch('/api/pos'); const d=await r.json(); const i=d.info||{};
     const vals=(d.validators||[]).length;
+    const quorum = i.quorum_sats > 0 ? a(i.quorum_sats)+' ALPHA' : 'set by first bond';
     el.innerHTML=
       '<span class="pill '+(i.enabled?'ok':'warn')+'">'+(i.enabled?'ENABLED':'DISABLED')+'</span> '+
       'Validators: <b>'+vals+'</b> · Bonded stake: <b>'+a(i.total_eligible_bond_sats||0)+' ALPHA</b> · '+
-      'Quorum needed: <b>'+a(i.quorum_sats||0)+' ALPHA</b> · '+
+      'Quorum needed: <b>'+quorum+'</b> · '+
       'Finalized checkpoints: <b>'+(i.finalized_count||0)+'</b>'+
       (i.finalized_tip_height!=null?' (tip h'+i.finalized_tip_height+')':'')+'<br>'+
       '<span style="color:var(--ink-faint);font-size:12.5px">Checkpoint every '+
@@ -172,6 +249,16 @@ async function loadPosStats(){
   }catch(e){ el.textContent='Network data unavailable — retrying.'; setTimeout(loadPosStats,30000); }
 }
 loadPosStats();
+
+// copy buttons on every command block in the walkthrough
+document.querySelectorAll('pre.mono').forEach(function(p){
+  const txt=p.innerText;
+  const b=document.createElement('button');
+  b.textContent='copy'; b.className='btn btn-ghost btn-sm';
+  b.style.cssText='float:right;padding:2px 10px;font-size:11px;margin:-4px -4px 4px 0';
+  b.onclick=function(){ navigator.clipboard.writeText(txt).then(function(){b.textContent='copied!';setTimeout(function(){b.textContent='copy'},1200);}); };
+  p.style.position='relative'; p.insertBefore(b,p.firstChild);
+});
 </script>
 <script src="assets/site.js"></script><script>nav('val');footer();</script>
 </body></html>
