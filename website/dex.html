@@ -3,45 +3,71 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DEX — Alpha Blockchain</title>
-<meta name="description" content="Alpha DEX — decentralized exchange architecture: swap engine, liquidity pools, market data. Status: in development.">
+<meta name="description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on testnet/regtest; mainnet pending security audit.">
 <link rel="canonical" href="/dex.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DEX — Alpha Blockchain">
-<meta property="og:description" content="Alpha DEX — decentralized exchange architecture: swap engine, liquidity pools, market data. Status: in development.">
+<meta property="og:description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on testnet/regtest.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="DEX — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha DEX — decentralized exchange architecture: swap engine, liquidity pools, market data. Status: in development."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on testnet/regtest."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Alpha DEX</h2>
-<p class="sub"><span class="pill warn">COMING SOON — NOT LIVE</span></p>
-<p class="sub">A decentralized exchange is planned as part of the product ecosystem.
-The architecture is specified; nothing trades today and no prices are shown.</p>
+<p class="sub"><span class="pill info">LIVE ON TESTNET/REGTEST — MAINNET PENDING AUDIT</span></p>
+<p class="sub">Two deterministic trading engines, both fully on-chain via
+OP_RETURN meta-protocols — every node replays the same order book, pools and
+candles from blocks. No off-chain matching, no custody, no invented prices.</p>
 <div class="grid g2">
-  <div class="card"><h3>Planned architecture</h3>
+  <div class="card"><h3>Order-book DEX</h3>
     <ul>
-      <li>Token registry with verified metadata</li>
-      <li>Constant-product / concentrated liquidity pools</li>
-      <li>Deterministic swap engine, slippage protection</li>
-      <li>Trade indexing → OHLCV candles, volume, liquidity APIs</li>
-      <li>Reorg-safe indexer with rollback harness</li>
+      <li>Token sells escrowed inside protocol state — trustless settlement</li>
+      <li><code>dexsell</code> / <code>dexfill</code> / <code>dexcancel</code> / <code>dexorders</code></li>
+      <li>Buyer pays seller directly in ALPHA — seller never custodies funds</li>
+    </ul></div>
+  <div class="card"><h3>AMM pools</h3>
+    <ul>
+      <li>Constant-product (x·y=k) liquidity pools, token↔token</li>
+      <li>Pool assets escrowed in token state — no rug surface</li>
+      <li><code>ammcreate</code> / <code>ammadd</code> / <code>ammswap</code> / <code>ammremove</code> / <code>ammquote</code></li>
+    </ul></div>
+</div>
+<div class="grid g2" style="margin-top:14px">
+  <div class="card"><h3>Market data</h3>
+    <ul>
+      <li>Every DEX fill + AMM swap indexed as a normalized trade</li>
+      <li>OHLCV candles via <code>dexohlcv</code> / <code>dextrades</code> / <code>dexmarkets</code></li>
+      <li>Public REST: <code>/api/markets</code>, <code>/api/trades</code>, <code>/api/ohlcv</code>, <code>/api/pools</code>, <code>/api/dexorders</code></li>
     </ul></div>
   <div class="card"><h3>Rules we commit to</h3>
     <ul>
       <li>No fake or unverified assets presented as official</li>
       <li>Native assets clearly distinguished from bridged assets</li>
       <li>No invented prices — market data only from real trades</li>
-      <li>Stablecoin issuance postponed; no peg or reserve system at launch</li>
-      <li>Security review before any mainnet DEX deployment</li>
+      <li>Stablecoin issuance postponed; no peg or reserve system</li>
+      <li>Reorg-safe indexer with rollback; adversarial tests in suite</li>
+      <li>Mainnet DEX enable waits for the Phase 15 audit</li>
     </ul></div>
 </div>
-<div class="note">Current codebase contains OP_RETURN token/AMM indexers used for
-testing. The production DEX is a separate hardened module (Phase 11).</div>
+<div class="card" style="margin-top:14px"><h3>Live markets</h3>
+<div id="markets"><div class="note">loading…</div></div></div>
+<div class="note">Testnet/regtest trading is live today — create a token
+(<code>createtoken</code>), list a sell order or add AMM liquidity, and watch
+trades appear on the <a href="explorer.html">explorer</a> and market APIs.
+Coins on test networks have no value.</div>
 </div></section>
 </main>
-<script src="assets/site.js"></script><script>nav('tok');footer();</script>
+<script src="assets/site.js"></script>
+<script>nav('tok');footer();
+api('markets').then(ms=>{
+  const el=document.getElementById('markets');
+  if(!ms||!ms.length){el.innerHTML='<div class="note">No markets yet — be the first to create a token and trade on testnet.</div>';return;}
+  el.innerHTML='<table><tr><th>Market</th><th>Trades</th><th>Base vol</th><th>Quote vol</th><th>Last price</th></tr>'+
+    ms.map(m=>'<tr><td class="mono-s">'+esc(m.market)+'</td><td>'+fmt(m.trades)+'</td><td>'+fmt(m.base_volume)+'</td><td>'+fmt(m.quote_volume)+'</td><td>'+(m.last_price!=null?fmt(m.last_price):'—')+'</td></tr>').join('')+'</table>';
+}).catch(()=>{document.getElementById('markets').innerHTML='<div class="note">Market data unavailable — node offline.</div>';});
+</script>
 </body></html>
