@@ -6,6 +6,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Recruitment/onboarding — public faucet + validator guide + ecosystem roadmap
+- **Public faucet (alphaweb):** `GET /api/faucet?address=…` sends a fixed
+  10 ALPHA (testnet/regtest only — `claimfaucet` still rejects mainnet).
+  Limits: 5 attempts/day/IP (`_RL_RULES`) + one claim per address per
+  24 h, persisted to `<datadir>/faucet_state.json` (survives restarts,
+  slot reserved before send, rolled back on failure). Verified live:
+  claim → txid, second claim → "next claim in 23h 59m".
+- **Wallet page:** faucet card (address input + claim button + status).
+- **`validators.html` updated to v2 reality:** POSBOND bonds, committee,
+  in-block POSV votes, delegation, OP_CLAIM rewards, OP_ROTATE; new
+  "How to join (testnet)" 6-step onboarding; stale v1 limitations fixed.
+- **`ECOSYSTEM_FUTURE.md`:** professional post-launch product roadmap —
+  Tier 1 products on existing modules (governance, vesting, streaming,
+  savings circles, prediction markets, merchant plugins, WhatsApp bot,
+  multisig UI), Tier 2 engineering, Tier 3 strategic, go-to-market,
+  explicit non-goals.
+
 ### Full-project audit pass (community links, secrets, stale docs, VPS hygiene)
 - **Community links removed:** old-project Telegram/Discord/Reddit URLs
   stripped from `site.js` (nav dropdown + footer), `community.html`

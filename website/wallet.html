@@ -44,6 +44,19 @@
     </details>
   </div>
 
+  <!-- testnet faucet -->
+  <div class="card" style="margin-top:14px">
+    <h3 style="margin-top:0">🪙 Testnet faucet</h3>
+    <p style="color:var(--dim);font-size:13px;margin:6px 0 10px">
+      Free <b>10 ALPHA</b> test coins — one claim per address per 24h.
+      Test coins have <b>no value</b>. Works on testnet/regtest only.</p>
+    <div style="display:flex;gap:8px">
+      <input id="faucetaddr" class="field" placeholder="alpha… address" spellcheck="false" style="flex:1">
+      <button class="btn btn-ghost" onclick="claimFaucet()" id="faucetbtn">Claim</button>
+    </div>
+    <div id="faucetmsg" style="margin-top:8px;font-size:13px;color:var(--dim)"></div>
+  </div>
+
   <!-- seed backup -->
   <div id="seedcard" class="card hidden">
     <h3 style="margin-top:0">🌱 Backup your wallet seed</h3>
@@ -124,5 +137,22 @@
 <script src="assets/bip39.js"></script>
 <script src="assets/wallet-core.js"></script>
 <script src="assets/wallet-scan.js"></script>
-<script>nav('wallet');footer();</script>
+<script>nav('wallet');footer();
+async function claimFaucet(){
+  const a=document.getElementById('faucetaddr').value.trim(),
+        m=document.getElementById('faucetmsg'),
+        b=document.getElementById('faucetbtn');
+  if(!a){m.textContent='Enter an alpha… address first';return;}
+  b.disabled=true;m.textContent='Claiming…';
+  try{
+    const r=await fetch('/api/faucet?address='+encodeURIComponent(a));
+    const d=await r.json();
+    m.textContent = d.txid
+      ? '✅ Sent 10 ALPHA — tx '+String(d.txid).slice(0,16)+'… (next claim in 24h)'
+      : ('⚠ '+(d.error||'claim failed'));
+    m.style.color = d.txid ? 'var(--green,#4ade80)' : 'var(--red,#f87171)';
+  }catch(e){m.textContent='⚠ network error — is the node online?';}
+  b.disabled=false;
+}
+</script>
 </body></html>

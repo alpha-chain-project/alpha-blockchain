@@ -54,6 +54,7 @@ _RL_RULES = {
     "poolinfo": (30, 60),      # pool balance queries / min per IP
     "broadcast": (20, 60),     # 20 raw tx broadcasts / min per IP
     "support": (10, 3600),     # 10 support tickets / hour per IP
+    "faucet": (5, 86400),      # 5 faucet attempts / day per IP
     # scantxoutset-backed reads — expensive, cap per IP
     "address": (20, 60),
     "utxos": (20, 60),
@@ -66,6 +67,68 @@ _RL_RULES = {
     "invoice": (60, 60),
     "peers": (30, 60),
 }
+
+# public testnet faucet — fixed small amount, one claim per address per
+# FAUCET_COOLDOWN seconds, persisted so restarts don't reset it
+FAUCET_AMOUNT = 10.0
+FAUCET_COOLDOWN = 24 * 3600
+_FAUCET_FILE = None          # set in main() from --datadir
+_FAUCET_LOCK = threading.Lock()
+_FAUCET_CLAIMS: dict = {}    # address -> last claim epoch
+
+
+def _faucet_load():
+    global _FAUCET_CLAIMS
+    if not _FAUCET_FILE or not os.path.isfile(_FAUCET_FILE):
+        return
+    try:
+        with open(_FAUCET_FILE) as f:
+            _FAUCET_CLAIMS = json.load(f)
+    except Exception:
+        _FAUCET_CLAIMS = {}
+
+
+def _faucet_save():
+    if not _FAUCET_FILE:
+        return
+    try:
+        tmp = _FAUCET_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(_FAUCET_CLAIMS, f)
+        os.replace(tmp, _FAUCET_FILE)
+    except Exception:
+        pass
+
+
+def faucet_claim(api: API, address: str):
+    """Send FAUCET_AMOUNT test coins to `address` (non-mainnet only —
+    enforced again inside claimfaucet). Returns result dict."""
+    address = (address or "").strip()
+    if not address or len(address) > 128:
+        raise rpc.RPCError(rpc.RPC_INVALID_ADDRESS_OR_KEY,
+                           "missing/invalid address")
+    now = time.time()
+    with _FAUCET_LOCK:
+        last = _FAUCET_CLAIMS.get(address, 0)
+        wait = int(FAUCET_COOLDOWN - (now - last))
+        if wait > 0:
+            raise rpc.RPCError(
+                rpc.RPC_INVALID_PARAMS,
+                f"already claimed — next claim in {wait // 3600}h "
+                f"{(wait % 3600) // 60}m")
+        # reserve the slot BEFORE sending so concurrent requests can't
+        # double-claim; rolled back below if the send fails
+        _FAUCET_CLAIMS[address] = now
+        _faucet_save()
+    try:
+        txid = api.call("claimfaucet", address, FAUCET_AMOUNT)
+    except Exception:
+        with _FAUCET_LOCK:
+            _FAUCET_CLAIMS.pop(address, None)
+            _faucet_save()
+        raise
+    return {"txid": txid, "address": address, "amount": FAUCET_AMOUNT,
+            "cooldown_hours": FAUCET_COOLDOWN // 3600}
 
 
 class API:
@@ -467,6 +530,8 @@ def make_handler(api: API):
                     out = api.call("liststakes")
                 elif route == "stakeinfo":
                     out = api.call("stakeinfo")
+                elif route == "faucet":
+                    out = faucet_claim(api, qs.get("address", [""])[0])
                 else:
                     self._json({"error": "not found"}, 404)
                     return
@@ -533,6 +598,10 @@ def main():
     p.add_argument("--datadir", default="./data-regtest",
                    help="node datadir for .cookie auth")
     args = p.parse_args()
+
+    global _FAUCET_FILE
+    _FAUCET_FILE = os.path.join(args.datadir, "faucet_state.json")
+    _faucet_load()
 
     api = API(args.rpchost, args.rpcport, rpc.get_cookie(args.datadir)
               or rpc.get_cookie("./demo-data"))

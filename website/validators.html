@@ -25,13 +25,17 @@ PoW reorganization.</p>
 <div class="grid g2">
   <div class="card"><h3>How it works (implemented)</h3>
     <ul>
-      <li><b>Bond</b> — lock ALPHA in a CLTV stake output (real UTXO collateral)</li>
+      <li><b>Bond</b> — lock ALPHA in a <b>POSBOND</b> output (consensus-enforced collateral, slashable)</li>
       <li><b>Register</b> — publish validator pubkey via OP_RETURN</li>
+      <li><b>Committee</b> — deterministic sampling picks the voting committee per checkpoint</li>
       <li><b>Attest</b> — sign checkpoint (height + block hash) with a
-        domain-separated ECDSA vote, gossiped over <code>posvote</code></li>
-      <li><b>Finalize</b> — 2/3 of eligible bonded stake on one hash finalizes it</li>
+        domain-separated ECDSA vote — committed <b>in-block</b> (POSV) and gossiped</li>
+      <li><b>Finalize</b> — 2/3 of committee stake on one hash finalizes it</li>
       <li><b>Protect</b> — consensus rejects any reorg that undoes a finalized checkpoint</li>
-      <li><b>Slash</b> — two conflicting attestations at one height = permanent exclusion</li>
+      <li><b>Slash</b> — equivocation = bond seizure to the validator pool</li>
+      <li><b>Earn</b> — pro-rata share of the validator pool (5% subsidy + 20% fees), claimed on-chain via OP_CLAIM</li>
+      <li><b>Rotate</b> — key rotation via OP_ROTATE without losing bond or rewards</li>
+      <li><b>Delegate</b> — bond weight can follow a delegate validator</li>
     </ul></div>
   <div class="card"><h3>Parameters</h3>
     <ul>
@@ -42,6 +46,16 @@ PoW reorganization.</p>
       <li>Vote window: recent checkpoints only (replay-safe per network)</li>
     </ul></div>
 </div>
+<h3 style="margin-top:32px">How to join (testnet today)</h3>
+<div class="card"><ol style="margin:0;padding-left:20px;line-height:1.9">
+  <li>Get test ALPHA — <a href="wallet.html">faucet on the wallet page</a> (10 ALPHA / 24 h per address)</li>
+  <li>Run a node: <code>python alphad.py --chain test --datadir ./data-test --port 20333 --rpcport 20332</code></li>
+  <li>Bond: <code>posbond</code> RPC locks ALPHA into a slashable POSBOND position (pick an unlock height; optional delegate)</li>
+  <li>Register your validator key: <code>posregister</code></li>
+  <li>Attest checkpoints: <code>posvote height blockhash</code> — the node signs + submits; in-block POSV votes carry weight</li>
+  <li>Earn: your pro-rata share of the validator pool accrues automatically; withdraw on-chain with an OP_CLAIM transaction</li>
+</ol>
+<p style="color:var(--dim);font-size:13px;margin:10px 0 0">Full node + open port required — validators that go offline simply miss rewards (no penalty beyond lost share; slashing only applies to equivocation).</p></div>
 <h3 style="margin-top:32px">RPC</h3>
 <div class="card tablecard"><table>
   <tr><th>Method</th><th>Purpose</th></tr>
@@ -51,12 +65,11 @@ PoW reorganization.</p>
   <tr><td class="mono-s">posvalidators / posvotes / posfinality</td><td>Registry, attestations, checkpoints</td></tr>
   <tr><td class="mono-s">posevidence vote_hex</td><td>Submit equivocation evidence → slash</td></tr>
 </table></div>
-<div class="note"><b>Honest limitations (v1):</b> attestations are gossiped, not yet
-committed inside blocks; no committee sampling or delegation; slashing excludes
-the validator but bond confiscation needs a consensus bond type (Phase 6b);
-reward disbursement splits (95/5, 80/20) are accounting-stage. The old
-"staking" RPC remains a separate CLTV yield product — it is not consensus
-staking.</div>
+<div class="note"><b>Honest limitations:</b> instant bond seizure is not possible
+under bare-CLTV bonds (seizure takes effect at unlock height); pool payouts are
+P2PKH-co-signed (no covenant script yet); mainnet enable waits for the Phase 15
+audit + committee-size decision. The old "staking" RPC remains a separate CLTV
+yield product — it is not consensus staking.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('val');footer();</script>
