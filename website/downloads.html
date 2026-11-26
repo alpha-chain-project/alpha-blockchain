@@ -18,13 +18,23 @@
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Downloads</h2>
-<p class="sub">Software is source-available; signed binary releases are planned post-launch.</p>
+<p class="sub">Bundled executables below (unsigned — code-signing with official releases).
+Source is also available on <a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub</a>.</p>
 <div class="grid g2">
-  <div class="card"><h3>🖥 Full node — alphad</h3>
-    <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum.</p>
-    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">python alphad.py --chain regtest
-python alphaweb.py --port 8080</pre>
-    <p style="font-size:13px;color:var(--ink-faint)">Regtest for development; mainnet + testnet live on VPS.</p></div>
+  <div class="card"><h3>🖥 Full node — ready bundle <span class="pill ok">no install</span></h3>
+    <p>Bundled executable — Python included, nothing to install. Extract and run.</p>
+    <p style="margin:10px 0">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-windows.zip">⬇ Windows (.zip)</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-linux.tar.gz">⬇ Linux (.tar.gz)</a></p>
+    <p style="font-size:13px;color:var(--ink-faint)">Windows: extract → <code>START-NODE-MAINNET.bat</code>.
+    Linux: <code>tar xzf</code> → <code>./START-NODE.sh</code>. First run downloads a chain snapshot automatically.</p></div>
+  <div class="card"><h3>🖥 Full node — from source</h3>
+    <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum. Needs Python 3.9+.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
+cd alpha-blockchain
+pip install -r requirements.txt
+python alphad.py --chain main --datadir ./data-mainnet</pre>
+    <p style="font-size:13px;color:var(--ink-faint)">Or <a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip">download source ZIP</a>. Mainnet + testnet live on VPS.</p></div>
   <div class="card"><h3>◈ Web wallet</h3>
     <p>Self-custody browser wallet — no install needed.</p>
     <a class="btn btn-primary btn-sm" href="wallet.html">Open web wallet →</a></div>
