@@ -408,7 +408,7 @@ async function ckd(k,i){
 }
 async function deriveAddr(seed,index){
   let k=await bip32Master(seed);
-  for(const i of [84|0x80000000,0|0x80000000,0|0x80000000,0,index])k=await ckd(k,i); // BIP84 m/84'/0'/0'/0/i
+  for(const i of [0x80000054,0x80000000,0x80000000,0,index])k=await ckd(k,i); // BIP84 m/84'/0'/0'/0/i
   const pub=privToPub(k.priv,true);
   return{priv:k.priv,pub,addr:segwitAddr(pub),leg:addrFromPub(pub)};
 }
@@ -442,8 +442,10 @@ async function hdLoad(){
     if(!s)return null;
     d=JSON.parse(s);
   }
-  const a=await deriveAddr(hexToB(d.seed),d.index);
-  return{seed:d.seed,mnemonic:d.mnemonic||null,pass:d.pass||null,index:d.index,addrs:d.addrs||[a.addr],cur:a};
+  const seedB=hexToB(d.seed);
+  const addrs=[];for(let i=0;i<=d.index;i++)addrs.push((await deriveAddr(seedB,i)).addr);
+  const a=await deriveAddr(seedB,d.index);
+  return{seed:d.seed,mnemonic:d.mnemonic||null,pass:d.pass||null,index:d.index,addrs,cur:a};
 }
 async function hdNewAddr(){
   HD.index++;
@@ -485,16 +487,18 @@ function copySeed(){
   navigator.clipboard.writeText(t).then(()=>alert("Seed copied — store it safely"));
 }
 async function proceedHD(){
+  try{
   const pass=(document.getElementById("hdpass")||{}).value||"";
   const seedB=HD.pending?await mnemonicToSeed(HD.mnemonic,pass):null;
   if(HD.pending){
     HD.pending=false;HD.pass=pass;
     HD.seed=b2hex(seedB);
     const a=await deriveAddr(seedB,0);HD.addrs=[a.addr];HD.keymap={[a.addr]:{priv:a.priv,pub:a.pub,leg:a.leg}};HD.cur=a;HD.index=0;
-    hdSave();
+    await hdSave();
   }
   document.getElementById("seedcard").classList.add("hidden");
-  useHD();
+  await useHD();
+  }catch(e){alert("Wallet setup failed: "+(e.message||e));console.error(e);}
 }
 async function useHD(){
   KEY={priv:HD.cur.priv,pub:HD.cur.pub};
