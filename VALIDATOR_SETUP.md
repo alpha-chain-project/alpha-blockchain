@@ -18,8 +18,29 @@ PoS is enabled on mainnet. Checkpoint interval: **720 blocks**
 
 ## 0. Prerequisites
 
-- A synced mainnet node — your own, or the VPS node (`alpha-mainnet.service`)
-- Your ALPHA in the browser wallet (coinbase outputs must have
+**Self-hosted path — install the node first:**
+
+```bash
+# 1. get the code (either way)
+git clone https://github.com/alpha-chain-project/alpha-blockchain.git
+# …or download https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip and extract
+
+cd alpha-blockchain
+
+# 2. dependencies (Python 3.9+ required; only external package is cryptography)
+pip install -r requirements.txt
+
+# 3. start the node — first run auto-downloads a chain snapshot (bootstrap)
+python alphad.py --chain main --datadir ./data-mainnet
+```
+
+Leave it running; wait until its height matches the public explorer. RPC is
+on `127.0.0.1:8332` with cookie auth at `./data-mainnet/.cookie`.
+
+**Then you need:**
+
+- A synced mainnet node — your own (above), or the VPS node (`alpha-mainnet.service`)
+- ≥ 100 ALPHA spendable on that node's wallet (coinbase outputs need
   **>100 confirmations** before they are spendable — check the explorer)
 
 ## 1. Get your WIF (never share it)

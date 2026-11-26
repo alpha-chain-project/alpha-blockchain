@@ -109,15 +109,31 @@ All commands run on <b>your own node</b> (RPC is localhost-only by design).</p>
 </ul></div>
 
 <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 2</span> Install &amp; start the node</h3>
-<p style="margin:6px 0">Download the software from the
-<a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub repository</a>
-(see <a href="downloads.html">downloads</a> · <a href="developers.html">developer docs</a>),
-then in the project folder run:</p>
+<p style="margin:6px 0;font-size:14px"><b>2a. Download the full project</b> — you need the
+<b>whole folder</b>, not a single file (the node is a Python package). Two ways:</p>
+<ul style="margin:6px 0;font-size:13.5px">
+  <li><b>Easy (no git needed):</b> click
+    <a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip"><b>⬇ Download ZIP</b></a>,
+    extract it anywhere you like (Desktop, Documents — your choice), and note the folder name
+    <code>alpha-blockchain-master</code></li>
+  <li><b>Or with git:</b> <code>git clone https://github.com/alpha-chain-project/alpha-blockchain.git</code>
+    (<a href="https://github.com/alpha-chain-project/alpha-blockchain">repo page</a> ·
+    <a href="downloads.html">downloads</a> · <a href="developers.html">developer docs</a>)</li>
+</ul>
+<p style="margin:6px 0;font-size:14px"><b>2b. Install Python + one dependency.</b> You need
+<b>Python 3.9+</b> (<a href="https://www.python.org/downloads/">python.org/downloads</a> —
+tick "Add to PATH" on Windows). Then in the project folder:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">pip install -r requirements.txt</pre>
+<p style="margin:6px 0;font-size:13.5px">That installs <code>cryptography</code> — the only
+external package; everything else is built into Python.</p>
+<p style="margin:6px 0;font-size:14px"><b>2c. Start the node.</b> Open a terminal
+(Command Prompt / PowerShell / Terminal) <b>inside the project folder</b> and run:</p>
 <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">python alphad.py --chain main --datadir ./data-mainnet</pre>
-<p style="margin:6px 0;font-size:13.5px">Leave it running — it downloads the chain and
-stays online 24/7 (validators that go offline just miss rewards). Wait until it is
-synced: your node's height should match the <b>"main · N blocks"</b> counter at the top
-of this site. Then open a second terminal in the same folder for the commands below.</p></div>
+<p style="margin:6px 0;font-size:13.5px">First run auto-downloads a chain snapshot
+(bootstrap) so you don't sync from genesis — then it stays online 24/7
+(validators that go offline just miss rewards). Wait until synced: your node's height
+should match the <b>"main · N blocks"</b> counter at the top of this site.
+Then open a <b>second terminal in the same folder</b> for the Step 3+ commands below.</p></div>
 
 <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 3</span> Give the node a wallet</h3>
 <p style="margin:6px 0">Pick <b>one</b> of these two options:</p>
@@ -201,7 +217,7 @@ has every command with expected output, and
 <div class="card tablecard"><table>
   <tr><th>You want to…</th><th>Do this</th><th>Guide</th></tr>
   <tr><td>Get ALPHA to bond</td><td>Mine blocks or receive a transfer</td><td><a href="mining.html">mining.html</a> · <a href="wallet.html">wallet.html</a></td></tr>
-  <tr><td>Run the node software</td><td>Download + <code>python alphad.py --chain main</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub repo</a> · <a href="downloads.html">downloads.html</a> · <a href="developers.html">developers.html</a></td></tr>
+  <tr><td>Run the node software</td><td>⬇ <a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip">Download ZIP</a> → extract → <code>pip install -r requirements.txt</code> → <code>python alphad.py --chain main</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip">ZIP</a> · <a href="downloads.html">downloads.html</a> · <a href="developers.html">developers.html</a></td></tr>
   <tr><td>Import / create keys</td><td><code>importprivkey</code> or <code>getnewaddress</code> on node RPC</td><td><a href="api.html">api.html — wallet methods</a></td></tr>
   <tr><td>Bond + register</td><td><code>posbond 100 &lt;address&gt; &lt;unlock_height&gt;</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#5-bond-100-alpha-registers-the-validator-automatically">VALIDATOR_SETUP.md §5</a></td></tr>
   <tr><td>Attest checkpoints</td><td><code>posvote &lt;height&gt; &lt;blockhash&gt; &lt;address&gt;</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#6-cast-attestations-posvote">VALIDATOR_SETUP.md §6</a> · <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/scripts/posvote-cron.sh">auto-vote script</a></td></tr>
