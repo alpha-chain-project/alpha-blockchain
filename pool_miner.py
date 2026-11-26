@@ -178,7 +178,7 @@ def main():
     ap.add_argument("--address", default=None,
                     help="miner address for share credit")
     ap.add_argument("--threads", type=int, default=0,
-                    help="0 = ~75% of cores")
+                    help="0 = ~75%% of cores")
     ap.add_argument("--batch", type=int, default=20000,
                     help="nonces grinded per job check per thread")
     a = ap.parse_args()

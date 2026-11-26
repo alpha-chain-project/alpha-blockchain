@@ -2,68 +2,105 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mining — Alpha Blockchain</title>
-<meta name="description" content="How to mine ALPHA: SHA-256d, solo mining, getwork pools, stratum server, block rewards and security guarantees.">
+<title>Mining Guide — Alpha Blockchain</title>
+<meta name="description" content="Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.">
 <link rel="canonical" href="/mining.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Mining — Alpha Blockchain">
-<meta property="og:description" content="How to mine ALPHA: SHA-256d, solo mining, getwork pools, stratum server, block rewards and security guarantees.">
+<meta property="og:title" content="Mining Guide — Alpha Blockchain">
+<meta property="og:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Mining — Alpha Blockchain">
-<meta name="twitter:description" content="How to mine ALPHA: SHA-256d, solo mining, getwork pools, stratum server, block rewards and security guarantees."><meta name="robots" content="index, follow">
+<meta name="twitter:title" content="Mining Guide — Alpha Blockchain">
+<meta name="twitter:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Mining ALPHA</h2>
+<h2>Mining ALPHA — complete guide</h2>
 <p class="sub">SHA-256d proof-of-work. Rewards are defined by consensus — your software
-can never claim more than the protocol allows.</p>
-<div class="grid g3">
-  <div class="card"><h3>⛏ Solo mining</h3>
-    <p>Run a full node and mine to your own address:</p>
-    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python mine_alpha.py --address alpha1…
-# or via RPC:
-generatetoaddress 1 alpha1…</pre>
-    <p style="margin-top:10px">You keep 100% of subsidy + fees.</p>
-    <p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = auto,
-    ~75% of cores so your PC stays responsive). Each thread grinds a unique
-    coinbase extranonce — no duplicate work.</p></div>
-  <div class="card"><h3>🏊 Pool mining (getwork)</h3>
-    <p>The node exposes <code>getwork</code>/<code>submitwork</code> JSON-RPC.
-    External miners submit shares; the pool validates every share independently
-    before crediting payouts.</p>
-    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px">python pool_miner.py --address alpha1… --threads 4</pre>
-    <p><b>CPU control:</b> <code>--threads N</code> (default auto ~75% of cores),
-    <code>--batch N</code> nonces per submit.</p></div>
-  <div class="card"><h3>📡 Stratum mining</h3>
-    <p>TCP stratum server (<code>--stratum</code>) for standard mining software.
-    Per-session extranonce, vardiff and rate-limited submits.</p>
-    <p><b>Solo mode</b> (default): authorize with your payout address —
-    block wins pay you 100%.</p>
-    <p><b>Pool mode</b>: authorize as <code>&lt;address&gt;@pool</code> —
-    shares earn pro-rata rewards, coinbase pays the pool, and the server
-    pushes <code>mining.set_difficulty</code> as vardiff retunes your share
-    target (~1 share / 5s per session, adjusted every 30s).</p>
-    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px"># solo
-python stratum_miner.py --host &lt;node&gt; --port 8335 \
-    --address alpha1… --threads 8
+can never claim more than the protocol allows. CPU-only PoW; every miner below is a
+small Python script, no compile step.</p>
 
-# pool shares
-python stratum_miner.py --host &lt;node&gt; --port 8335 \
-    --address alpha1… --pool --threads 8</pre>
-    <p><b>CPU control:</b> <code>--threads N</code> (default 4).</p></div>
-  <div class="card"><h3>🌐 Browser mining</h3>
-    <p>Mine directly in this tab — SHA-256d in JavaScript via
-    <code>getwork</code>/<code>submitwork</code>. No install, no account;
-    rewards pay straight to your address.</p></div>
-</div>
-<div class="card" style="margin-top:28px" id="browser-miner">
-  <h3>🌐 Browser miner</h3>
-  <p class="sub" style="margin-top:0">Proof-of-work in your browser tab.
-  Best on <b>regtest/testnet</b> — mainnet difficulty needs real miner
-  software (see above).</p>
+<h3 style="margin-top:26px">Step 0 — Get the software</h3>
+<p>Everything is in the public repo — no binaries to trust, you run the audited Python source:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
+cd alpha-blockchain
+# requirements: Python 3.10+ — that's it, stdlib only</pre>
+<p style="font-size:14px">Or download single files:
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alphad.py">alphad.py</a> (node) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a> (solo) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/pool_miner.py">pool_miner.py</a> (getwork pool) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/stratum_miner.py">stratum_miner.py</a> (stratum) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha_cli.py">alpha_cli.py</a> (RPC wallet commands)</p>
+
+<h3 style="margin-top:26px">Step 1 — Run a node</h3>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (local, trivial difficulty — for learning/testing)
+python alphad.py --chain regtest --datadir data-regtest --rpcport 18499 --port 18444 --stratum --strataport 18435
+
+# testnet (public test network)
+python alphad.py --chain test --datadir data-testnet</pre>
+<table style="margin-top:12px">
+<tr><th>Network</th><th>P2P port</th><th>RPC port</th><th>Stratum port</th><th>Status</th></tr>
+<tr><td>regtest (yours)</td><td class="mono-s">18444</td><td class="mono-s">18443 (yours: 18499)</td><td class="mono-s">8335 (yours: 18435)</td><td><span class="pill ok">local</span></td></tr>
+<tr><td>testnet (VPS)</td><td class="mono-s">68.178.163.58:20333</td><td class="mono-s">127.0.0.1:20332</td><td class="mono-s">68.178.163.58:20335</td><td><span class="pill info">public</span></td></tr>
+<tr><td>mainnet</td><td class="mono-s">8333</td><td class="mono-s">8332</td><td class="mono-s">8335</td><td><span class="pill warn">after audit</span></td></tr>
+</table>
+<p style="font-size:13.5px;color:var(--ink-dim)">RPC is localhost-only with cookie auth — miners on your own machine
+just need the <code>datadir/.cookie</code> file. For remote stratum mining, only the stratum
+TCP port is exposed.</p>
+
+<h3 style="margin-top:26px">Step 2 — Get a payout address</h3>
+<p>Open <a href="wallet.html">the wallet</a> on this site and create a wallet — or run
+<code>python alpha_cli.py getnewaddress</code> on your node. Addresses look like
+<code>alphart1…</code> (regtest), <code>alphat1…</code> (testnet), <code>alpha1…</code> (mainnet).</p>
+
+<h3 style="margin-top:26px">Method A — Solo mining (recommended to start)</h3>
+<p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a>
+grinds nonces through your node's RPC and pays <b>100% of subsidy + fees</b> to your address:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (your local node on :18499)
+python mine_alpha.py --rpcport 18499 --datadir data-regtest --address alphart1…
+
+# testnet via the public stratum is Method C — for a local testnet node:
+python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…</pre>
+<p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = auto, ~75% of cores so
+your PC stays responsive), <code>--maxtries N</code> nonces per round, <code>--timeout N</code>
+RPC timeout. Each thread grinds a unique coinbase extranonce — no duplicate work.</p>
+
+<h3 style="margin-top:26px">Method B — Pool mining (getwork / submitwork)</h3>
+<p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/pool_miner.py">pool_miner.py</a>
+speaks the node's <code>getwork</code>/<code>submitwork</code> JSON-RPC. The node validates every
+share independently and credits your address pro-rata when a block pays out:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">python pool_miner.py --rpcport 18499 --datadir data-regtest --address alphart1… --threads 4</pre>
+<p><b>CPU control:</b> <code>--threads N</code> (default auto ~75% of cores),
+<code>--batch N</code> nonces per submit. Note: on regtest every share-nonce is also a block
+solution, so shares mostly resolve as instant blocks — real share accounting shows on
+higher-difficulty networks.</p>
+
+<h3 style="margin-top:26px">Method C — Stratum mining (external miners)</h3>
+<p>Start the stratum server on your node with <code>--stratum</code>, then either use our client
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/stratum_miner.py">stratum_miner.py</a>
+or any standard stratum-compatible miner pointed at the port:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># 1) on the node host:
+python alphad.py --chain regtest --stratum --strataport 18435 ...
+
+# 2) our client — SOLO mode (block wins pay you 100%):
+python stratum_miner.py --host 127.0.0.1 --port 18435 --address alphart1… --threads 8
+
+#    POOL mode (shares earn pro-rata rewards):
+python stratum_miner.py --host 68.178.163.58 --port 20335 --address alphat1… --pool --threads 8</pre>
+<p><b>Pool mode:</b> authorize as <code>&lt;address&gt;@pool</code> — the server pushes
+<code>mining.set_difficulty</code> as vardiff retunes your share target (~1 share / 5s per session,
+adjusted every 30s). Set a stratum password via <code>ALPHA_STRATUM_PASSWORD</code> env var if
+the node requires one.</p>
+<p><b>Public testnet stratum:</b> <code>68.178.163.58:20335</code> — point any stratum miner at it
+with your <code>alphat1…</code> address. No RPC access needed.</p>
+
+<h3 style="margin-top:26px">Method D — Browser mining (zero install)</h3>
+<div class="card" id="browser-miner">
+  <p class="sub" style="margin-top:0">Proof-of-work in your browser tab via
+  <code>getwork</code>/<code>submitwork</code>. Best on <b>regtest/testnet</b> — mainnet
+  difficulty needs real miner software (see above).</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0">
     <input id="mine-address" type="text" placeholder="alphart1… payout address"
       style="flex:1;min-width:280px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg-1);color:var(--ink)">
@@ -91,6 +128,7 @@ python stratum_miner.py --host &lt;node&gt; --port 8335 \
     getwork→hash→submitwork→block pipeline. Every share and block is
     independently verified by the node; fake submissions are rejected.</p>
 </div>
+
 <div class="grid g2" style="margin-top:28px">
   <div class="card"><h3>Block reward rules</h3>
     <ul>
@@ -105,6 +143,7 @@ python stratum_miner.py --host &lt;node&gt; --port 8335 \
       <li>Duplicate/fake shares are rejected at the pool layer</li>
       <li>Nonce grinding cannot exceed the 100-byte coinbase scriptSig limit</li>
       <li>Timestamp/difficulty manipulation is consensus-checked</li>
+      <li>Share submissions are rate-limited; getwork is rate-limited per address</li>
     </ul></div>
 </div>
 <div class="note"><b>Choosing threads:</b> every miner defaults to ~75% of your
@@ -114,7 +153,8 @@ saturate cores. Leave headroom if you use the machine for other work; on a
 dedicated box you can use all cores. GPU mining is not used — the PoW is
 SHA-256d, same class as early Bitcoin CPU mining.</div>
 <div class="note"><b>Testnet:</b> mine on regtest/testnet today. Mainnet parameters are set;
-launch waits for the security program (Phases 5, 13, 15).</div>
+launch waits for the security program (Phases 5, 13, 15). Coins on test networks
+have no value.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script src="js/miner.js"></script><script>
