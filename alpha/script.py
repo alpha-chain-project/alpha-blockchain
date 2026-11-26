@@ -354,8 +354,12 @@ def witness_program(script: bytes):
         ver = 0 if script[0] == OP_0 else script[0] - OP_1 + 1
         size = script[1]
         if size == len(script) - 2 and 2 <= size <= 40:
-            if ver == 0 and size not in (20, 32):
-                return None
+            # NOTE: a v0 program whose length is not 20/32 is STILL a
+            # witness program — it must reach eval_witness_program, which
+            # rejects it ("bad v0 program length"). Filtering it out here
+            # made the scriptPubKey fall through to plain-script
+            # evaluation, where `OP_0 <push>` trivially evaluates true —
+            # i.e. anyone could spend such outputs (BIP141 deviation).
             return ver, script[2:]
     return None
 

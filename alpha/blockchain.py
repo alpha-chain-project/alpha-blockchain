@@ -132,7 +132,14 @@ class Blockchain:
         # stays exact across connects/disconnects. None -> recompute.
         self._supply: int | None = 0
         self.orphans: dict[bytes, list] = {}           # prev_hash -> [Block]
-        self.known_orphan: set = set()
+        # orphan flood guard: orphans need NO proof of work (the parent
+        # check precedes the PoW check), so without a cap any peer can
+        # grow node memory without limit. Bitcoin caps its orphan pool
+        # (100 tx / ~20MB); we do the same for blocks.
+        self.known_orphan: set = set()                 # hashes currently queued
+        self._orphan_bytes = 0
+        self.MAX_ORPHANS = 100
+        self.MAX_ORPHAN_BYTES = 32 * 1024 * 1024
 
         # optional index hooks (e.g. the token layer):
         #   on_block_connected(block, entry, lookup_script)
@@ -408,9 +415,30 @@ class Blockchain:
                     continue
                 # try to attach orphans that were waiting on this block
                 for child in reversed(self.orphans.pop(h, [])):
+                    self._forget_orphan(child)
                     stack.append(child)
                 top = False
             return entry
+
+    # -- orphan pool bookkeeping ---------------------------------------------
+    def _orphan_count(self) -> int:
+        return sum(len(v) for v in self.orphans.values())
+
+    def _forget_orphan(self, block: Block) -> None:
+        self.known_orphan.discard(block.hash())
+        self._orphan_bytes -= block.total_size()
+
+    def _evict_orphan(self) -> None:
+        """Drop one queued orphan (oldest bucket, oldest entry)."""
+        for prev_hash in list(self.orphans):
+            lst = self.orphans.get(prev_hash)
+            if not lst:
+                self.orphans.pop(prev_hash, None)
+                continue
+            self._forget_orphan(lst.pop(0))
+            if not lst:
+                self.orphans.pop(prev_hash, None)
+            return
 
     def _check_block(self, block: Block) -> None:
         """CheckBlock: context-free validity."""
@@ -470,6 +498,16 @@ class Blockchain:
         prev_hash = block.header.prev_hash
         parent = self.index.get(prev_hash)
         if parent is None:
+            h = block.hash()
+            if h in self.known_orphan:
+                raise ChainError("duplicate orphan block")
+            # evict oldest orphans until the newcomer fits the caps
+            while (self._orphan_count() >= self.MAX_ORPHANS
+                   or self._orphan_bytes + block.total_size()
+                   > self.MAX_ORPHAN_BYTES):
+                self._evict_orphan()
+            self.known_orphan.add(h)
+            self._orphan_bytes += block.total_size()
             self.orphans.setdefault(prev_hash, []).append(block)
             raise ChainError("orphan block (unknown parent)")
 
@@ -628,10 +666,17 @@ class Blockchain:
                 if coin.is_coinbase and (height - coin.height
                                          < self.params.coinbase_maturity):
                     raise ChainError("immature coinbase spend")
+                # `spent` is populated during THIS phase (below), so the
+                # membership test sees every outpoint already consumed by
+                # an earlier tx in this block — the previous code only
+                # filled `spent` in phase 3, making this check dead and
+                # letting double-spends reach the UTXO-apply phase, which
+                # raised mid-mutation and corrupted the UTXO set.
                 if key in spent:
                     raise ChainError("double spend in block")
                 tx_in_sum += coin.txout.value
                 view[key] = coin
+                spent[key] = coin
                 if tx_in_sum > constants.MAX_MONEY:
                     raise ChainError("input sum too large")
 
@@ -702,7 +747,6 @@ class Blockchain:
             if fee < 0 or fee > constants.MAX_MONEY:
                 raise ChainError("bad fee")
             fees += fee
-            spent.update(view)
 
             base_sig = sum(script.get_sig_op_count(o.script_pubkey)
                            for o in tx.vout) + \

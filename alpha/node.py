@@ -157,6 +157,9 @@ class Node:
 
     MAX_OUTBOUND = 10            # outbound peer target
     MAX_INBOUND = 32             # inbound peer ceiling (eclipse cap)
+    MAX_CFILTERS_PER_MSG = 1_000  # getcfilters range cap per request
+    MAX_PENDING_COMPACT = 256     # in-flight compact-block assemblies
+    MAX_COMPACT_TXS = 100_000     # sanity cap on reconstructed tx count
 
     def _learn_addr(self, ip: str, port: int) -> None:
         """Gossip-learned address: pool it, never dial immediately.
@@ -331,7 +334,10 @@ class Node:
         threading.Thread(target=_discover, daemon=True).start()
 
     def _lan_known(self):
-        return {getattr(p, "host", None) for p in self.peers}
+        # Peer has no `host` attr — this used to return {None} forever,
+        # so every LAN beacon triggered a fresh outbound connection and
+        # peers to the same node accumulated without bound.
+        return {p.addr[0] for p in self.peers if p.addr}
 
     # ------------------------------------------------------------------
     # message dispatch
@@ -534,7 +540,12 @@ class Node:
         stop_hash = r.read(32)
         if ftype != 0:
             return                       # only 'basic' supported
+        sent = 0
         for h in range(start, self.chain.height + 1):
+            # cap filters per request — one getcfilters must not be able
+            # to make us grind through the whole chain in a single msg
+            if sent >= self.MAX_CFILTERS_PER_MSG:
+                break
             e = self.chain.get_block_index(h)
             if e is None or e.hash == stop_hash:
                 break
@@ -545,6 +556,7 @@ class Node:
                 block, int.from_bytes(e.hash[:16], "little"))
             peer.send("cfilter",
                       net.pack_cfilter(0, e.hash, filt))
+            sent += 1
 
     # -- compact blocks (BIP152) --------------------------------------------------
     def _msg_cmpctblock(self, peer, payload: bytes) -> None:
@@ -556,6 +568,8 @@ class Node:
                 for t in self.mempool.txs.values()}
         prefilled_map = dict(prefilled)
         n_tx = len(short) + len(prefilled_map)
+        if n_tx > self.MAX_COMPACT_TXS:
+            return                     # absurd tx count — drop the block
         txs = [None] * n_tx
         for idx, tx in prefilled_map.items():
             if idx < n_tx:
@@ -573,6 +587,9 @@ class Node:
                 need_idx.append(i)
         if need_idx:
             peer.send("getblocktxn", net.pack_getblocktxn(bh, need_idx))
+            # bound in-flight compact assemblies (each holds a tx list)
+            while len(self._pending_compact) >= self.MAX_PENDING_COMPACT:
+                self._pending_compact.popitem()
             self._pending_compact[(bh, peer)] = (hdr, txs, need_idx)
             return
         self._submit_compact(hdr, txs)
@@ -588,6 +605,10 @@ class Node:
         hdr, txs, need_idx = self._pending_compact.pop(key)
         for i in need_idx:
             txs[i] = Transaction.from_reader(r)
+        # a short blocktxn leaves holes -> None entries would crash
+        # add_block with AttributeError instead of a clean reject
+        if any(t is None for t in txs):
+            return
         self._submit_compact(hdr, txs)
 
     def _msg_getblocktxn(self, peer, payload: bytes) -> None:

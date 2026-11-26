@@ -155,9 +155,17 @@ def pack_inv(items) -> bytes:
     return out
 
 
+MAX_INV_ITEMS = 50_000          # Bitcoin MAX_INV_SZ — bounds inv/getdata
+MAX_ADDR_ITEMS = 1_000          # addr/addrv2 gossip batch cap
+MAX_HEADERS_ITEMS = 2_000       # Bitcoin MAX_HEADERS_RESULTS
+MAX_GETHEADERS_LOCATOR = 1_024  # block locator is ~tens of hashes
+
+
 def unpack_inv(payload: bytes):
     r = BytesReader(payload)
     n = r.read_varint()
+    if n > MAX_INV_ITEMS:
+        raise NetError("inv too large")
     return [(r.read_u32(), r.read(32)) for _ in range(n)]
 
 
@@ -171,6 +179,8 @@ def pack_headers(headers) -> bytes:
 def unpack_headers(payload: bytes):
     r = BytesReader(payload)
     n = r.read_varint()
+    if n > MAX_HEADERS_ITEMS:
+        raise NetError("headers message too large")
     out = []
     for _ in range(n):
         h = BlockHeader.parse(r)
@@ -192,6 +202,8 @@ def unpack_getheaders(payload: bytes):
     r = BytesReader(payload)
     version = r.read_i32()
     n = r.read_varint()
+    if n > MAX_GETHEADERS_LOCATOR:
+        raise NetError("locator too large")
     locator = [r.read(32) for _ in range(n)]
     stop = r.read(32)
     return version, locator, stop
@@ -207,6 +219,8 @@ def pack_addr(addrs) -> bytes:
 def unpack_addr(payload: bytes):
     r = BytesReader(payload)
     n = r.read_varint()
+    if n > MAX_ADDR_ITEMS:
+        raise NetError("addr too large")
     return [deser_netaddr(r, with_time=True) for _ in range(n)]
 
 
@@ -242,6 +256,8 @@ def unpack_addrv2(payload: bytes):
     import ipaddress
     r = BytesReader(payload)
     n = r.read_varint()
+    if n > MAX_ADDR_ITEMS:
+        raise NetError("addrv2 too large")
     out = []
     for _ in range(n):
         ts = r.read_i32(); services = r.read_u64()

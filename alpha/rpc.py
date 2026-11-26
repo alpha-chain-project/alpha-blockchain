@@ -2199,7 +2199,11 @@ class RPCMethods:
             "seen": set(), "time": now,
         }
         if len(self.__class__._work_cache) > 64:      # bound the cache
-            self.__class__._work_cache.popitem()
+            # evict the OLDEST entry — dict.popitem() is LIFO and would
+            # delete the workid we just issued, making every getwork
+            # past 64 outstanding templates instantly unsubmittable
+            self.__class__._work_cache.pop(
+                next(iter(self.__class__._work_cache)))
         hdr = block.header.serialize()
         height = self.node.chain.height + 1
         subsidy_sats = self.node.chain.subsidy(height)

@@ -259,6 +259,8 @@ class API:
         """One scantxoutset scan → balance+tokens for MANY addresses.
         (per-address /api/address does a full scan EACH — too heavy)."""
         addrs = [a.strip() for a in addrs_csv.split(",") if a.strip()]
+        # cap fan-out: every address costs an RPC listtokenbalances call
+        addrs = addrs[:100]
         wanted = set(addrs)
         scan = self.call("scantxoutset", "start")
         out = {a: {"balance": 0.0, "utxo_count": 0, "tokens": []}
@@ -325,8 +327,20 @@ def make_handler(api: API):
         def do_POST(self):
             path = urlparse(self.path).path
             if path.startswith("/api/"):
-                n = int(self.headers.get("Content-Length", 0))
-                body = self.rfile.read(n).decode()
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    self.send_error(400)
+                    return
+                # bound the body: an unbounded read lets one connection
+                # pin a thread (and memory) on the public port
+                if n < 0 or n > 1024 * 1024:
+                    self.send_error(413)
+                    return
+                try:
+                    body = self.rfile.read(n).decode("utf-8", "replace")
+                except OSError:
+                    return
                 self._api(path, parse_qs(body))
             else:
                 self.send_error(404)
@@ -347,7 +361,13 @@ def make_handler(api: API):
                 _RL_RULES.get(route.split("/", 1)[0]) or _RL_DEFAULT
             ip = self._client_ip()
             limit, window = rule
-            if not _RL.allow(f"{route}:{ip}", limit, window):
+            # Rate-limit bucket must be the ROUTE CLASS, not the full
+            # path: keying on "address/<addr>:ip" gave every queried
+            # address its own bucket, so /api/address/* (a full
+            # scantxoutset scan each) was effectively unlimited.
+            bucket = route if route in _RL_RULES \
+                else route.split("/", 1)[0]
+            if not _RL.allow(f"{bucket}:{ip}", limit, window):
                 self._json({"error": "rate limited — slow down"}, 429)
                 return
             try:
