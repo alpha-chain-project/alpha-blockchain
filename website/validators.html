@@ -80,9 +80,9 @@ PoW reorganization.</p>
       <li><b>Finalize</b> — 2/3 of committee stake on one hash finalizes it — <a href="api.html">RPC: posfinality →</a></li>
       <li><b>Protect</b> — consensus rejects any reorg that undoes a finalized checkpoint</li>
       <li><b>Slash</b> — equivocation = bond seizure to the validator pool — <a href="api.html">RPC: posevidence →</a></li>
-      <li><b>Earn</b> — pro-rata share of the validator pool (5% subsidy + 20% fees), claimed on-chain via OP_CLAIM — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#notes">payout notes →</a></li>
+      <li><b>Earn</b> — pro-rata share of the validator pool (5% subsidy + 20% fees); rewards on <b>delegated</b> weight split 80% delegator / 20% operator — claimed on-chain via OP_CLAIM (validators) or OP_CLAIMD (delegators) — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#notes">payout notes →</a></li>
       <li><b>Rotate</b> — key rotation via OP_ROTATE without losing bond or rewards — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha/pos.py">implementation →</a></li>
-      <li><b>Delegate</b> — bond weight can follow a delegate validator — <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha/pos.py">implementation →</a></li>
+      <li><b>Delegate</b> — bond weight can follow a delegate validator; delegators earn their share — <a href="#delegate">delegation guide →</a></li>
     </ul></div>
   <div class="card"><h3>Parameters</h3>
     <ul>
@@ -101,7 +101,7 @@ PoW reorganization.</p>
   <li><b>Machine:</b> any always-on computer — a modern laptop or a ~$5 VPS is enough. The node is lightweight (≈1–2 GB RAM, a few GB disk, stable internet). No GPU needed — a vote is one signature per checkpoint</li>
   <li><b>Uptime:</b> the node must stay online 24/7 to earn — offline validators simply miss rewards (no penalty beyond lost share)</li>
   <li><b>Node required:</b> yes — your vote is signed by your node's wallet key, so running a node is compulsory for validators. A hosted validator service is on the roadmap, not live yet</li>
-  <li><b>Alternative — delegate:</b> don't want to run a node? Bond with a <code>delegate_address</code> — your stake boosts another validator's voting weight. Honest note: rewards go to that validator (pro-rata), and delegated bonds are slashed too if the validator equivocates — delegators share validator risk</li>
+  <li><b>Alternative — delegate:</b> don't want to run a validator? Bond with a <code>delegate_address</code> — your stake boosts another validator's voting weight <b>and you earn 80% of the rewards attributable to your delegated bond</b>, claimable to your own address via OP_CLAIMD. Honest note: delegated bonds are slashed too if the validator equivocates — delegators share validator risk. Full guide: <a href="#delegate">below ↓</a></li>
 </ul></div>
 <p class="sub" style="margin-top:8px">You need three things: <b>≥ 100 ALPHA</b>,
 a <b>computer that stays online</b> running the Alpha node, and about
@@ -191,7 +191,12 @@ POSBOND output <b>and</b> registers your validator pubkey on-chain:</p>
 <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"posinfo","params":[]}' \
   http://127.0.0.1:8332/</pre>
-<p style="margin:6px 0;font-size:13.5px">You want <code>"validators": 1</code>. 🎉</p></div>
+<p style="margin:6px 0;font-size:13.5px">You want <code>"validators": 1</code>. 🎉</p>
+<p style="margin:6px 0;font-size:13.5px"><b>Stake more later (top-up):</b> just run the same
+<code>posbond</code> command again with a bigger amount — each bond is a separate locked
+position, your voting weight simply adds up, and you <b>do not need to re-register</b>.
+Example: bond 100 today, decide next week to go to 500 → run
+<code>posbond [500,"YOUR_ALPHA1_ADDRESS",1000]</code> — done, total bonded = 600 ALPHA.</p></div>
 
 <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 6</span> Attest every checkpoint (~720 blocks)</h3>
 <p style="margin:6px 0;font-size:13.5px">Checkpoints happen every 720 blocks. At each one,
@@ -219,9 +224,69 @@ full written guide:
 <ul style="margin:6px 0;font-size:13.5px">
   <li><b>Your status:</b> <code>posinfo</code> on your node, or the live widget at the top of this page (<code>/api/pos</code>)</li>
   <li><b>Rewards:</b> your pro-rata share of the validator pool accrues automatically; payouts go out via an on-chain OP_CLAIM transaction</li>
-  <li><b>Bond back:</b> after the unlock height in Step 5, your 100 ALPHA is withdrawable — it is slashable only if you equivocate (sign two different checkpoints at the same height)</li>
+  <li><b>Bond back:</b> after the unlock height in Step 5, withdraw with <code>poswithdraw "YOUR_ALPHA1_ADDRESS"</code> — one command sweeps every matured bond position back to you (no signature needed; consensus enforces owner-only payouts). It is slashable only if you equivocate (sign two different checkpoints at the same height)</li>
   <li><b>Missed votes:</b> going offline just means missed rewards — no penalty beyond lost share</li>
 </ul></div>
+
+<h3 style="margin-top:32px" id="delegate">Don't want to validate? Delegate your stake</h3>
+<p class="sub" style="margin-top:8px">You can earn staking rewards <b>without running a
+validator or voting</b> — bond your ALPHA to someone else's validator. Your stake boosts
+their voting weight, and you keep <b>80% of the rewards</b> attributable to your delegated
+bond (the operator keeps 20% as commission). Same 100 ALPHA minimum, same no-maximum rule.</p>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">D1</span> Pick a validator to delegate to</h3>
+<p style="margin:6px 0;font-size:13.5px">You delegate to a validator's <b>alpha1… address</b>
+(the address they bonded with). Find active validators on this page's live status card or
+via <code>posvalidators</code> on any node. Pick one you trust — see the risk note in D5.</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">D2</span> Bond to them — one command</h3>
+<p style="margin:6px 0;font-size:13.5px">On <b>your own node</b> (same install as Step 2 —
+a cheap VPS or old laptop is enough; you don't vote, so uptime barely matters):</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"posbond","params":[250,"YOUR_ALPHA1_ADDRESS",1000,"VALIDATOR_ALPHA1_ADDRESS"]}' \
+  http://127.0.0.1:8332/</pre>
+<ul style="margin:6px 0;font-size:13.5px">
+  <li><code>250</code> — amount in ALPHA delegated (min 100, no max)</li>
+  <li><code>YOUR_ALPHA1_ADDRESS</code> — <b>your</b> address: you keep withdrawal rights and receive the rewards</li>
+  <li><code>VALIDATOR_ALPHA1_ADDRESS</code> — the validator you're delegating to (must be a registered validator — resolved on-chain, you don't need their keys)</li>
+</ul>
+<p style="margin:6px 0;font-size:13.5px">Response shows <code>"delegate": "VALIDATOR_ALPHA1_ADDRESS"</code>.
+Your bond is a normal POSBOND position — it just credits its voting weight to them instead
+of registering you as a validator. <b>No re-register needed ever</b> — to add more later,
+run the same command again (top-up works identically for delegators).</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">D3</span> Earn — 80% is yours, automatically</h3>
+<ul style="margin:6px 0;font-size:13.5px">
+  <li>Every finalized checkpoint, the pool reward attributable to <b>delegated weight</b> is split: <b>80% to delegators</b> (pro-rata by bond size), <b>20% to the operator</b></li>
+  <li>Your share accrues to your bond-owner address automatically — check with <code>posinfo</code> (<code>delegator_rewards_total_sats</code>) on your node</li>
+  <li><b>Claim it:</b> rewards are paid via an on-chain <code>OP_CLAIMD</code> transaction to your address — same mechanism validators use with OP_CLAIM. Claim transactions are built by the wallet tooling; if you run the reference node, ask in <a href="community.html">community</a> for the current claim command</li>
+</ul></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">D4</span> Unbond whenever you want</h3>
+<p style="margin:6px 0;font-size:13.5px">After the unlock height you chose in D2, withdraw
+your principal with:</p>
+<pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px">curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"poswithdraw","params":["YOUR_ALPHA1_ADDRESS"]}' \
+  http://127.0.0.1:8332/</pre>
+<p style="margin:6px 0;font-size:13.5px">Funds return to <b>your</b> address — the validator
+can never touch your principal. You can also top up or withdraw partially by choosing a
+shorter/longer unlock per bond.</p></div>
+
+<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">D5</span> Know the risks first</h3>
+<ul style="margin:6px 0;font-size:13.5px">
+  <li><b>Shared slash risk:</b> if your validator equivocates (double-signs a checkpoint), <b>delegated bonds are seized too</b> — you share the operator's misbehavior risk. Pick established validators</li>
+  <li><b>Operator commission:</b> they keep 20% of the rewards your stake generates — that's the fee for their uptime and infrastructure</li>
+  <li><b>Unbonding delay:</b> your ALPHA is locked until the unlock height — choose it wisely (1000 blocks ≈ a day at current speed)</li>
+  <li><b>Rewards need the pool:</b> delegator payouts come from the validator pool, which activates when the pool payout address is configured on mainnet — until then rewards accrue but aren't spendable</li>
+</ul></div>
+
+<p class="sub" style="margin-top:8px"><b>Mobile / no-node?</b> Two ways:
+<b>(1) Web wallet — easiest:</b> open <a href="wallet.html">wallet.html</a> on your phone,
+unlock it, and use the <b>"Delegate stake"</b> card — enter the amount, the validator's
+address, and unlock blocks. The transaction is built and signed entirely in your browser;
+keys never leave your device. No node, no Python, no install.
+<b>(2) Node RPC:</b> the D1–D5 commands above work on any always-on machine (cheap VPS or
+old laptop). You never vote as a delegator, so uptime barely matters.</p>
 
 <p class="sub" style="margin-top:8px">Stuck on a step? The
 <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md">full guide</a>
@@ -234,9 +299,12 @@ has every command with expected output, and
   <tr><td>Run the node software</td><td>⬇ <a href="/downloads/alpha-node-windows.zip">Windows bundle</a> / <a href="/downloads/alpha-node-linux.tar.gz">Linux bundle</a> (no Python needed) — or <a href="https://github.com/alpha-chain-project/alpha-blockchain">source</a></td><td><a href="downloads.html">downloads.html</a> · <a href="developers.html">developers.html</a></td></tr>
   <tr><td>Import / create keys</td><td><code>importprivkey</code> or <code>getnewaddress</code> on node RPC</td><td><a href="api.html">api.html — wallet methods</a></td></tr>
   <tr><td>Bond + register</td><td><code>posbond 100 &lt;address&gt; &lt;unlock_height&gt;</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#5-bond-100-alpha-registers-the-validator-automatically">VALIDATOR_SETUP.md §5</a></td></tr>
+  <tr><td>Delegate stake (no validating)</td><td><code>posbond [amount,"you","blocks","validator"]</code> — guide above</td><td><a href="#delegate">delegation guide ↑</a></td></tr>
+  <tr><td>Top up / stake more</td><td>Run <code>posbond</code> again — weight adds, no re-register</td><td>Step 5 note above</td></tr>
+  <tr><td>Withdraw bond after unlock</td><td><code>poswithdraw "your_address"</code></td><td>Step 7 · <a href="api.html">api.html — PoS methods</a></td></tr>
   <tr><td>Attest checkpoints</td><td><code>posvote &lt;height&gt; &lt;blockhash&gt; &lt;address&gt;</code></td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#6-cast-attestations-posvote">VALIDATOR_SETUP.md §6</a> · <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/scripts/posvote-cron.sh">auto-vote script</a></td></tr>
   <tr><td>Check live status</td><td><code>posinfo</code> · <code>posvalidators</code> · <code>posfinality</code></td><td><a href="api.html">api.html — PoS methods</a> · <a href="/api/pos">/api/pos (public JSON)</a></td></tr>
-  <tr><td>Claim rewards</td><td>OP_CLAIM transaction on-chain</td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#notes">VALIDATOR_SETUP.md — notes</a></td></tr>
+  <tr><td>Claim rewards</td><td>OP_CLAIM (validator) / OP_CLAIMD (delegator) on-chain</td><td><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md#notes">VALIDATOR_SETUP.md — notes</a></td></tr>
   <tr><td>Report a bug / get help</td><td>Community channels</td><td><a href="community.html">community.html</a></td></tr>
 </table></div>
 
@@ -244,6 +312,8 @@ has every command with expected output, and
 <div class="card tablecard"><table>
   <tr><th>Method</th><th>Purpose</th></tr>
   <tr><td class="mono-s">posregister</td><td>Register validator pubkey on-chain</td></tr>
+  <tr><td class="mono-s">posbond amount address blocks [delegate_address]</td><td>Lock stake (validator self-bond or delegation); repeat to top up</td></tr>
+  <tr><td class="mono-s">poswithdraw [address]</td><td>Withdraw matured bond positions to owner</td></tr>
   <tr><td class="mono-s">posvote height blockhash address</td><td>Sign + submit attestation</td></tr>
   <tr><td class="mono-s">posinfo</td><td>Validators, bond, quorum, finalized tip</td></tr>
   <tr><td class="mono-s">posvalidators / posvotes / posfinality</td><td>Registry, attestations, checkpoints</td></tr>

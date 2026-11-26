@@ -1050,6 +1050,126 @@ async function createToken(){
     setTimeout(refresh,3000);
   }catch(e){st.innerHTML='<span style="color:#ff7b72">'+e.message+"</span>";}
 }
+/* ---- PoS delegation: bond ALPHA to a validator, earn ~80% of rewards ----
+   Builds a consensus POSBOND tx entirely client-side: bare-CLTV bond
+   output (vout 0 — required) + OP_RETURN bond payload carrying the
+   delegate validator's pubkey. No node needed — works from mobile. */
+function _scriptNum(v){const o=[];while(v>0){o.push(v&255);v=Math.floor(v/256);}if(o.length&&(o[o.length-1]&128))o.push(0);return o;}
+function _pushData(d){
+  if(d.length===0)return[0];
+  if(d.length===1&&d[0]>=1&&d[0]<=16)return[d[0]];
+  if(d.length===1&&d[0]===0x81)return[0x4f];
+  return[d.length,...d];
+}
+function posbondSpk(unlock){return Uint8Array.from([..._pushData(_scriptNum(unlock)),0xb1]);}
+function posBondPayload(unlock,ownerPkh,delegatePub){
+  return[0x50,0x4f,0x53,1,0x02,...u32(unlock),...ownerPkh,...delegatePub];
+}
+function addrToPkhAny(a){
+  if(a.startsWith("alpha1")){const s=bech32ToSpk(a);if(s.length!==22)throw new Error("only v0 p2wpkh addresses supported");return[...s.slice(2)];}
+  return[...addrToPkh(a)];
+}
+async function delegateStake(){
+  const st=document.getElementById("dstatus");
+  try{
+    const amt=parseFloat(document.getElementById("damt").value);
+    const valAddr=document.getElementById("dval").value.trim();
+    const blocks=parseInt(document.getElementById("dblocks").value||"1000",10);
+    if(!amt||amt<100)throw new Error("minimum delegation is 100 ALPHA");
+    if(!valAddr)throw new Error("enter the validator's alpha1… address");
+    if(!(blocks>=1&&blocks<=1000000))throw new Error("unlock blocks must be 1–1000000");
+    const sats=Math.round(amt*1e8);
+    st.textContent="looking up validator…";
+    const pj=await(await fetch("/api/pos")).json();
+    const tip=pj.info&&pj.info.chain_height||0;
+    const vpkh=b2hex(Uint8Array.from(addrToPkhAny(valAddr)));
+    const val=(pj.validators||[]).find(x=>x.pkh===vpkh);
+    if(!val)throw new Error("that address is not a registered validator");
+    if(val.slashed)throw new Error("that validator is slashed — do not delegate to it");
+    const dpub=[...hexToBytes(val.pubkey)].reverse();   // hash_to_hex is display-reversed
+    if(dpub.length!==33)throw new Error("bad validator pubkey in registry");
+    const unlock=tip+blocks;
+    // owner pkh: the wallet's own key (bond owner keeps withdrawal rights)
+    let ownerPkh,km=null;
+    if(HD){km=await hdKeys();ownerPkh=[...hash160(km[HD.addrs[0]].pub)];}
+    else ownerPkh=[...hash160(KEY.pub)];
+    // gather mature UTXOs — same rules as send()
+    st.textContent="fetching utxos…";
+    const fee=1000,DUST=546,cands=[];
+    const mature=x=>!(x.coinbase&&(tip-x.height)<100);
+    if(HD){
+      for(const ad of HD.addrs){
+        try{
+          const u=await(await fetch("/api/utxos/"+ad)).json();
+          const pkh2=hash160(km[ad].pub);
+          const segHex=b2hex(Uint8Array.from([0x00,0x14,...pkh2]));
+          const sc=spkP2pkh(pkh2);
+          for(const x of u.utxos||[])if(x.scriptPubKey===segHex&&(tip-x.height)>=0&&mature(x))
+            cands.push({...x,type:1,spk:Uint8Array.from([0x00,0x14,...pkh2]),sc:sc,key:km[ad]});
+        }catch(e){}
+      }
+    }else{
+      const u1=(await(await fetch("/api/utxos/"+ADDR)).json());
+      const u2=await fetch("/api/utxos/"+ADDR2).then(r=>r.json()).catch(()=>({utxos:[],height:0}));
+      const pkh=addrToPkh(ADDR),pkh2=hash160(KEY.pub);
+      const spkLeg=spkP2pkh(pkh),spkSeg=Uint8Array.from([0x00,0x14,...pkh2]);
+      const legHex=b2hex(spkLeg),segHex=b2hex(spkSeg);
+      for(const x of u1.utxos||[])if(x.scriptPubKey===legHex&&(tip-x.height)>=0&&mature(x))cands.push({...x,type:0,spk:spkLeg,sc:spkLeg});
+      for(const x of u2.utxos||[])if(x.scriptPubKey===segHex&&(tip-x.height)>=0&&mature(x))cands.push({...x,type:1,spk:spkSeg,sc:spkP2pkh(pkh2)});
+    }
+    cands.sort((a,b)=>b.amount-a.amount);
+    const picked=selCoins.size?cands.filter(x=>selCoins.has(x.txid+":"+x.vout)):cands;
+    const ins=[];let sum=0;
+    for(const x of picked){ins.push(x);sum+=Math.round(x.amount*1e8);if(sum>=sats+fee)break;}
+    if(sum<sats+fee)throw new Error("insufficient mature funds — need "+((sats+fee)/1e8).toFixed(2)+" ALPHA");
+    if(ins.length>800)throw new Error("too many inputs — consolidate UTXOs first");
+    let f=fee,change=sum-sats-f;
+    if(change>0&&change<DUST){f+=change;change=0;}
+    let chgSpk;
+    if(change>0){
+      if(HD){const na=await hdNewAddr();chgSpk=Uint8Array.from([0x00,0x14,...hash160(na.pub)]);}
+      else chgSpk=Uint8Array.from([0x00,0x14,...hash160(KEY.pub)]);
+    }
+    const outs=[{value:sats,spk:posbondSpk(unlock)},
+                {value:0,spk:spkOpReturn(posBondPayload(unlock,ownerPkh,dpub))}];
+    if(change>0)outs.push({value:change,spk:chgSpk});
+    st.textContent="signing…";
+    const txins=ins.map(x=>({txid:hexToB(x.txid),vout:x.vout,type:x.type,spk:x.spk,sc:x.sc,
+      amount:Math.round(x.amount*1e8),scriptSig:[],witSig:null,witPub:null,
+      kpriv:x.key?x.key.priv:KEY.priv,kpub:x.key?privToPub(x.key.priv):KEY.pub}));
+    let raw;
+    if(HD||txins.every(x=>x.type===1)){
+      for(let i=0;i<txins.length;i++){const x=txins[i];
+        const sig=Uint8Array.from([...ecdsaSign(sha256d(bip143Preimage(txins,outs,i)),x.kpriv),1]);
+        x.witSig=sig;x.witPub=x.kpub;}
+      raw=b2hex(serTxWit(txins,outs));
+    }else{
+      const hasSeg=txins.some(x=>x.type===1);
+      for(let i=0;i<txins.length;i++){const x=txins[i];
+        if(x.type===1){
+          const sig=Uint8Array.from([...ecdsaSign(sha256d(bip143Preimage(txins,outs,i)),x.kpriv),1]);
+          x.witSig=sig;x.witPub=x.kpub;
+        }else{
+          const sighash=sha256d(serTx(txins,outs,true,i,x.spk));
+          const sig=Uint8Array.from([...ecdsaSign(sighash,x.kpriv),1]);
+          x.scriptSig=Uint8Array.from(push(sig).concat(push(x.kpub)));
+        }}
+      raw=b2hex(hasSeg?serTxWit(txins,outs):serTx(txins,outs));
+    }
+    try{localStorage.setItem("alpha_lastraw",raw);}catch(e){}
+    const txidGuess=b2hex(Uint8Array.from(sha256d(hexToB(raw))).reverse());
+    try{const ex=await(await fetch("/api/tx/"+txidGuess)).json();
+      if(ex&&(ex.txid||ex.result)){st.innerHTML='<span style="color:var(--gold)">⚠ already broadcast — txid '+txidGuess.slice(0,20)+'…</span>';return;}
+    }catch(e){}
+    st.textContent="broadcasting…";
+    let r;
+    for(let a=0;a<3;a++){try{r=await(await fetch("/api/broadcast",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:"hex="+raw})).json();break;}catch(e){if(a==2)throw e;await new Promise(s=>setTimeout(s,3000));}}
+    if(r.error)throw new Error(r.error);
+    const txid=(r.result||r).toString();
+    st.innerHTML='<span style="color:var(--green)">✓ delegated! txid '+txid.slice(0,24)+"…<br><span style='font-size:12px;color:var(--dim)'>"+amt+" ALPHA bonded to validator · unlocks at block "+unlock+" · rewards ~80% to you via OP_CLAIMD</span></span>";
+    setTimeout(refresh,3000);
+  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+(e.stack||e.message).replace(/\n/g,"<br>")+"</span>";}
+}
 /* restore on load */
 (async()=>{
   try{const h=await hdLoad();if(h){HD=h;HD.cur=h.cur||await deriveAddr(hexToB(h.seed),h.index);await useHD();return;}}catch(e){}

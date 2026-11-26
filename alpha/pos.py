@@ -85,6 +85,7 @@ OP_BOND = 0x02        # consensus bond position (slashable)
 OP_VOTES = 0x03      # committed attestations carried inside a block
 OP_CLAIM = 0x04      # validator reward claim (on-chain payout)
 OP_ROTATE = 0x05     # validator key rotation (old key signs)
+OP_CLAIMD = 0x06     # delegator reward claim (on-chain payout)
 # No unregister op: exiting = unstake (bond drops below min_bond and the
 # validator becomes ineligible automatically). Slashing is permanent.
 
@@ -154,7 +155,7 @@ def parse_payload(data: bytes):
         return op, data[5:]
     if op == OP_VOTES:
         return op, data[5:]
-    if op == OP_CLAIM:
+    if op in (OP_CLAIM, OP_CLAIMD):
         return op, data[5:]
     if op == OP_ROTATE and len(data) >= 5 + 66 + 1:
         # old_pub(33) | new_pub(33) | siglen u8 | sig DER — sig length
@@ -342,9 +343,45 @@ def verify_claim(params, pub: bytes, amount: int,
         claim_digest(params, pub, amount, pkh), sig, pub)
 
 
+# ---------------------------------------------------------------------------
+# delegator reward claims (OP_CLAIMD)
+# ---------------------------------------------------------------------------
+# Same wire layout as OP_CLAIM but a distinct domain + opcode, so a
+# validator claim can never be replayed as a delegator claim (or vice
+# versa). The "pubkey" is the BOND OWNER's key: consensus derives
+# owner_pkh = hash160(pub) and pays from delegator_rewards[owner_pkh].
+# The delegator need NOT be a registered validator.
+CLAIMD_DOMAIN = b"ALPHA-POS-CLAIMD-v1\x00"
+
+
+def claimd_digest(params, pub: bytes, amount: int, pkh: bytes) -> bytes:
+    return sha256d(CLAIMD_DOMAIN
+                   + struct.pack("<I", params.network_magic)
+                   + pub + struct.pack("<Q", amount) + pkh)
+
+
+def verify_claimd(params, pub: bytes, amount: int,
+                  pkh: bytes, sig: bytes) -> bool:
+    return crypto.ecdsa_verify(
+        claimd_digest(params, pub, amount, pkh), sig, pub)
+
+
+def encode_claimd(privkey: int, params, amount: int,
+                  claimant_pkh: bytes) -> bytes:
+    """OP_CLAIMD payload — delegator reward claim. `pubkey` inside is the
+    bond owner's key; consensus resolves rewards by hash160(pub)."""
+    pub = crypto.serialize_pubkey(
+        crypto.pubkey_from_privkey(privkey), True)
+    sig = crypto.ecdsa_sign_der(
+        claimd_digest(params, pub, amount, claimant_pkh), privkey)
+    return (MAGIC + bytes([VERSION, OP_CLAIMD]) + pub
+            + struct.pack("<Q", amount) + claimant_pkh
+            + bytes([len(sig)]) + sig)
+
+
 def find_pos_claims(tx) -> list:
-    """-> list with one entry per OP_CLAIM payload: the parsed
-    (pub, amount, pkh, sig) tuple, or None when malformed."""
+    """-> list with one entry per claim payload (OP_CLAIM or OP_CLAIMD):
+    (pub, amount, pkh, sig, is_delegator) — or None when malformed."""
     out = []
     for txo in tx.vout:
         typ, _ = _script.solver(txo.script_pubkey)
@@ -354,9 +391,11 @@ def find_pos_claims(tx) -> list:
         if len(ops) != 2 or ops[1].data is None:
             continue
         p = parse_payload(ops[1].data)
-        if p is None or p[0] != OP_CLAIM:
+        if p is None or p[0] not in (OP_CLAIM, OP_CLAIMD):
             continue
-        out.append(parse_claim(p[1]))
+        parsed = parse_claim(p[1])
+        out.append(None if parsed is None
+                   else parsed + (p[0] == OP_CLAIMD,))
     return out
 
 
@@ -476,6 +515,11 @@ class PosDB:
         # an ops process (pool key) — this is the verifiable ledger.
         self.inflow_by_height: dict[int, int] = {}
         self.rewards: dict[bytes, int] = {}        # pubkey -> sats earned
+        # delegator rewards: bond-owner pkh -> sats earned from delegated
+        # weight (pro-rata share of the delegate's reward). Claimed via
+        # OP_CLAIMD by the owner's own key — no validator registration
+        # needed.
+        self.delegator_rewards: dict[bytes, int] = {}
         self.claimed_sats: int = 0                 # sats paid out via claims
         self.undistributed_sats: int = 0           # epoch dust/remainder
         self._cur_journal: list | None = None      # set during apply_block
@@ -508,6 +552,9 @@ class PosDB:
                 "confiscated_sats": self.confiscated_sats,
                 "rewards": {hash_to_hex(k): v
                             for k, v in self.rewards.items()},
+                "delegator_rewards": {hash_to_hex(k): v
+                                      for k, v in
+                                      self.delegator_rewards.items()},
                 "claimed_sats": self.claimed_sats,
                 "undistributed_sats": self.undistributed_sats,
             }
@@ -544,6 +591,12 @@ class PosDB:
             for pk_h, v in data.get("rewards", {}).items():
                 try:
                     self.rewards[bytes.fromhex(pk_h)[::-1]] = int(v)
+                except (ValueError, TypeError):
+                    pass
+            for pk_h, v in data.get("delegator_rewards", {}).items():
+                try:
+                    self.delegator_rewards[
+                        bytes.fromhex(pk_h)[::-1]] = int(v)
                 except (ValueError, TypeError):
                     pass
             self.undistributed_sats = int(
@@ -632,14 +685,23 @@ class PosDB:
                     self.bonded[pkh] = \
                         self.bonded.get(pkh, 0) + out0.value
                     j.append(("open", key))
-            # reward claims (OP_CLAIM): consensus already validated
-            # signature/funding/balance in _connect_block — here we only
-            # do journaled accounting so reorgs restore balances.
+            # reward claims (OP_CLAIM / OP_CLAIMD): consensus already
+            # validated signature/funding/balance in _connect_block —
+            # here we only do journaled accounting so reorgs restore
+            # balances.
             for c in find_pos_claims(tx):
                 if c is None:
                     continue
-                pub, amount = c[0], c[1]
-                if self.rewards.get(pub, 0) >= amount:
+                pub, amount, _cpkh, _sig, is_del = c
+                if is_del:
+                    opkh = hash160(pub)
+                    if self.delegator_rewards.get(opkh, 0) >= amount:
+                        self.delegator_rewards[opkh] -= amount
+                        if self.delegator_rewards[opkh] <= 0:
+                            self.delegator_rewards.pop(opkh, None)
+                        self.claimed_sats += amount
+                        j.append(("dclaim", opkh, amount))
+                elif self.rewards.get(pub, 0) >= amount:
                     self.rewards[pub] -= amount
                     if self.rewards[pub] <= 0:
                         self.rewards.pop(pub, None)
@@ -725,6 +787,17 @@ class PosDB:
                 pub, amt = rest
                 self.rewards[pub] = self.rewards.get(pub, 0) + amt
                 self.claimed_sats -= amt
+            elif op == "dclaim":
+                pkh, amt = rest
+                self.delegator_rewards[pkh] = \
+                    self.delegator_rewards.get(pkh, 0) + amt
+                self.claimed_sats -= amt
+            elif op == "drwd":
+                pkh, amt = rest
+                self.delegator_rewards[pkh] = \
+                    self.delegator_rewards.get(pkh, 0) - amt
+                if self.delegator_rewards.get(pkh, 0) <= 0:
+                    self.delegator_rewards.pop(pkh, None)
             elif op == "rotate":
                 old_pub, new_pub, prev, moved = rest
                 self.validators.pop(new_pub, None)
@@ -956,6 +1029,33 @@ class PosDB:
             self._distribute(height, bh)
             self._save()
 
+    def _bond_split(self, pub: bytes):
+        """-> (self_w, [(owner_pkh, amount), ...]) eligible bond split for
+        validator `pub` at the current tip.
+
+        self_w   — undelegated positions owned by the validator's own pkh
+        delegated— positions (any owner) delegated TO this validator,
+                   each carrying its owner pkh for reward attribution.
+        Same eligibility rule as _eligible_bond: positions must stay
+        locked beyond the unbonding delay."""
+        v = self.validators.get(pub)
+        if v is None:
+            return 0, []
+        kp = self._bond_pkh(v)
+        horizon = self.chain.height + self.unbond_delay
+        self_w = 0
+        del_positions = []
+        for p in self.positions.values():
+            if p["unlock"] <= horizon:
+                continue
+            d = p.get("delegate")
+            if d is not None:
+                if d == pub:
+                    del_positions.append((p["pkh"], p["amount"]))
+            elif p["pkh"] == kp:
+                self_w += p["amount"]
+        return self_w, del_positions
+
     def _distribute(self, height: int, bh: bytes) -> None:
         """Distribute the epoch's validator-pool inflow pro-rata to the
         validators who attested the finalized checkpoint.
@@ -965,7 +1065,14 @@ class PosDB:
         dust and any non-voter remainder accrue to undistributed_sats.
         Journaled via _cur_journal when running inside apply_block so
         reorgs undo distributions; gossip-path finality is not journaled
-        (same limitation as `finalized` itself)."""
+        (same limitation as `finalized` itself).
+
+        Delegator split: the portion of a voter's reward attributable to
+        DELEGATED bond weight is shared — `pos_delegator_share_bps` of it
+        goes to delegators pro-rata by position amount (into
+        delegator_rewards[owner_pkh], claimable via OP_CLAIMD); the rest
+        stays with the operator as commission. Self-bonded weight always
+        pays the operator in full."""
         prev = max([f for f in self.finalized if f < height] or [0])
         inflow = sum(a for h, a in self.inflow_by_height.items()
                      if prev < h <= height)
@@ -982,6 +1089,7 @@ class PosDB:
             if self._cur_journal is not None:
                 self._cur_journal.append(("rwdust", inflow))
             return
+        share_bps = getattr(self.params, "pos_delegator_share_bps", 0)
         dust = inflow
         for pub, rec in bucket.items():
             v = self.validators.get(pub)
@@ -989,10 +1097,30 @@ class PosDB:
                 continue
             amt = inflow * rec["weight"] // tot
             if amt:
-                self.rewards[pub] = self.rewards.get(pub, 0) + amt
-                dust -= amt
+                op_amt = amt
+                if share_bps:
+                    self_w, del_pos = self._bond_split(pub)
+                    w = self_w + sum(a for _, a in del_pos)
+                    if del_pos and w:
+                        del_amt = amt - (amt * self_w // w)
+                        deleg_total = del_amt * share_bps // 10000
+                        del_sum = sum(a for _, a in del_pos)
+                        paid = 0
+                        for opkh, oamt in del_pos:
+                            s = deleg_total * oamt // del_sum
+                            if not s:
+                                continue
+                            paid += s
+                            self.delegator_rewards[opkh] = \
+                                self.delegator_rewards.get(opkh, 0) + s
+                            if self._cur_journal is not None:
+                                self._cur_journal.append(
+                                    ("drwd", opkh, s))
+                        op_amt = amt - paid
+                self.rewards[pub] = self.rewards.get(pub, 0) + op_amt
+                dust -= amt          # op_amt + delegator shares = amt
                 if self._cur_journal is not None:
-                    self._cur_journal.append(("rwd", pub, amt))
+                    self._cur_journal.append(("rwd", pub, op_amt))
         if dust:
             self.undistributed_sats += dust
             if self._cur_journal is not None:
@@ -1032,6 +1160,10 @@ class PosDB:
             "confiscated_sats": self.confiscated_sats,
             "pool_inflow_sats": sum(self.inflow_by_height.values()),
             "rewards_total_sats": sum(self.rewards.values()),
+            "delegator_rewards_total_sats":
+                sum(self.delegator_rewards.values()),
+            "delegator_share_bps":
+                getattr(self.params, "pos_delegator_share_bps", 0),
             "claimed_sats": self.claimed_sats,
             "undistributed_sats": self.undistributed_sats,
             "total_eligible_bond_sats": self.eligible_bond_total(),

@@ -524,6 +524,120 @@ class TestDelegation(PosFixture):
         self.assertTrue(self.pos.is_slashed_position(rec))
 
 
+class TestDelegatorRewards(PosFixture):
+    """Delegated-weight rewards: delegators earn a pro-rata share
+    (pos_delegator_share_bps) claimable via OP_CLAIMD."""
+
+    POOL_KEY = WalletKey(77)
+    PARAMS = replace(constants.REGTEST,
+                     validator_pool_spk=POOL_KEY.script_p2pkh,
+                     pos_delegator_share_bps=8000)   # 80% to delegators
+
+    def _setup_delegation(self):
+        """val self-bonds BOND; delegator bonds BOND delegated to val."""
+        self.delegator = WalletKey(88)
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        self._add_validator(self.delegator, delegate_pub=val_pub)
+        return val_pub
+
+    def _finalize(self):
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        self.assertTrue(self.pos.add_vote(
+            self._vote(self.val, 110, cp.hash))["accepted"])
+        self.assertIn(110, self.pos.finalized)
+
+    def test_delegated_weight_shares_rewards(self):
+        self._setup_delegation()
+        self._finalize()
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        op = self.pos.rewards.get(val_pub, 0)
+        dele = self.pos.delegator_rewards.get(
+            self.delegator.pubkey_hash, 0)
+        self.assertGreater(op, 0)
+        self.assertGreater(dele, 0)
+        # equal self/delegated weight -> del_amt = amt/2;
+        # delegator gets 80% of that = 40% of amt; operator 60%.
+        self.assertAlmostEqual(dele / (op + dele), 0.4, delta=0.02)
+        # conservation: operator + delegator + dust = epoch inflow
+        epoch = sum(a for h, a in self.pos.inflow_by_height.items()
+                    if h <= 110)
+        self.assertEqual(op + dele + self.pos.undistributed_sats, epoch)
+        st = self.pos.status()
+        self.assertEqual(st["delegator_rewards_total_sats"], dele)
+
+    def test_undelegated_validator_keeps_all(self):
+        # no delegation -> everything stays with the operator
+        self._finalize()
+        val_pub = crypto.serialize_pubkey(
+            self.val.pubkey_point, True)
+        self.assertGreater(self.pos.rewards.get(val_pub, 0), 0)
+        self.assertEqual(self.pos.delegator_rewards, {})
+
+    def test_second_bond_topup_no_reregister(self):
+        """Staking more later = another posbond; no re-register needed,
+        weight simply adds."""
+        self._add_validator(self.val)          # top-up second bond
+        self.assertEqual(len(self.pos.validators), 1)
+        self.assertEqual(
+            self.pos._eligible_bond(self.val.pubkey_hash), 2 * BOND)
+        self.assertEqual(len(self.pos.positions), 2)
+
+    def test_delegator_claim_pays_owner(self):
+        self._setup_delegation()
+        self._finalize()
+        (ck, coin), = mature_coinbases(
+            self.chain, self.PARAMS.validator_pool_spk)[:1]
+        earned = self.pos.delegator_rewards[
+            self.delegator.pubkey_hash]
+        amount = min(earned, coin.txout.value - FEE - 1000)
+        self.assertGreater(amount, 0)
+        # pool-funded claim tx carrying OP_CLAIMD signed by delegator
+        payload = pos.encode_claimd(
+            self.delegator.priv, self.chain.params,
+            amount, self.delegator.pubkey_hash)
+        tx = sign_tx(ck[0], ck[1], [
+            (script.script_op_return(payload), 0),
+            (script.script_p2pkh(self.delegator.pubkey_hash), amount),
+            (self.PARAMS.validator_pool_spk,
+             coin.txout.value - amount - FEE)], self.POOL_KEY)
+        before = self.pos.claimed_sats
+        bal_before = self.pos.delegator_rewards[
+            self.delegator.pubkey_hash]
+        self._mine_block_txs([tx], FEE)
+        self.assertEqual(
+            self.pos.delegator_rewards.get(
+                self.delegator.pubkey_hash, 0),
+            bal_before - amount)
+        self.assertEqual(self.pos.claimed_sats, before + amount)
+
+    def test_delegator_claim_excess_rejected(self):
+        self._setup_delegation()
+        self._finalize()
+        amount = self.pos.delegator_rewards[
+            self.delegator.pubkey_hash] + 1
+        coins = mature_coinbases(self.chain,
+                                 self.PARAMS.validator_pool_spk)
+        (ck, coin), = coins[:1]
+        payload = pos.encode_claimd(
+            self.delegator.priv, self.chain.params,
+            amount, self.delegator.pubkey_hash)
+        tx = Transaction(version=2)
+        tx.vin = [TxIn(OutPoint(ck[0], ck[1]), sequence=0xFFFFFFFD)]
+        tx.vout = [TxOut(0, script.script_op_return(payload)),
+                   TxOut(coin.txout.value - FEE,
+                         self.PARAMS.validator_pool_spk)]
+        sh = tx.signature_hash(self.POOL_KEY.script_p2pkh, 0, 1)
+        sig = crypto.ecdsa_sign_der(sh, self.POOL_KEY.priv) + b"\x01"
+        tx.vin[0].script_sig = script.push_data(sig) + \
+            script.push_data(self.POOL_KEY.pubkey)
+        with self.assertRaises(ChainError):
+            self._mine_block_txs([tx], FEE)
+
+
 class TestRewards(PosFixture):
     """Pool inflow -> pro-rata voter rewards at finality."""
 

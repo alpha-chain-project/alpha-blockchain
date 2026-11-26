@@ -26,7 +26,7 @@ from .block import (
 )
 from .transaction import OutPoint, Transaction, TxIn, TxOut
 from .utils import (
-    BytesReader, compact_to_target, encode_script_num, hash_to_hex,
+    BytesReader, compact_to_target, encode_script_num, hash160, hash_to_hex,
     median, now,
 )
 
@@ -836,21 +836,41 @@ class Blockchain:
         for c in claims:
             if c is None:
                 raise ChainError("malformed reward claim")
-            pub, amount, pkh, sig = c
+            pub, amount, pkh, sig, is_del = c
+            if is_del:
+                # delegator claim (OP_CLAIMD): owner key signs; rewards
+                # are keyed by owner pkh = hash160(pub). The delegator
+                # need not be a registered validator.
+                if not _pos.verify_claimd(self.params, pub, amount,
+                                          pkh, sig):
+                    raise ChainError("bad delegator claim signature")
+                opkh = hash160(pub)
+                avail = (self.posdb.delegator_rewards.get(opkh, 0)
+                         - claim_spent.get(("d", opkh), 0))
+                if amount > avail:
+                    raise ChainError("claim exceeds accrued rewards")
+                dests = {script.script_p2pkh(pkh),
+                         script.script_p2wpkh(pkh)}
+                if not any(o.script_pubkey in dests and o.value >= amount
+                           for o in tx.vout):
+                    raise ChainError("claim does not pay claimant")
+                claim_spent[("d", opkh)] = \
+                    claim_spent.get(("d", opkh), 0) + amount
+                continue
             if not _pos.verify_claim(self.params, pub, amount, pkh, sig):
                 raise ChainError("bad reward claim signature")
             v = self.posdb.validators.get(pub)
             if v is None or v["slashed"]:
                 raise ChainError("claim by unknown or slashed validator")
             avail = (self.posdb.rewards.get(pub, 0)
-                     - claim_spent.get(pub, 0))
+                     - claim_spent.get(("v", pub), 0))
             if amount > avail:
                 raise ChainError("claim exceeds accrued rewards")
             dests = {script.script_p2pkh(pkh), script.script_p2wpkh(pkh)}
             if not any(o.script_pubkey in dests and o.value >= amount
                        for o in tx.vout):
                 raise ChainError("claim does not pay claimant")
-            claim_spent[pub] = claim_spent.get(pub, 0) + amount
+            claim_spent[("v", pub)] = claim_spent.get(("v", pub), 0) + amount
 
     def _verify_block_scripts(self, resolved: list, height: int,
                               prev_mtp: int, flags: int) -> None:

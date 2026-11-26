@@ -2101,10 +2101,27 @@ class RPCMethods:
         delegate_pub = None
         if delegate_address is not None:
             dkey = self.node.wallet._key_for_address(delegate_address)
-            if dkey is None:
-                raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
-                               "delegate address not in wallet")
-            delegate_pub = crypto.serialize_pubkey(dkey.pubkey_point, True)
+            if dkey is not None:
+                delegate_pub = crypto.serialize_pubkey(
+                    dkey.pubkey_point, True)
+            else:
+                # Delegating to a validator we don't control: resolve the
+                # delegate pubkey from the on-chain registry by matching
+                # the address's pubkey-hash against registered validators.
+                try:
+                    dpkh = _addr_pkh(delegate_address, self.node.chain.params)
+                except Exception:
+                    raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                                   "delegate address not in wallet or "
+                                   "not a registered validator")
+                match = next(
+                    (pub for pub, v in pos.validators.items()
+                     if v.get("pkh") == dpkh
+                     or pos._bond_pkh(v) == dpkh), None)
+                if match is None:
+                    raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                                   "delegate is not a registered validator")
+                delegate_pub = match
         outputs = [(_pos.posbond_spk(unlock), sats),
                    (script.script_op_return(
                        _pos.encode_bond(unlock, key.pubkey_hash,
@@ -2122,6 +2139,65 @@ class RPCMethods:
                 "amount": sats / constants.COIN,
                 "delegate": delegate_address,
                 "registered": pub in pos.validators}
+
+    def poswithdraw(self, address: str | None = None, fee_rate=1):
+        """Withdraw matured POSBOND positions back to the bond owner.
+
+        A POSBOND output is bare CLTV — anyone may spend it once matured,
+        but consensus only lets the proceeds pay the owner's own scripts
+        (or the pool if slashed), so this needs no signature. With
+        `address`, only that owner's matured positions are swept; without
+        it, every matured position is swept, one tx per owner pkh.
+        """
+        from . import pos as _pos
+        from .script import script_p2pkh
+        chain = self.node.chain
+        posdb = self.node.pos
+        if posdb is None or not posdb.enabled:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "pos not enabled on this network")
+        height = chain.height
+        want_pkh = None
+        if address is not None:
+            try:
+                want_pkh = _addr_pkh(address, chain.params)
+            except Exception:
+                raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                               "bad address")
+        groups: dict[bytes, list] = {}
+        for (txid, _v), p in posdb.positions.items():
+            if p["unlock"] > height:
+                continue                      # not yet mature
+            if want_pkh is not None and p["pkh"] != want_pkh:
+                continue
+            coin = chain.utxo.get((txid, 0))
+            if coin is None or coin.txout.script_pubkey != \
+                    _pos.posbond_spk(p["unlock"]):
+                continue                      # already spent / not a bond
+            groups.setdefault(p["pkh"], []).append(
+                (txid, p["unlock"], coin.txout.value))
+        if not groups:
+            return {"txids": [], "withdrawn": 0.0,
+                    "message": "no matured bond positions"}
+        fee_rate = max(1, int(fee_rate))
+        txids, total = [], 0
+        for pkh, items in groups.items():
+            ins = sum(v for _, _, v in items)
+            nin = len(items)
+            fee = fee_rate * (10 + 148 * nin + 34)
+            if ins <= fee:
+                continue
+            tx = Transaction(version=2)
+            tx.locktime = max(u for _, u, _ in items)
+            for txid, _u, _v in items:
+                tx.vin.append(TxIn(OutPoint(txid, 0),
+                                   sequence=0xFFFFFFFD))
+            tx.vout = [TxOut(ins - fee, script_p2pkh(pkh))]
+            self.node.submit_tx(tx)
+            txids.append(tx.txid_hex())
+            total += ins - fee
+        return {"txids": txids, "withdrawn": coins(total),
+                "positions": sum(len(v) for v in groups.values())}
 
     # -- mining -------------------------------------------------------------------
     def generatetoaddress(self, nblocks: int, address: str,

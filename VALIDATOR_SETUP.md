@@ -113,6 +113,51 @@ curl -s -u "$COOKIE" -H 'content-type: application/json' \
 
 `validators` should be `1`.
 
+### Top up — stake more later
+
+To increase your bond, just run `posbond` again — each bond is a separate
+POSBOND position and your eligible weight adds up. You do **not** need to
+re-register (your pubkey is already on-chain):
+
+```bash
+curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"posbond","params":[500,"YOUR_ALPHA1_ADDRESS",1000]}' \
+  http://127.0.0.1:8332/
+# bonded weight is now 600 ALPHA (100 + 500) if the first bond was 100
+```
+
+### Withdraw your bond
+
+After the unlock height passes, sweep every matured position back to your
+address (no signature needed — consensus enforces owner-only payouts):
+
+```bash
+curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"poswithdraw","params":["YOUR_ALPHA1_ADDRESS"]}' \
+  http://127.0.0.1:8332/
+# omit the address to sweep ALL matured positions (one tx per owner)
+```
+
+## 5b. Delegate instead of validating (no votes, still earn)
+
+Bond your ALPHA to a registered validator — your stake boosts their voting
+weight and you earn **80% of the rewards attributable to your delegated
+bond** (operator keeps 20%). You keep withdrawal rights; rewards pay to
+your bond-owner address via OP_CLAIMD.
+
+```bash
+curl -s -u "$COOKIE" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"posbond","params":[250,"YOUR_ALPHA1_ADDRESS",1000,"VALIDATOR_ALPHA1_ADDRESS"]}' \
+  http://127.0.0.1:8332/
+```
+
+- `VALIDATOR_ALPHA1_ADDRESS` — the validator's bond address (must be a
+  registered validator; resolved on-chain — you don't need their keys)
+- Top-up works identically: run the same command again
+- Withdraw with `poswithdraw "YOUR_ALPHA1_ADDRESS"` after unlock
+- **Risk:** delegated bonds are slashed if the validator equivocates —
+  you share the operator's misbehavior risk. Pick established validators.
+
 ## 6. Cast attestations (posvote)
 
 Validators attest checkpoints. With one validator your vote carries the
@@ -159,9 +204,10 @@ crontab -e
 
 - **Bond owner = your address** — slashable if you equivocate (sign two
   different checkpoints at the same height). Vote honestly.
-- Bond unlocks after the `blocks` parameter — withdrawal then returns
-  funds to your address.
+- Bond unlocks after the `blocks` parameter — `poswithdraw` returns
+  funds to your address once matured.
 - Rewards: with no pool spk configured on mainnet, 100% of subsidy goes
   to miners; the PoS reward split activates when `validator_pool_spk`
-  is set (post-audit decision).
+  is set (post-audit decision). When active, delegated-weight rewards
+  split 80% delegator (OP_CLAIMD) / 20% operator (`pos_delegator_share_bps`).
 - Never paste your WIF anywhere except the VPS `importprivkey` call.

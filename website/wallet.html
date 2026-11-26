@@ -152,6 +152,16 @@
       <div id="sendstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
     </div>
 
+    <div class="card">
+      <h3>🗳 Delegate stake <span style="font-size:11px;color:var(--dim);font-weight:400">— earn ~80% of a validator's rewards, no node needed</span></h3>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:8px">Bond ALPHA to a validator's address. Your stake boosts their voting power; you keep withdrawal rights and earn your share. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
+      <input id="damt" class="field" placeholder="Amount to delegate (ALPHA, min 100)" type="number" step="any" min="100">
+      <input id="dval" class="field" placeholder="Validator address (alpha1… / alphaq…)" spellcheck="false">
+      <input id="dblocks" class="field" placeholder="Unlock after blocks (default 1000)" type="number" min="1" value="1000">
+      <button class="btn btn-primary" onclick="delegateStake()" style="width:100%">Delegate</button>
+      <div id="dstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
+    </div>
+
     <div class="card hidden" id="tokcard">
       <h3>My Tokens</h3>
       <div id="mytokens"></div>

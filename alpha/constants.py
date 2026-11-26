@@ -127,6 +127,10 @@ class ChainParams:
         # vacuous. Set only when the pool spend path is defined.
     pos_subsidy_share_bps: int = 500   # 5% of block subsidy -> pool
     pos_fee_share_bps: int = 2000      # 20% of tx fees -> pool
+    pos_delegator_share_bps: int = 0   # of rewards earned by DELEGATED
+                                    # bond weight, this share goes to
+                                    # delegators pro-rata (rest = operator
+                                    # commission). 0 = delegators earn 0.
     pos_committee_size: int = 0        # 0 = all eligible validators vote;
                                     # N > 0 = deterministic committee of N
                                     # (sha256(pubkey || parent hash))
@@ -180,6 +184,8 @@ MAINNET = ChainParams(
     pos_min_bond=100 * 100_000_000,    # 100 ALPHA proposed minimum bond
     pos_finality_window=10000,
     pos_unbonding_delay=100,
+    pos_delegator_share_bps=8000,       # 80% of delegated-weight rewards
+                                        # to delegators, 20% operator fee
 )
 
 # ---------------------------------------------------------------------------
@@ -213,6 +219,7 @@ REGTEST = ChainParams(
     # OP_CLAIM payouts are exercisable in tests (same demo pool key).
     validator_pool_spk=bytes.fromhex(
         "76a9143537200797b77e65c588e3645f562b51dad9ab4788ac"),
+    pos_delegator_share_bps=8000,
 )
 
 # ---------------------------------------------------------------------------
@@ -245,6 +252,7 @@ TESTNET = ChainParams(
     # before mainnet; mainnet pool spk decided at launch).
     validator_pool_spk=bytes.fromhex(
         "76a9143537200797b77e65c588e3645f562b51dad9ab4788ac"),
+    pos_delegator_share_bps=8000,
 )
 
 NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST}
