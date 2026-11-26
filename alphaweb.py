@@ -312,7 +312,6 @@ class API:
         try:
             fin = self.call("posfinality")
             out["finalized_count"] = fin.get("count", 0)
-            out["finalized_tip_height"] = fin.get("tip_height")
         except Exception:
             pass
         return out
