@@ -164,6 +164,10 @@ class API:
                 toks = self.call("listtokens")
             except Exception:
                 toks = []
+            try:
+                pos_enabled = bool(self.call("posinfo").get("enabled"))
+            except Exception:
+                pos_enabled = None
             data = {
                 "chain": info["chain"], "height": info["blocks"],
                 "bestblockhash": info["bestblockhash"],
@@ -172,6 +176,7 @@ class API:
                 "mediantime": info["mediantime"],
                 "mempool": mem["size"], "hashrate": hashps,
                 "connections": peers, "tokens": len(toks),
+                "pos_enabled": pos_enabled,
             }
             self._stats_cache = {"t": _t.time(), "data": data}
             return data

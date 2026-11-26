@@ -81,21 +81,27 @@ function nav(active) {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') close();
   });
-  api('stats').then(s => {
+  const paintNetchip = s => {
     const c = el('netchip');
     if (c) c.textContent = `● ${s.chain} · ${fmt(s.height)} blocks`;
+  };
+  const pollNetchip = () => api('stats').then(paintNetchip).catch(() => {});
+  api('stats').then(s => {
+    paintNetchip(s);
     // test networks must be unmistakable — coins have no value
-    if (s.chain && s.chain !== 'main') {
+    if (s.chain && s.chain !== 'main' && !window.__netBanner) {
+      window.__netBanner = true;
       const b = document.createElement('div');
       b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;' +
         'background:#7a4a00;color:#fff;text-align:center;font:600 13px/1.4 ' +
         'system-ui;padding:8px 12px';
       b.textContent = `TEST NETWORK (${s.chain}) — coins shown here have ` +
-        `NO value. Mainnet launches after the security audit.`;
+        `NO value. Mainnet is live.`;
       document.body.prepend(b);
       document.body.style.paddingTop = '34px';
     }
   }).catch(() => { const c = el('netchip'); if (c) c.textContent = 'node offline'; });
+  setInterval(pollNetchip, 30000);
 }
 
 function footer() {
@@ -122,6 +128,8 @@ function footer() {
 async function loadStats(targetId) {
   try {
     const s = await api('stats');
+    const pos = s.pos_enabled === true ? 'live' :
+                s.pos_enabled === false ? 'post-audit' : '—';
     el(targetId).innerHTML = `
       <div class="stat"><div class="k">Height</div><b>${fmt(s.height)}</b></div>
       <div class="stat"><div class="k">Supply</div><b>${fmt(s.supply)} α</b></div>
@@ -129,10 +137,12 @@ async function loadStats(targetId) {
       <div class="stat"><div class="k">Hashrate</div><b>${fmtHash(s.hashrate)}</b></div>
       <div class="stat"><div class="k">Mempool</div><b>${fmt(s.mempool)}</b></div>
       <div class="stat"><div class="k">Peers</div><b>${fmt(s.connections)}</b></div>
+      <div class="stat"><div class="k">PoS</div><b>${pos}</b></div>
       <div class="stat"><div class="k">Network</div><b>${s.chain}</b></div>`;
+    if (el(targetId)) setTimeout(() => loadStats(targetId), 15000);
   } catch (e) {
     el(targetId).innerHTML = '<div class="note">Network data unavailable — ' +
-      'Alpha mainnet is in pre-launch (security audit phase). ' +
-      'Test networks are clearly marked when online.</div>';
+      'the node may be restarting. Retrying automatically.</div>';
+    if (el(targetId)) setTimeout(() => loadStats(targetId), 30000);
   }
 }

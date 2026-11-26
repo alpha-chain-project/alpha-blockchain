@@ -145,6 +145,7 @@
 <script>
 nav('home'); footer();
 loadStats('netstats');
+function loadRecent(){
 api('blocks?n=8').then(bs=>{
   document.querySelector('#blocks tbody').innerHTML = (bs||[]).map(b=>`
     <tr><td class="num">${b.height}</td>
@@ -153,6 +154,8 @@ api('blocks?n=8').then(bs=>{
     <td class="num">${ago(b.time)}</td></tr>`).join('') ||
     '<tr><td colspan="5" class="txrow">no blocks</td></tr>';
 }).catch(()=>{document.querySelector('#blocks tbody').innerHTML='<tr><td colspan="5" class="txrow">node offline</td></tr>';});
+}
+loadRecent(); setInterval(loadRecent, 15000);
 </script>
 </body>
 </html>
