@@ -70,7 +70,7 @@ def _maybe_bootstrap(datadir: str) -> None:
 def main() -> int:
     p = argparse.ArgumentParser(prog="alphad", description="Alpha daemon")
     p.add_argument("--chain", default="regtest",
-                   choices=["main", "test", "regtest"],
+                   choices=["main", "test", "regtest", "private"],
                    help="which network to run (default: regtest)")
     p.add_argument("--datadir", default=None,
                    help="data directory (default: ./data-<chain>)")
@@ -114,6 +114,7 @@ def main() -> int:
     port = args.port or params.default_port
     rpcport = args.rpcport or {
         "main": 8332, "test": 18332, "regtest": 18443,
+        "private": 8332,
     }[params.name]
 
     proxy = tuple(args.proxy.rsplit(":", 1)) if args.proxy else None

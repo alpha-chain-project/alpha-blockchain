@@ -189,6 +189,39 @@ MAINNET = ChainParams(
 )
 
 # ---------------------------------------------------------------------------
+# PRIVATE — founder chain. Identical economics/PoS rules to MAINNET but a
+# distinct network_magic + genesis => a fully separate chain the previous
+# network can never merge into (P2P handshake rejects foreign magic).
+# Runs localhost-first; going public later = add seed_nodes + open 8333.
+# ---------------------------------------------------------------------------
+PRIVATE = ChainParams(
+    name="private",
+    pow_limit_bits=0x1E0FFFFF,
+    pow_target_spacing=ALPHA_POW_TARGET_SPACING,
+    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,
+    halving_interval=ALPHA_HALVING_INTERVAL,
+    initial_subsidy=ALPHA_INITIAL_SUBSIDY,
+    last_issuance_height=ALPHA_LAST_ISSUANCE_HEIGHT,
+    coinbase_maturity=COINBASE_MATURITY,
+    base58_pubkey_address=0x00,
+    base58_script_address=0x05,
+    base58_secret_key=0x80,
+    bech32_hrp="alpha",
+    network_magic=0x51A70C01,                        # unique — old chain can't peer
+    default_port=8333,
+    genesis_message=b"Alpha Blockchain genesis - founder chain",
+    genesis_timestamp=1760000000,
+    seed_nodes=(),                                  # no seeds until public launch
+    checkpoints=None,
+    pos_enabled=True,
+    pos_checkpoint_interval=720,
+    pos_min_bond=100 * 100_000_000,
+    pos_finality_window=10000,
+    pos_unbonding_delay=100,
+    pos_delegator_share_bps=8000,
+)
+
+# ---------------------------------------------------------------------------
 # REGTEST -- easy-difficulty local test chain (like bitcoin -regtest)
 # Halving interval follows Bitcoin Core regtest (150 blocks) so the full
 # supply schedule can be exercised; economics per block remain identical.
@@ -255,4 +288,5 @@ TESTNET = ChainParams(
     pos_delegator_share_bps=8000,
 )
 
-NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST}
+NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST,
+            "private": PRIVATE}
