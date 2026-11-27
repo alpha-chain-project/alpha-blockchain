@@ -460,13 +460,17 @@ class Node:
     def _msg_headers(self, peer, payload: bytes) -> None:
         headers = net.unpack_headers(payload)
         new = False
+        want = []
         for hdr in headers:
             h = hdr.hash()
             if h in self.chain.index:
                 continue
-            # request the full block via getdata
-            peer.getdata([(net.MSG_WITNESS_BLOCK, h)])
+            want.append((net.MSG_WITNESS_BLOCK, h))
             new = True
+        # batch requests — one getdata per header bursts past the peer
+        # rate limit (200 msg/s) and gets the downloader banned mid-IBD
+        for i in range(0, len(want), 500):
+            peer.getdata(want[i:i + 500])
         if len(headers) == 2000 or new:
             self.request_headers(peer)
 
