@@ -427,6 +427,11 @@ class Peer(threading.Thread):
         self._rl_bytes = 0
         self.MAX_MSGS_PER_SEC = 200
         self.MAX_BYTES_PER_SEC = 4 * 1024 * 1024
+        # bulk chain-data responses are exempt — during IBD a peer
+        # legitimately streams hundreds of block/tx messages per second;
+        # rate-limiting them disconnects honest syncers mid-download
+        self._rl_exempt = {"block", "tx", "headers", "merkleblock",
+                           "notfound"}
 
     # -- sending ----------------------------------------------------------
     def send(self, command: str, payload: bytes = b"") -> None:
@@ -469,8 +474,9 @@ class Peer(threading.Thread):
                 if now_t - self._rl_t >= 1.0:
                     self._rl_t, self._rl_msgs, self._rl_bytes = \
                         now_t, 0, 0
-                self._rl_msgs += 1
-                self._rl_bytes += HEADER_LEN + len(payload or b"")
+                if command not in self._rl_exempt:
+                    self._rl_msgs += 1
+                    self._rl_bytes += HEADER_LEN + len(payload or b"")
                 if (self._rl_msgs > self.MAX_MSGS_PER_SEC
                         or self._rl_bytes > self.MAX_BYTES_PER_SEC):
                     self.node.peer_violation(self, "rate limit exceeded")
