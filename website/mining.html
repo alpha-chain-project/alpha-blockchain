@@ -137,9 +137,6 @@ grinds nonces through your node's RPC and pays <b>100% of subsidy + fees</b> to 
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (your local node on :18499)
 python mine_alpha.py --rpcport 18499 --datadir data-regtest --address alphart1…
 
-# testnet via the public stratum is Method C — for a local testnet node:
-python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
-
 # testnet (local node, default rpc :18332):
 python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
 
@@ -166,13 +163,13 @@ or any standard stratum-compatible miner pointed at the port:</p>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># 1) on the node host:
 python alphad.py --chain regtest --stratum --strataport 18435 ...
 
-# 2) our client — SOLO mode (block wins pay you 100%):
+# 2) our client — SOLO mode on YOUR regtest node (block wins pay you 100%):
 python stratum_miner.py --host 127.0.0.1 --port 18435 --address alphart1… --threads 8
 
-#    POOL mode (shares earn pro-rata rewards):
+#    POOL mode on public testnet stratum (paused — shares earn pro-rata):
 python stratum_miner.py --host 68.178.163.58 --port 18335 --address alphat1… --pool --threads 8
 
-# testnet stratum (solo — block wins pay your alphat1… address 100%):
+#    SOLO mode on public testnet stratum (when testnet returns):
 python stratum_miner.py --host 68.178.163.58 --port 18335 --address alphat1… --threads 8</pre>
 <p><b>Pool mode:</b> authorize as <code>&lt;address&gt;@pool</code> — the server pushes
 <code>mining.set_difficulty</code> as vardiff retunes your share target (~1 share / 5s per session,
@@ -188,10 +185,12 @@ currently offline while mainnet is the focus; it will return for testing.</p>
 <h3 style="margin-top:26px">Method D — Browser mining (zero install)</h3>
 <div class="card" id="browser-miner">
   <p class="sub" style="margin-top:0">Proof-of-work in your browser tab via
-  <code>getwork</code>/<code>submitwork</code>. Best on <b>regtest/testnet</b> — mainnet
-  difficulty needs real miner software (see above).</p>
+  <code>getwork</code>/<code>submitwork</code> against the public mainnet node.
+  Honest reality: browser hashing is ~thousands of H/s — a mainnet block is
+  practically out of reach; this is a live pipeline demo. For real mining use
+  the bundle or Method A above.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0">
-    <input id="mine-address" type="text" placeholder="alphart1… payout address"
+    <input id="mine-address" type="text" placeholder="alpha1… payout address (mainnet)"
       style="flex:1;min-width:280px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg-1);color:var(--ink)">
     <label style="font-size:13px;color:var(--ink-dim)">
       Threads:
