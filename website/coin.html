@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ALPHA Coin — Alpha Blockchain</title>
-<meta name="description" content="ALPHA — the native coin of Alpha Blockchain. Exactly 21,000,000 ALPHA, 8 decimals, PoW-v2 mined.">
+<meta name="description" content="ALPHA — the native coin of Alpha Blockchain. Exactly 21,000,000 ALPHA, 8 decimals, PoW-v2 mined, post-quantum secured. Live on mainnet.">
 <link rel="canonical" href="/coin.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ALPHA Coin — Alpha Blockchain">
-<meta property="og:description" content="ALPHA — the native coin of Alpha Blockchain. Exactly 21,000,000 ALPHA, 8 decimals, PoW-v2 mined.">
+<meta property="og:description" content="ALPHA — the native coin of Alpha Blockchain. Exactly 21,000,000 ALPHA, 8 decimals, PoW-v2 mined, post-quantum secured.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="ALPHA Coin — Alpha Blockchain">
-<meta name="twitter:description" content="ALPHA — the native coin of Alpha Blockchain. Exactly 21,000,000 ALPHA, 8 decimals, PoW-v2 mined."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="ALPHA — the native coin of Alpha Blockchain. Exactly 21,000,000 ALPHA, 8 decimals, PoW-v2 mined, post-quantum secured."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -22,20 +22,34 @@
   <div>
     <h2>ALPHA</h2>
     <p class="sub" style="margin-bottom:14px">The native currency of Alpha Blockchain —
-      used for mining rewards, transaction fees, validator bonds and staking.</p>
+      used for mining rewards, transaction fees, validator bonds and staking.
+      <span class="pill ok" style="margin-left:6px">mainnet live</span></p>
     <div class="grid g3" style="max-width:520px">
       <div class="stat"><b>21,000,000</b><span>max supply</span></div>
       <div class="stat"><b>8</b><span>decimals</span></div>
-      <div class="stat"><b>PoW-v2</b><span>SHA256d+SHA3-256</span></div>
+      <div class="stat"><b>PoW-v2 + PQ</b><span>SHA256d+SHA3-256 · ML-DSA</span></div>
     </div>
   </div>
 </div>
-<div class="grid g2" style="margin-top:40px">
+
+<div class="card" style="margin-top:28px" id="live-stats">
+  <h3 style="margin-top:0">Live network</h3>
+  <div class="grid g4" id="coin-live">
+    <div class="stat"><b id="cs-height">…</b><span>block height</span></div>
+    <div class="stat"><b id="cs-supply">…</b><span>supply (ALPHA)</span></div>
+    <div class="stat"><b id="cs-diff">…</b><span>difficulty</span></div>
+    <div class="stat"><b id="cs-pos">…</b><span>PoS finality</span></div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:24px">
   <div class="card"><h3>What ALPHA does</h3>
     <ul>
       <li><b>Mining reward</b> — block subsidies + transaction fees</li>
       <li><b>Fee currency</b> — all transactions pay in ALPHA</li>
-      <li><b>Validator bond</b> — PoS validators stake ALPHA (live on mainnet)</li>
+      <li><b>Validator bond</b> — PoS validators stake ≥100 ALPHA; attestations are
+        <b>post-quantum mandatory</b> on mainnet (ML-DSA-65 + secp256k1 hybrid)</li>
+      <li><b>Delegation</b> — lend ALPHA to a validator, earn 80% of its rewards</li>
       <li><b>Governance weight</b> — future on-chain governance</li>
     </ul></div>
   <div class="card"><h3>Unit economics</h3>
@@ -47,10 +61,45 @@
       <dt>Issuance ends</dt><dd>height 10,334,400 — fees only after</dd>
     </dl></div>
 </div>
-<div class="note green"><b>No fake market data:</b> no price, market cap or exchange listings
+
+<div class="grid g3" style="margin-top:24px">
+  <div class="card"><h3>⛏ Get ALPHA — mine it</h3>
+    <p style="font-size:13.5px">CPU mining, solo or pooled. Download the miner bundle —
+    it asks only for your address.</p>
+    <a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows</a>
+    <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux</a>
+    <p style="font-size:12.5px;color:var(--ink-faint);margin-top:8px">Guide: <a href="mining.html">mining.html</a></p></div>
+  <div class="card"><h3>✓ Get ALPHA — validate</h3>
+    <p style="font-size:13.5px">Stake ≥100 ALPHA as a validator — earn rewards for
+    post-quantum attestations. Guided wizard included.</p>
+    <a class="btn btn-primary btn-sm" href="/downloads/alpha-validator-windows.zip">⬇ Windows</a>
+    <a class="btn btn-ghost btn-sm" href="/downloads/alpha-validator-linux.tar.gz">Linux</a>
+    <p style="font-size:12.5px;color:var(--ink-faint);margin-top:8px">Guide: <a href="validators.html">validators.html</a></p></div>
+  <div class="card"><h3>◈ Get ALPHA — receive it</h3>
+    <p style="font-size:13.5px">Any holder can send you ALPHA — create a free
+    self-custody address in the browser wallet.</p>
+    <a class="btn btn-primary btn-sm" href="wallet.html">Open wallet →</a>
+    <p style="font-size:12.5px;color:var(--ink-faint);margin-top:8px">No signup, keys stay in your browser</p></div>
+</div>
+
+<div class="note green"><b>Post-quantum security:</b> ALPHA transfers can use hybrid
+secp256k1 + ML-DSA-65 signatures (<code>alphart1…</code> addresses via the node wallet) —
+a quantum computer would have to break both to steal funds. Block production uses
+PoW-v2 (SHA256d + SHA3-256), and validator attestations are PQ-mandatory on mainnet.</div>
+
+<div class="note"><b>No fake market data:</b> no price, market cap or exchange listings
 are shown because none exist yet. When real trading begins, verified DEX prices will be
 published via the market-data API.</div>
 </div></section>
 </main>
-<script src="assets/site.js"></script><script>nav('coin');footer();</script>
+<script src="assets/site.js"></script><script>
+nav('coin');footer();
+fetch('/api/stats').then(r=>r.json()).then(s=>{
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  set('cs-height',(s.height||0).toLocaleString());
+  set('cs-supply',(s.supply||0).toLocaleString());
+  set('cs-diff',(s.difficulty||0).toFixed(2));
+  set('cs-pos', s.pos_enabled===false?'off':(s.pos_enabled?'live':'…'));
+}).catch(()=>{});
+</script>
 </body></html>
