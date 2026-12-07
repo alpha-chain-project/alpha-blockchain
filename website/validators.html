@@ -154,7 +154,7 @@ You need the <b>whole project folder</b> (the node is a Python package):</p>
 <p style="margin:6px 0;font-size:13.5px"><b>Either way:</b> first run auto-downloads a chain
 snapshot (bootstrap) so you don't sync from genesis — then the node stays online
 24/7 (validators that go offline just miss rewards). Wait until synced: your node's
-height should match the <b>"test · N blocks"</b> counter at the top of this site.
+height should match the <b>"main · N blocks"</b> counter at the top of this site.
 Then open a <b>second terminal in the same folder</b> for the Step 3+ commands below.</p></div>
 
 <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0"><span class="pill ok">Step 3</span> Give the node a wallet</h3>
@@ -299,8 +299,8 @@ shorter/longer unlock per bond.</p></div>
 <ul style="margin:6px 0;font-size:13.5px">
   <li><b>Shared slash risk:</b> if your validator equivocates (double-signs a checkpoint), <b>delegated bonds are seized too</b> — you share the operator's misbehavior risk. Pick established validators</li>
   <li><b>Operator commission:</b> they keep 20% of the rewards your stake generates — that's the fee for their uptime and infrastructure</li>
-  <li><b>Unbonding delay:</b> your ALPHA is locked until the unlock height — choose it wisely (1000 blocks ≈ a day at current speed)</li>
-  <li><b>Rewards need the pool:</b> delegator payouts come from the validator pool, which activates when the pool payout address is configured on mainnet post-launch — the pool split activates once the payout address is configured</li>
+  <li><b>Unbonding delay:</b> your ALPHA is locked until the unlock height — choose it wisely (1000 blocks ≈ 33 hours at the 120s target)</li>
+  <li><b>Rewards need the pool:</b> validator rewards are paid from the pool share (5% subsidy + 20% fees) — that split activates once the pool payout address is configured as a consensus parameter on mainnet. Until then blocks pay 100% to miners and no pool rewards accrue — validating now builds your record and position for when rewards switch on</li>
 </ul></div>
 
 <p class="sub" style="margin-top:8px"><b>Mobile / no-node?</b> Two ways:
@@ -346,7 +346,7 @@ has every command with expected output, and
 <div class="note"><b>Honest limitations:</b> instant bond seizure is not possible
 under bare-CLTV bonds (seizure takes effect at unlock height); pool payouts are
 P2PKH-co-signed (no covenant script yet); the reward split activates once the
-validator pool payout address is configured on mainnet post-launch. PoS finality itself is
+validator pool payout address is configured on mainnet. PoS finality itself is
 enabled on mainnet — external audit coverage of the PoS path is ongoing. The
 old "staking" RPC remains a separate CLTV yield product — it is not consensus
 staking.</div>
