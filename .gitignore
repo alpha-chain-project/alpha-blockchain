@@ -43,3 +43,8 @@ desktop.ini
 .idea/
 .vscode/
 node_modules/
+
+# local PC launcher scripts — private, never commit
+local-node.bat
+local-mining.bat
+local-*.bat
