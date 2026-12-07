@@ -39,13 +39,15 @@ and wallet integration resources.</p>
     <p>BIP32/39 HD keys, WIF, bech32/legacy addresses, PSBT — usable from the
     web wallet code or your own integration. Trust Wallet readiness docs planned.</p></div>
   <div class="card"><span class="icon">🧪</span><h3>Networks</h3>
-    <p><b>Testnet (live):</b> P2P <code>68.178.163.58:18333</code>, stratum
-    <code>:18335</code>, RPC <code>127.0.0.1:18332</code> (localhost only).<br>
-    <b>Mainnet:</b> pre-launch — ports <code>:8333</code>/<code>:8335</code>/<code>:8332</code> reserved.</p></div>
+    <p><b>Mainnet (live):</b> P2P <code>68.178.163.58:8333</code>, stratum
+    <code>:8335</code>, RPC <code>127.0.0.1:8332</code> (localhost only).<br>
+    <b>Testnet (paused):</b> P2P <code>68.178.163.58:18333</code>, stratum
+    <code>:18335</code>, RPC <code>127.0.0.1:18332</code> — offline while
+    mainnet is the focus; returns for testing.</p></div>
 </div>
 <div class="note blue"><b>Build status:</b> core node, RPC, REST API and all
 product modules are live on <b>mainnet</b> (PoW-v2 + PoS + PQ
-signatures). Mainnet launch follows the audit program.</div>
+signatures). The external audit program continues post-launch.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('dev');footer();</script>

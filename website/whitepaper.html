@@ -82,8 +82,9 @@ enforced by consensus. Full specification and threat model: THREAT_MODELS.md.</p
 21,000,000 ALPHA in integer alphasats — zero dust. The untruncated schedule
 would exceed the cap by 24,000 ALPHA, so the final era is truncated to
 873,600 blocks. After issuance ends, miners earn transaction fees only.
-Reward split (activates once the validator pool payout address is configured on mainnet; live split on testnet
-payout address is configured): 95/5 miner/validator on subsidy, 80/20 on fees —
+Reward split (consensus rule; activates on mainnet once the validator pool
+payout address is configured — until then 100% of rewards go to miners):
+95/5 miner/validator on subsidy, 80/20 on fees —
 paid from the same 21M supply, never new issuance.</p>
 <p>Stablecoin issuance is postponed; no pegged asset exists or is planned for
 launch. The DEX will distinguish native assets from any future bridged assets.</p>
