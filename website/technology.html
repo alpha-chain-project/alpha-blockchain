@@ -36,7 +36,8 @@ stack — live on public mainnet.</p>
       <li><b>ML-DSA (FIPS 204)</b> — Dilithium-family lattice signatures via liboqs</li>
       <li><b>Hybrid mode</b> — secp256k1 ECDSA ‖ ML-DSA-65; both halves must verify</li>
       <li><b>PQ spend type</b> — witness program v1, versioned algorithm IDs</li>
-      <li><b>PQ validator votes</b> — OP_REGISTER_PQ binding + hybrid attestations</li>
+      <li><b>PQ validator votes</b> — OP_REGISTER_PQ binding + hybrid attestations;
+        <b>mandatory on mainnet</b> (<code>pos_require_pq</code>) — classical-only votes are rejected</li>
       <li><b>Wallet KDF</b> — Argon2id (node) / PBKDF2-310k (browser) + AES-256-GCM</li>
       <li><b>Crypto-agility</b> — algorithm IDs allow future PQ upgrades without a hard fork</li>
     </ul></div>
@@ -68,7 +69,8 @@ stack — live on public mainnet.</p>
 </div>
 <div class="note blue"><b>Consensus honesty:</b> PoW-v2 remains the base security layer;
 PoS finality and post-quantum signatures are implemented and live on public
-mainnet. The external audit program continues — we do not claim
+mainnet — validator attestations are PQ-mandatory from genesis. The external
+audit program continues — we do not claim
 audit-complete status before it exists.</div>
 </div></section>
 </main>
