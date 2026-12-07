@@ -74,7 +74,9 @@ jobs:
           OUT="dist/bundles"; mkdir -p "$OUT"
 
           pkg() {  # $1=bundle suffix  $2..=files to copy
-            local KINDNAME="$1" B="alpha-$1-$NAME" D="$OUT/$B"
+            local KINDNAME="$1"
+            local B="alpha-$KINDNAME-$NAME"
+            local D="$OUT/$B"
             mkdir -p "$D"; shift
             cp "$@" "$D/"
             if [ "$KIND" = "win" ]; then
