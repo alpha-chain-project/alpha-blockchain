@@ -1,8 +1,15 @@
 name: release-build
 
-# Builds the bundled alphad node for every platform on version tags
+# Builds the bundled Alpha software for every platform on version tags
 # (v*) or manually via workflow_dispatch. Artifacts are attached to the
 # GitHub release automatically when run on a tag.
+#
+# Produces three bundles per OS:
+#   alpha-node-*      node only
+#   alpha-miner-*     node + solo miner + easy mining launcher
+#   alpha-validator-* node + CLI + guided validator wizard
+# Launcher scripts live in bundle-src/ (win/ for Windows, unix/ for
+# macOS+Linux - .sh files are renamed to .command on macOS).
 
 on:
   push:
@@ -21,15 +28,21 @@ jobs:
           - os: windows-latest
             name: windows
             archive: zip
+            kind: win
           - os: ubuntu-latest
             name: linux
             archive: tar.gz
+            kind: unix
           - os: macos-14          # Apple Silicon runner
             name: macos-arm64
             archive: tar.gz
+            kind: unix
+            macos: "1"
           - os: macos-13          # Intel runner
             name: macos-x86_64
             archive: tar.gz
+            kind: unix
+            macos: "1"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -39,72 +52,124 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install pyinstaller cryptography==50.0.2
+        run: pip install pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
 
-      - name: Build alphad binary
-        run: pyinstaller --onefile --name alphad --console --clean --noconfirm alphad.py
+      - name: Build binaries
+        run: |
+          for t in alphad alpha_cli mine_alpha stratum_miner; do
+            pyinstaller --onefile --name $t --console --clean --noconfirm $t.py
+          done
+          ls -la dist/
 
-      - name: Package bundle
+      - name: Package bundles
         shell: bash
+        env:
+          KIND: ${{ matrix.kind }}
+          NAME: ${{ matrix.name }}
+          ARC: ${{ matrix.archive }}
+          ISMAC: ${{ matrix.macos }}
         run: |
           set -e
-          BUNDLE="alpha-node-${{ matrix.name }}"
-          mkdir -p "dist/$BUNDLE"
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            cp dist/alphad.exe "dist/$BUNDLE/"
-            cat > "dist/$BUNDLE/START-NODE-MAINNET.bat" <<'EOF'
-          @echo off
-          cd /d "%~dp0"
-          alphad.exe --chain main --datadir data-mainnet
-          EOF
-            cat > "dist/$BUNDLE/START-NODE-TESTNET.bat" <<'EOF'
-          @echo off
-          cd /d "%~dp0"
-          alphad.exe --chain test --datadir data-testnet --port 20333 --rpcport 20332
-          EOF
-          else
-            cp dist/alphad "dist/$BUNDLE/"
-            chmod +x "dist/$BUNDLE/alphad"
-            if [ "${{ matrix.name }}" = "macos-arm64" ] || [ "${{ matrix.name }}" = "macos-x86_64" ]; then
-              cat > "dist/$BUNDLE/START-NODE.command" <<'EOF'
-          #!/bin/bash
-          cd "$(dirname "$0")"
-          ./alphad --chain main --datadir data-mainnet
-          EOF
-              chmod +x "dist/$BUNDLE/START-NODE.command"
-            else
-              cat > "dist/$BUNDLE/START-NODE.sh" <<'EOF'
-          #!/usr/bin/env bash
-          cd "$(dirname "$0")"
-          ./alphad --chain main --datadir data-mainnet
-          EOF
-              chmod +x "dist/$BUNDLE/START-NODE.sh"
-            fi
-          fi
-          cat > "dist/$BUNDLE/README.txt" <<'EOF'
-          ALPHA BLOCKCHAIN NODE BUNDLE
-          Extract and run the start script for your OS.
-          First run downloads a chain snapshot automatically.
-          Validator guide: https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md
-          EOF
-          cd dist
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            7z a -tzip "alpha-node-${{ matrix.name }}.zip" "$BUNDLE" 2>/dev/null || \
-              powershell -c "Compress-Archive -Path '$BUNDLE' -DestinationPath 'alpha-node-${{ matrix.name }}.zip'"
-          else
-            tar -czf "alpha-node-${{ matrix.name }}.tar.gz" "$BUNDLE"
-          fi
-          ls -la "alpha-node-${{ matrix.name }}.${{ matrix.archive }}"
+          EXE=""; [ "$RUNNER_OS" = "Windows" ] && EXE=".exe"
+          OUT="dist/bundles"; mkdir -p "$OUT"
 
-      - name: Upload artifact
+          pkg() {  # $1=bundle suffix  $2..=files to copy
+            local KINDNAME="$1" B="alpha-$1-$NAME" D="$OUT/$B"
+            mkdir -p "$D"; shift
+            cp "$@" "$D/"
+            if [ "$KIND" = "win" ]; then
+              cp bundle-src/win/START-NODE-MAINNET.bat bundle-src/win/START-NODE-TESTNET.bat "$D/"
+            else
+              for f in bundle-src/unix/START-NODE-MAINNET.sh bundle-src/unix/START-NODE-TESTNET.sh; do
+                base=$(basename "$f" .sh)
+                if [ "$ISMAC" = "1" ]; then cp "$f" "$D/$base.command"; else cp "$f" "$D/$base.sh"; fi
+              done
+            fi
+            cp "bundle-src/README-$(echo "$KINDNAME" | tr a-z A-Z).txt" "$D/README.txt"
+            chmod +x "$D"/* 2>/dev/null || true
+            cd "$OUT"
+            if [ "$ARC" = "zip" ]; then
+              powershell -NoProfile -Command "Compress-Archive -Path '$B' -DestinationPath '$B.zip' -Force"
+            else
+              COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$B.tar.gz" "$B" 2>/dev/null || \
+                tar -czf "$B.tar.gz" "$B"
+            fi
+            rm -rf "$B"
+            cd - >/dev/null
+            ls -la "$OUT/$B.$ARC"
+          }
+
+          # node bundle: alphad + node launchers
+          pkg node "dist/alphad$EXE"
+
+          # miner bundle: alphad + miners + mining launcher
+          if [ "$KIND" = "win" ]; then
+            EXTRA_START="bundle-src/win/START-MINING.bat"
+          else
+            EXTRA_START="bundle-src/unix/START-MINING.sh"
+          fi
+          B="alpha-miner-$NAME"; D="$OUT/$B"; mkdir -p "$D"
+          cp "dist/alphad$EXE" "dist/mine_alpha$EXE" "dist/stratum_miner$EXE" "$D/"
+          if [ "$KIND" = "win" ]; then
+            cp bundle-src/win/START-NODE-MAINNET.bat bundle-src/win/START-NODE-TESTNET.bat "$D/"
+            cp bundle-src/win/START-MINING.bat "$D/"
+          else
+            for f in bundle-src/unix/START-NODE-MAINNET.sh bundle-src/unix/START-NODE-TESTNET.sh bundle-src/unix/START-MINING.sh; do
+              base=$(basename "$f" .sh)
+              if [ "$ISMAC" = "1" ]; then cp "$f" "$D/$base.command"; else cp "$f" "$D/$base.sh"; fi
+            done
+          fi
+          cp bundle-src/README-MINER.txt "$D/README.txt"
+          chmod +x "$D"/* 2>/dev/null || true
+          cd "$OUT"
+          if [ "$ARC" = "zip" ]; then
+            powershell -NoProfile -Command "Compress-Archive -Path '$B' -DestinationPath '$B.zip' -Force"
+          else
+            COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$B.tar.gz" "$B" 2>/dev/null || \
+              tar -czf "$B.tar.gz" "$B"
+          fi
+          rm -rf "$B"; cd - >/dev/null
+          ls -la "$OUT/$B.$ARC"
+
+          # validator bundle: alphad + alpha_cli + wizard
+          B="alpha-validator-$NAME"; D="$OUT/$B"; mkdir -p "$D"
+          cp "dist/alphad$EXE" "dist/alpha_cli$EXE" "$D/"
+          if [ "$KIND" = "win" ]; then
+            cp bundle-src/win/START-NODE-MAINNET.bat bundle-src/win/START-NODE-TESTNET.bat "$D/"
+            cp bundle-src/win/VALIDATOR-SETUP.bat "$D/"
+          else
+            for f in bundle-src/unix/START-NODE-MAINNET.sh bundle-src/unix/START-NODE-TESTNET.sh bundle-src/unix/validator-setup.sh; do
+              base=$(basename "$f" .sh)
+              if [ "$ISMAC" = "1" ]; then cp "$f" "$D/$base.command"; else cp "$f" "$D/$base.sh"; fi
+            done
+          fi
+          cp bundle-src/README-VALIDATOR.txt "$D/README.txt"
+          chmod +x "$D"/* 2>/dev/null || true
+          cd "$OUT"
+          if [ "$ARC" = "zip" ]; then
+            powershell -NoProfile -Command "Compress-Archive -Path '$B' -DestinationPath '$B.zip' -Force"
+          else
+            COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$B.tar.gz" "$B" 2>/dev/null || \
+              tar -czf "$B.tar.gz" "$B"
+          fi
+          rm -rf "$B"; cd - >/dev/null
+          ls -la "$OUT/$B.$ARC"
+
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: alpha-node-${{ matrix.name }}
-          path: dist/alpha-node-${{ matrix.name }}.${{ matrix.archive }}
+          name: alpha-bundles-${{ matrix.name }}
+          path: |
+            dist/bundles/alpha-node-${{ matrix.name }}.${{ matrix.archive }}
+            dist/bundles/alpha-miner-${{ matrix.name }}.${{ matrix.archive }}
+            dist/bundles/alpha-validator-${{ matrix.name }}.${{ matrix.archive }}
           retention-days: 30
 
       - name: Attach to GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/alpha-node-${{ matrix.name }}.${{ matrix.archive }}
+          files: |
+            dist/bundles/alpha-node-${{ matrix.name }}.${{ matrix.archive }}
+            dist/bundles/alpha-miner-${{ matrix.name }}.${{ matrix.archive }}
+            dist/bundles/alpha-validator-${{ matrix.name }}.${{ matrix.archive }}
