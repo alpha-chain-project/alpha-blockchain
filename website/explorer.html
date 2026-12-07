@@ -41,9 +41,11 @@ async function doSearch(){
   try{
     let j=await api('search?q='+encodeURIComponent(q));
     if(j.error){d.innerHTML=`<div class="card note">${esc(j.error)}</div>`;return;}
-    if(j.block){showBlock(j.block);return;}
-    if(j.tx){showTx(j.tx);return;}
-    if(j.address!==undefined){d.innerHTML=`<div class="card"><h3>Address</h3><dl class="kv"><dt>Address</dt><dd>${esc(q)}</dd><dt>Balance</dt><dd>${j.balance} ALPHA</dd><dt>Transactions</dt><dd>${(j.transactions||[]).length}</dd></dl></div>`;return;}
+    // search returns {type:'block'|'tx'|'address', id}
+    if(j.type==='block'){const b=await api('block/'+j.id);if(b){showBlock(b);return;}}
+    if(j.type==='tx'){const t=await api('tx/'+j.id);if(t){showTx(t);return;}}
+    if(j.type==='address'){const a=await api('address/'+encodeURIComponent(j.id));
+      if(a&&!a.error){d.innerHTML=`<div class="card"><h3>Address</h3><dl class="kv"><dt>Address</dt><dd>${esc(q)}</dd><dt>Balance</dt><dd>${(a.balance||0)/1e8} ALPHA</dd><dt>Transactions</dt><dd>${(a.transactions||[]).length}</dd></dl></div>`;return;}}
     d.innerHTML='<div class="card">no result</div>';
   }catch(e){d.innerHTML='<div class="card note">search unavailable</div>';}
 }
@@ -64,17 +66,21 @@ function showTx(t){
 }
 api('blocks?n=15').then(bs=>{
   document.querySelector('#blocks tbody').innerHTML=(bs||[]).map(b=>`
-    <tr><td class="num"><a href="#" onclick="showBlockHash('${b.hash}');return false">${b.height}</a></td>
+    <tr><td class="num"><a href="#block/${b.hash}" onclick="location.hash='block/${b.hash}';return false">${b.height}</a></td>
     <td class="mono-s">${short(b.hash)}</td><td>${time(b.time)}</td>
     <td class="num">${b.nTx}</td><td class="num">${ago(b.time)}</td></tr>`).join('');
 }).catch(()=>{});
 async function showBlockHash(h){const b=await api('block/'+h);if(b)showBlock(b);}
 api('txs?n=15').then(ts=>{
-  el('txs').innerHTML=(ts||[]).map(t=>`<div class="txrow"><a href="#" onclick="showTxHash('${t.txid}');return false">${short(t.txid)}</a>
+  el('txs').innerHTML=(ts||[]).map(t=>`<div class="txrow"><a href="#tx/${t.txid}" onclick="location.hash='tx/${t.txid}';return false">${short(t.txid)}</a>
     · ${t.vout?t.vout.length:0} out · ${ago(t.time||Date.now()/1000)}</div>`).join('')||'<div class="txrow">none</div>';
 }).catch(()=>{el('txs').innerHTML='<div class="txrow">node offline</div>';});
 async function showTxHash(h){const t=await api('tx/'+h);if(t)showTx(t);}
-// deep link: explorer.html#block/<hash>
-if(location.hash){const p=location.hash.slice(1).split('/');if(p[0]==='block'&&p[1])showBlockHash(p[1]);}
+// deep link: explorer.html#block/<hash> or #tx/<txid>
+function routeHash(){const p=location.hash.slice(1).split('/');
+  if(p[0]==='block'&&p[1])showBlockHash(p[1]);
+  else if(p[0]==='tx'&&p[1])showTxHash(p[1]);}
+if(location.hash)routeHash();
+window.addEventListener('hashchange',routeHash);
 </script>
 </body></html>
