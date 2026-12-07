@@ -55,6 +55,7 @@ jobs:
         run: pip install pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
 
       - name: Build binaries
+        shell: bash
         run: |
           for t in alphad alpha_cli mine_alpha stratum_miner; do
             pyinstaller --onefile --name $t --console --clean --noconfirm $t.py
