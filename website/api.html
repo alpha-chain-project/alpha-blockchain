@@ -4,12 +4,12 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>API Reference — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain public API: REST endpoints and JSON-RPC methods for explorer data, mining, DEX market data, payments, identity and wallet — with examples.">
-<link rel="canonical" href="https://alphacoin.network/api.html">
+<link rel="canonical" href="https://68.178.163.58.sslip.io/api.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="API Reference — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain public API: REST endpoints and JSON-RPC for explorer, mining, DEX, payments, identity — with examples.">
-<meta property="og:url" content="https://alphacoin.network/api.html">
-<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
+<meta property="og:url" content="https://68.178.163.58.sslip.io/api.html">
+<meta property="og:image" content="https://68.178.163.58.sslip.io/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="API Reference — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain public API reference with examples."><meta name="robots" content="index, follow">
@@ -28,16 +28,16 @@ auth via the node's cookie file. Full node + wallet control for operators.</p>
 
 <h3>Quick start</h3>
 <div class="card"><pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># chain stats
-curl https://alphacoin.network/api/stats
+curl https://68.178.163.58.sslip.io/api/stats
 
 # address balance
-curl https://alphacoin.network/api/address/alpha1q…
+curl https://68.178.163.58.sslip.io/api/address/alpha1q…
 
 # broadcast a signed raw tx
-curl -X POST https://alphacoin.network/api/broadcast -d "hex=02000000…"
+curl -X POST https://68.178.163.58.sslip.io/api/broadcast -d "hex=02000000…"
 
 # pool mining: fetch a work template
-curl "https://alphacoin.network/api/minework?address=alpha1q…&pool=1"</pre>
+curl "https://68.178.163.58.sslip.io/api/minework?address=alpha1q…&pool=1"</pre>
 <p style="margin-top:10px">All responses are JSON. Errors return
 <code>{"error": "…"}</code> with HTTP 4xx/5xx. Rate limits return HTTP 429 —
 back off and retry; limits are per-IP and per-route.</p></div>
