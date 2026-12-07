@@ -135,9 +135,10 @@ def mine_block(block: Block, pow_limit_bits: int, max_tries: int | None = None,
     nonce bytes are patched per hash — Bitcoin-miner style, ~3-5x faster
     than re-serializing every iteration.
     """
-    from hashlib import sha256 as _sh
+    from .block import pow_digest
     target = block.header.target()
     tb = target.to_bytes(32, "big")          # digest compare, no int alloc
+    version = block.header.version
     buf = bytearray(block.header.serialize())          # nonce LE @ offset 76
     # extranonce lives in the last 4 bytes of the coinbase scriptSig
     # (template layout: push(height) + push(extra_data + eno_u32le)).
@@ -158,7 +159,7 @@ def mine_block(block: Block, pow_limit_bits: int, max_tries: int | None = None,
             buf[78] = (n >> 16) & 0xFF
             buf[79] = (n >> 24) & 0xFF
             tries += 1
-            if _sh(_sh(buf).digest()).digest()[::-1] <= tb:
+            if pow_digest(bytes(buf), version)[::-1] <= tb:
                 block.header.nonce = n
                 block._hash = None
                 return True

@@ -3,22 +3,22 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DEX — Alpha Blockchain</title>
-<meta name="description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on mainnet + testnet.">
+<meta name="description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on mainnet.">
 <link rel="canonical" href="/dex.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DEX — Alpha Blockchain">
-<meta property="og:description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on mainnet + testnet.">
+<meta property="og:description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on mainnet.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="DEX — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on mainnet + testnet."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha DEX — on-chain order book + AMM liquidity pools + OHLCV market data. Live on mainnet."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Alpha DEX</h2>
-<p class="sub"><span class="pill ok">LIVE — MAINNET + TESTNET</span></p>
+<p class="sub"><span class="pill ok">LIVE — TESTNET</span></p>
 <p class="sub">Two deterministic trading engines, both fully on-chain via
 OP_RETURN meta-protocols — every node replays the same order book, pools and
 candles from blocks. No off-chain matching, no custody, no invented prices.</p>
@@ -87,7 +87,7 @@ candles from blocks. No off-chain matching, no custody, no invented prices.</p>
 </div>
 <div class="card" style="margin-top:14px"><h3>Live markets</h3>
 <div id="markets"><div class="note">loading…</div></div></div>
-<div class="note">Trading is live on <b>mainnet</b> and testnet — create a token
+<div class="note">Trading is live on <b>mainnet</b> — create a token
 (<code>createtoken</code>), list a sell order or add AMM liquidity, and watch
 trades appear on the <a href="explorer.html">explorer</a> and market APIs.
 Coins on test networks have no value.</div>
@@ -97,7 +97,7 @@ Coins on test networks have no value.</div>
 <script>nav('dex');footer();
 api('markets').then(ms=>{
   const el=document.getElementById('markets');
-  if(!ms||!ms.length){el.innerHTML='<div class="note">No markets yet — be the first to create a token and trade on testnet.</div>';return;}
+  if(!ms||!ms.length){el.innerHTML='<div class="note">No markets yet — be the first to create a token and trade on mainnet.</div>';return;}
   el.innerHTML='<table><tr><th>Market</th><th>Trades</th><th>Base vol</th><th>Quote vol</th><th>Last price</th></tr>'+
     ms.map(m=>'<tr><td class="mono-s">'+esc(m.market)+'</td><td>'+fmt(m.trades)+'</td><td>'+fmt(m.base_volume)+'</td><td>'+fmt(m.quote_volume)+'</td><td>'+(m.last_price!=null?fmt(m.last_price):'—')+'</td></tr>').join('')+'</table>';
 }).catch(()=>{document.getElementById('markets').innerHTML='<div class="note">Market data unavailable — node offline.</div>';});

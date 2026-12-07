@@ -152,10 +152,14 @@ class Wallet:
         self.encrypted = False
         self._salt = b""
         self._rounds = 25000
+        self._kdf = 1
         self._mkey = b""                          # encrypted master key
         self._master = None                       # unlocked master key
         self._unlocked: list[WalletKey] = []      # decrypted keys in memory
         self._unlock_until = 0
+        self.pq_keys: list[dict] = []             # [{"pubkey","sk"(,"secp")}]
+        self.encrypted_pq: list[dict] = []        # [{"pubkey","crypted"}]
+        self._unlocked_pq: list[dict] = []
         self.hd_seed = None                        # BIP32 seed (if HD wallet)
         self.hd_mnemonic = None                    # BIP39 sentence (if any)
         self.hd_index = 0                          # next derivation index
@@ -173,7 +177,9 @@ class Wallet:
 
     def unlock_remaining(self) -> int:
         import time as _t
-        return max(0, int(self._unlock_until - _t.time())) if self._unlocked else 0
+        if not (self._unlocked or self._unlocked_pq):
+            return 0
+        return max(0, int(self._unlock_until - _t.time()))
 
     def _active_keys(self) -> list:
         """Keys usable for spending/signing right now."""
@@ -195,11 +201,17 @@ class Wallet:
             self.encrypted = True
             self._salt = bytes.fromhex(data["salt"])
             self._rounds = data["rounds"]
+            self._kdf = data.get("kdf", 1)   # 1=sha512-iter, 2=argon2id
             self._mkey = bytes.fromhex(data["mkey"])
             self.encrypted_keys = [
                 {"pubkey": bytes.fromhex(e["pubkey"]),
                  "crypted": bytes.fromhex(e["crypted"])}
                 for e in data["keys"]]
+            self.encrypted_pq = [
+                {"pubkey": bytes.fromhex(e["pubkey"]),
+                 "crypted": bytes.fromhex(e["crypted"]),
+                 "secp": bytes.fromhex(e["secp"]) if e.get("secp") else None}
+                for e in data.get("pqkeys", [])]
             return
         if data.get("hd_seed"):
             self.hd_seed = bytes.fromhex(data["hd_seed"])
@@ -208,6 +220,12 @@ class Wallet:
         for wif in data.get("keys", []):
             priv, comp = wif_decode(wif, self.params)
             self.keys.append(WalletKey(priv, comp))
+        for e in data.get("pqkeys", []):
+            rec = {"pubkey": bytes.fromhex(e["pubkey"]),
+                   "sk": bytes.fromhex(e["sk"])}
+            if e.get("secp"):
+                rec["secp"] = bytes.fromhex(e["secp"])
+            self.pq_keys.append(rec)
 
     def save(self) -> None:
         if not self.path:
@@ -217,14 +235,26 @@ class Wallet:
             data = {
                 "version": 1, "encrypted": True,
                 "salt": self._salt.hex(), "rounds": self._rounds,
+                "kdf": getattr(self, "_kdf", 1),
                 "mkey": self._mkey.hex(),
                 "keys": [{"pubkey": e["pubkey"].hex(),
                           "crypted": e["crypted"].hex()}
                          for e in self.encrypted_keys],
             }
+            if self.encrypted_pq:
+                data["pqkeys"] = [
+                    {"pubkey": e["pubkey"].hex(),
+                     "crypted": e["crypted"].hex(),
+                     **({"secp": e["secp"].hex()} if e.get("secp") else {})}
+                    for e in self.encrypted_pq]
         else:
             data = {"keys": [wif_encode(k.priv, self.params, k.compressed)
                              for k in self.keys]}
+            if self.pq_keys:
+                data["pqkeys"] = [
+                    {"pubkey": r["pubkey"].hex(), "sk": r["sk"].hex(),
+                     **({"secp": r["secp"].hex()} if r.get("secp") else {})}
+                    for r in self.pq_keys]
             if self.hd_seed is not None:
                 data["hd_seed"] = self.hd_seed.hex()
                 data["hd_index"] = self.hd_index
@@ -240,15 +270,27 @@ class Wallet:
         os.replace(tmp, self.path)
 
     # -- encryption ops (Bitcoin: encryptwallet/walletpassphrase/walletlock) --------
+    def _derive(self, passphrase: str):
+        """Versioned KDF: v2 = Argon2id (memory-hard), v1 = iterated SHA512."""
+        from . import aes
+        if getattr(self, "_kdf", 1) >= 2:
+            return aes.derive_key_iv_argon2(passphrase.encode(), self._salt)
+        return aes.derive_key_iv(passphrase.encode(), self._salt,
+                                 self._rounds)
+
     def encrypt(self, passphrase: str) -> None:
         """encryptwallet: encrypts all keys and rewrites the wallet file."""
         from . import aes
         import secrets
         if self.encrypted:
             raise ValueError("wallet already encrypted")
-        self._salt = secrets.token_bytes(8)
-        kek, iv = aes.derive_key_iv(passphrase.encode(), self._salt,
-                                    self._rounds)
+        try:
+            from argon2.low_level import hash_secret_raw  # noqa: F401
+            self._kdf = 2
+        except ImportError:
+            self._kdf = 1
+        self._salt = secrets.token_bytes(16 if self._kdf >= 2 else 8)
+        kek, iv = self._derive(passphrase)
         master = secrets.token_bytes(32)
         self._mkey = aes.cbc_encrypt(master, kek, iv)
         enc_keys = []
@@ -257,10 +299,20 @@ class Wallet:
             enc_keys.append({"pubkey": k.pubkey,
                              "crypted": aes.cbc_encrypt(
                                  k.priv.to_bytes(32, "big"), master, ivk)})
+        enc_pq = []
+        for r in self.pq_keys:
+            ivk = _iv_for(r["pubkey"])
+            enc_pq.append({
+                "pubkey": r["pubkey"],
+                "crypted": aes.cbc_encrypt(r["sk"], master, ivk),
+                "secp": r.get("secp")})
         self._master = master
         self._unlocked = self.keys
         self.encrypted_keys = enc_keys
+        self.encrypted_pq = enc_pq
         self.keys = []
+        self.pq_keys = []
+        self._unlocked_pq = []
         self.encrypted = True
         self._unlock_until = 0  # locked until walletpassphrase
         self._unlocked = []     # encryptwallet leaves it locked (like Core)
@@ -273,8 +325,7 @@ class Wallet:
         from . import aes
         if not self.encrypted:
             raise ValueError("wallet is not encrypted")
-        kek, iv = aes.derive_key_iv(passphrase.encode(), self._salt,
-                                    self._rounds)
+        kek, iv = self._derive(passphrase)
         try:
             master = aes.cbc_decrypt(self._mkey, kek, iv)
             keys = []
@@ -286,16 +337,25 @@ class Wallet:
                 if k.pubkey != e["pubkey"]:
                     raise ValueError("bad passphrase")
                 keys.append(k)
+            pq = []
+            for e in self.encrypted_pq:
+                sk = aes.cbc_decrypt(e["crypted"], master,
+                                     _iv_for(e["pubkey"]))
+                rec = {"pubkey": e["pubkey"], "sk": sk,
+                       "secp": e.get("secp")}
+                pq.append(rec)
         except (ValueError, IndexError):
             raise ValueError("bad passphrase")
         self._master = master
         self._unlocked = keys
+        self._unlocked_pq = pq
         self._unlock_until = _t.time() + timeout
 
     def lock(self) -> None:
         """walletlock: purge decrypted keys from memory."""
         self._master = None
         self._unlocked = []
+        self._unlocked_pq = []
         self._unlock_until = 0
 
     def change_passphrase(self, old: str, new: str) -> None:
@@ -307,12 +367,13 @@ class Wallet:
             self.unlock(old, 60)
         else:
             # verify the old passphrase even while unlocked
-            kek, iv = aes.derive_key_iv(old.encode(), self._salt, self._rounds)
+            kek, iv = self._derive(old)
             if aes.cbc_decrypt(self._mkey, kek, iv) != self._master:
                 raise ValueError("bad passphrase")
         import secrets
-        self._salt = secrets.token_bytes(8)
-        kek, iv = aes.derive_key_iv(new.encode(), self._salt, self._rounds)
+        keep_kdf = self._kdf
+        self._salt = secrets.token_bytes(16 if keep_kdf >= 2 else 8)
+        kek, iv = self._derive(new)
         self._mkey = aes.cbc_encrypt(self._master, kek, iv)
         self.save()
 
@@ -454,6 +515,103 @@ class Wallet:
                 out.append(encode_segwit_address(
                     self.params.bech32_hrp, 0, h))
         return out
+
+    # -- post-quantum (ML-DSA) keys ---------------------------------------------
+    def _store_pq(self, rec: dict) -> None:
+        """Persist a PQ key record on the right list for this wallet mode.
+
+        Unencrypted: pq_keys -> "pqkeys" in wallet.json.
+        Encrypted+unlocked: encrypt sk under the master key into
+        encrypted_pq AND mirror plaintext into _unlocked_pq (save() only
+        serializes encrypted_pq — appending to pq_keys would silently
+        drop the key on disk).
+        """
+        if not self.encrypted:
+            self.pq_keys.append(rec)
+        else:
+            if self.is_locked():
+                raise WalletLocked("wallet is locked (use walletpassphrase)")
+            from . import aes
+            self.encrypted_pq.append({
+                "pubkey": rec["pubkey"],
+                "crypted": aes.cbc_encrypt(rec["sk"], self._master,
+                                           _iv_for(rec["pubkey"])),
+                "secp": rec.get("secp")})
+            self._unlocked_pq.append(rec)
+        self.save()
+
+    def new_pq_key(self):
+        """Bare ML-DSA-65 keypair -> (pq_pk, pq_sk), stored in the wallet.
+        Used for validator PQ bindings (OP_REGISTER_PQ) — no address."""
+        from . import pqc
+        if not pqc.pq_available():
+            raise RuntimeError("pqcrypto not installed — "
+                               "PQ keys unavailable on this node")
+        pqpk, pqsk = pqc.pq_keygen()
+        rec = {"pubkey": pqpk, "sk": pqsk}
+        self._store_pq(rec)
+        return pqpk, pqsk
+
+    def _active_pq(self):
+        if not self.encrypted:
+            return self.pq_keys
+        if self.is_locked():
+            raise WalletLocked("wallet is locked (use walletpassphrase)")
+        return self._unlocked_pq
+
+    def _key_by_pubkey(self, pubkey: bytes) -> WalletKey | None:
+        for k in self._active_keys():
+            if k.pubkey == pubkey:
+                return k
+        return None
+
+    def new_pq_address(self, secp_key: WalletKey | None = None):
+        """Create an ML-DSA-65 keypair -> (address, scriptPubKey).
+
+        Pass a WalletKey for a HYBRID output (spend needs BOTH the
+        secp256k1 and ML-DSA signatures — quantum attacker must break
+        both); omit for a pure post-quantum output.
+        """
+        from . import pqc
+        if not pqc.pq_available():
+            raise RuntimeError("pqcrypto not installed — "
+                               "PQ keys unavailable on this node")
+        pqpk, pqsk = pqc.pq_keygen()
+        secp_pub = secp_key.pubkey if secp_key is not None else None
+        rec = {"pubkey": pqpk, "sk": pqsk}
+        if secp_pub is not None:
+            rec["secp"] = secp_pub
+        spk = script.script_p2pq(pqpk, secp_pubkey=secp_pub)
+        self._store_pq(rec)
+        return script.extract_destination(spk, self.params), spk
+
+    def pq_addresses(self):
+        out = []
+        for i, r in enumerate(self._active_pq()):
+            secp = r.get("secp")
+            spk = script.script_p2pq(r["pubkey"], secp_pubkey=secp)
+            out.append({"index": i, "hybrid": secp is not None,
+                        "address": script.extract_destination(
+                            spk, self.params)})
+        return out
+
+    def sign_pq_input(self, index: int, tx, n_in: int, prevouts: dict):
+        """Witness [sig, keys] spending pq_keys[index]'s output."""
+        from . import pqc
+        recs = self._active_pq()
+        if not (0 <= index < len(recs)):
+            raise IndexError("no such PQ key")
+        rec = recs[index]
+        sigh = tx.signature_hash_v1(
+            n_in, prevouts["amounts"], prevouts["spks"], SIGHASH_ALL)
+        if rec.get("secp"):
+            wk = self._key_by_pubkey(rec["secp"])
+            if wk is None:
+                raise WalletLocked("hybrid PQ key needs its secp256k1 "
+                                   "key unlocked in this wallet")
+            return [pqc.hybrid_sign(wk.priv, rec["sk"], sigh),
+                    rec["secp"] + rec["pubkey"]]
+        return [pqc.pq_sign(rec["sk"], sigh), rec["pubkey"]]
 
     def _key_for_address(self, address: str) -> WalletKey | None:
         for k in self._active_keys():

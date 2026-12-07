@@ -96,7 +96,7 @@ function nav(active) {
         'background:#7a4a00;color:#fff;text-align:center;font:600 13px/1.4 ' +
         'system-ui;padding:8px 12px';
       b.textContent = `TEST NETWORK (${s.chain}) — coins shown here have ` +
-        `NO value. Mainnet is live.`;
+        `NO value. Mainnet launches after the external audit.`;
       document.body.prepend(b);
       document.body.style.paddingTop = '34px';
     }

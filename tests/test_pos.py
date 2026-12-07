@@ -8,7 +8,7 @@ equivocation slashing, and chain replay/undo integrity.
 import unittest
 from dataclasses import replace
 
-from alpha import constants, crypto, miner, pos, script, utils
+from alpha import constants, crypto, miner, pos, pqc, script, utils
 from alpha.block import Block, BlockHeader
 from alpha.blockchain import Blockchain, ChainError
 from alpha.transaction import OutPoint, Transaction, TxIn, TxOut
@@ -1070,6 +1070,126 @@ class TestPosPersistence(unittest.TestCase):
             chain2.load()
             self.assertEqual(chain2.height, 15)
             self.assertEqual(p2.finalized.get(10), e10.hash)
+
+
+class TestPQAttestations(PosFixture):
+    """Hybrid (secp256k1 + ML-DSA-65) validator votes + PQ key binding."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not pqc.pq_available():
+            raise unittest.SkipTest("pqcrypto not installed")
+
+    def _bind_pq_direct(self, key, pq_pk):
+        pub = crypto.serialize_pubkey(key.pubkey_point, True)
+        v = self.pos.validators.get(pub)
+        assert v is not None
+        v["pq"] = {"alg": pqc.ALG_ML_DSA_65, "pk": pq_pk}
+        return pub
+
+    def _pq_vote(self, key, pq_sk, pq_pk, height, block_hash):
+        return pos.make_vote_pq(key.priv, pq_sk, pq_pk,
+                                self.chain.params, height, block_hash)
+
+    def test_register_pq_payload_roundtrip(self):
+        pub = crypto.serialize_pubkey(self.val.pubkey_point, True)
+        pq_pk, _ = pqc.pq_keygen()
+        enc = pos.encode_register_pq(pub, pq_pk)
+        op, arg = pos.parse_payload(enc)
+        self.assertEqual(op, pos.OP_REGISTER_PQ)
+        rpub, alg, rpk = pos.parse_register_pq(arg)
+        self.assertEqual(rpub, pub)
+        self.assertEqual(alg, pqc.ALG_ML_DSA_65)
+        self.assertEqual(rpk, pq_pk)
+
+    def test_register_pq_bound_via_block(self):
+        """OP_REGISTER_PQ in a mined tx binds the PQ key to the validator."""
+        pub = crypto.serialize_pubkey(self.val.pubkey_point, True)
+        pq_pk, _ = pqc.pq_keygen()
+        coins = mature_coinbases(self.chain, self.funder.script_p2pkh)
+        (coin_key, coin), = coins[:1]
+        tx = sign_tx(coin_key[0], coin_key[1], [
+            (script.script_op_return(
+                pos.encode_register_pq(pub, pq_pk)), 0),
+            (script.script_p2pkh(self.funder.pubkey_hash),
+             coin.txout.value - FEE),
+        ], self.funder)
+        self._mine_block_txs([tx], FEE)
+        v = self.pos.validators[pub]
+        self.assertEqual(v["pq"]["pk"], pq_pk)
+        self.assertEqual(v["pq"]["alg"], pqc.ALG_ML_DSA_65)
+
+    def test_pq_vote_accepted(self):
+        pq_pk, pq_sk = pqc.pq_keygen()
+        self._bind_pq_direct(self.val, pq_pk)
+        e = self.chain.get_block_index(100)
+        raw = self._pq_vote(self.val, pq_sk, pq_pk, 100, e.hash)
+        self.assertTrue(pos.verify_vote_pq(self.chain.params, raw))
+        res = self.pos.add_vote(raw)
+        self.assertTrue(res["accepted"], res)
+        self.assertEqual(res["height"], 100)
+
+    def test_pq_vote_unbound_key_rejected(self):
+        pq_pk, pq_sk = pqc.pq_keygen()
+        # validator has NO pq binding
+        e = self.chain.get_block_index(100)
+        raw = self._pq_vote(self.val, pq_sk, pq_pk, 100, e.hash)
+        res = self.pos.add_vote(raw)
+        self.assertFalse(res["accepted"])
+        self.assertIn("bound", res["reason"])
+
+    def test_pq_vote_wrong_pq_key_rejected(self):
+        pq_pk, pq_sk = pqc.pq_keygen()
+        other_pk, _ = pqc.pq_keygen()
+        self._bind_pq_direct(self.val, other_pk)   # bound to other_pk
+        e = self.chain.get_block_index(100)
+        raw = self._pq_vote(self.val, pq_sk, pq_pk, 100, e.hash)
+        res = self.pos.add_vote(raw)
+        self.assertFalse(res["accepted"])
+
+    def test_pq_vote_bad_signature_rejected(self):
+        pq_pk, pq_sk = pqc.pq_keygen()
+        self._bind_pq_direct(self.val, pq_pk)
+        e = self.chain.get_block_index(100)
+        raw = bytearray(self._pq_vote(self.val, pq_sk, pq_pk,
+                                      100, e.hash))
+        raw[-1] ^= 0xFF
+        res = self.pos.add_vote(bytes(raw))
+        self.assertFalse(res["accepted"])
+
+    def test_pq_vote_persistence_roundtrip(self):
+        """PQ binding survives PosDB save/load."""
+        import tempfile
+        pq_pk, _ = pqc.pq_keygen()
+        self._bind_pq_direct(self.val, pq_pk)
+        with tempfile.TemporaryDirectory() as d:
+            p = pos.PosDB(constants.REGTEST, self.chain, d)
+            p.validators = self.pos.validators
+            p._save()
+            p2 = pos.PosDB(constants.REGTEST, self.chain, d)
+            pub = crypto.serialize_pubkey(self.val.pubkey_point, True)
+            self.assertEqual(
+                p2.validators[pub]["pq"]["pk"], pq_pk)
+
+    def test_require_pq_rejects_classical_vote(self):
+        """pos_require_pq=True (mainnet/testnet): ECDSA-only votes dead."""
+        old = self.pos.params
+        self.pos.params = replace(old, pos_require_pq=True)
+        try:
+            e = self.chain.get_block_index(100)
+            raw = pos.make_vote(self.val.priv, self.chain.params,
+                                100, e.hash)
+            res = self.pos.add_vote(raw)
+            self.assertFalse(res["accepted"])
+            self.assertIn("PQ", res["reason"])
+            # PQ vote still accepted under the same flag
+            pq_pk, pq_sk = pqc.pq_keygen()
+            self._bind_pq_direct(self.val, pq_pk)
+            raw2 = self._pq_vote(self.val, pq_sk, pq_pk, 100, e.hash)
+            res2 = self.pos.add_vote(raw2)
+            self.assertTrue(res2["accepted"], res2)
+        finally:
+            self.pos.params = old
 
 
 if __name__ == "__main__":

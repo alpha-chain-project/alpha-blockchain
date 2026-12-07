@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Whitepaper — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, 21M ALPHA tokenomics, security model and roadmap.">
+<meta name="description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum signatures, 21M ALPHA tokenomics, security model and roadmap.">
 <link rel="canonical" href="/whitepaper.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Whitepaper — Alpha Blockchain">
@@ -30,17 +30,18 @@ implemented and specified to date. Sections marked <i>planned</i> are not yet li
 we distinguish implemented behavior from roadmap explicitly.</p>
 
 <h2>1. Overview</h2>
-<p>Alpha Blockchain is a security-first hybrid blockchain: a Bitcoin-derived
-UTXO/Proof-of-Work base layer extended with a Proof-of-Stake finality
-layer live on mainnet, testnet and regtest. The native currency ALPHA has a hard maximum supply of exactly
-21,000,000 coins.</p>
-<p>Design priorities, in order: security, independently verifiable mining,
-secure validation, exact supply enforcement, performance, wallet safety,
-ecosystem breadth, and launch readiness.</p>
+<p>Alpha Blockchain is a security-first, <b>quantum-ready</b> hybrid blockchain:
+a Bitcoin-derived UTXO/Proof-of-Work base layer extended with a Proof-of-Stake
+finality layer and a post-quantum signature stack, live on public mainnet.
+The native currency ALPHA has a hard maximum supply of exactly 21,000,000 coins.</p>
+<p>Design priorities, in order: security (including post-quantum),
+independently verifiable mining, secure validation, exact supply enforcement,
+performance, wallet safety, ecosystem breadth, and launch readiness.</p>
 
 <h2>2. Consensus — implemented (PoW)</h2>
 <ul>
-  <li><b>Proof of work:</b> SHA-256d over an 80-byte header; compact "bits" difficulty encoding.</li>
+  <li><b>Proof of work v1:</b> SHA-256d over an 80-byte header (legacy blocks).</li>
+  <li><b>Proof of work v2 (quantum margin):</b> blocks with <code>version ≥ 0x40000000</code> use <code>SHA3-256(SHA256d(header))</code> — two structurally different hash functions, so no single hash break suffices. Mandatory past a per-network activation height.</li>
   <li><b>Target spacing:</b> 120 seconds; difficulty retargets every 720 blocks with Bitcoin's clamp rule (actual timespan clamped to [¼, 4×]).</li>
   <li><b>Subsidy:</b> 10 ALPHA at genesis, halving every 1,051,200 blocks; integer alphasats only.</li>
   <li><b>Hard cap:</b> cumulative issuance is tracked in consensus and may never exceed 21,000,000 ALPHA; issuance ends at height 10,334,400.</li>
@@ -49,16 +50,24 @@ ecosystem breadth, and launch readiness.</p>
   <li><b>Mempool:</b> fee-rate ordered, ancestor-aware policy with package acceptance + CPFP.</li>
 </ul>
 
-<h2>3. Consensus — implemented (PoS finality, live on mainnet)</h2>
-<p>Implemented and live on mainnet, testnet and regtest. Bonded validators
-(POSBOND outputs) are selected into a
-deterministic committee and cast attestations inside blocks; a 2/3 supermajority
-finalizes checkpoints, making finalized history immune to ordinary PoW
-reorganizations. Slashing applies only to objectively verifiable equivocation.
-Delegation, unbonding delay, inactivity handling, key rotation (OP_ROTATE) and
-OP_CLAIM reward payouts are implemented; the subsidy/fee split to the validator
-pool is enforced by consensus. Full specification and threat model:
-THREAT_MODELS.md.</p>
+<h2>3. Consensus — implemented (PoS finality)</h2>
+<p>Bonded validators (POSBOND outputs) are selected into a deterministic
+committee and cast attestations inside blocks; a 2/3 supermajority finalizes
+checkpoints, making finalized history immune to ordinary PoW reorganizations.
+Slashing applies only to objectively verifiable equivocation. Delegation,
+unbonding delay, inactivity handling, key rotation (OP_ROTATE) and OP_CLAIM
+reward payouts are implemented; the subsidy/fee split to the validator pool is
+enforced by consensus. Full specification and threat model: THREAT_MODELS.md.</p>
+
+<h2>3a. Post-quantum security layer — implemented</h2>
+<ul>
+  <li><b>ML-DSA signatures (NIST FIPS 204):</b> lattice-based, quantum-resistant signing via the <code>pqcrypto</code>/liboqs bindings. Parameter sets ML-DSA-44/65/87.</li>
+  <li><b>Hybrid signatures:</b> <code>secp256k1-ECDSA(64B) ‖ ML-DSA-65(3309B)</code> — BOTH halves must verify. An attacker must break classical ECC <i>and</i> lattice crypto simultaneously.</li>
+  <li><b>PQ spend type:</b> witness program v1 with a new script type; algorithm IDs are versioned so future PQ schemes soft-upgrade without breaking old nodes.</li>
+  <li><b>Validator PQ attestations:</b> <code>OP_REGISTER_PQ</code> binds an ML-DSA pubkey to a validator; votes carry hybrid signatures over a domain-separated digest (<code>ALPHA-POS-VOTE-PQ-v1</code>).</li>
+  <li><b>Wallet:</b> node wallet derives encrypted PQ keypairs (Argon2id KDF + AES-256-GCM); browser wallet passphrase envelope upgraded to PBKDF2-SHA-256 (310k iterations) + AES-256-GCM with per-wallet salt.</li>
+  <li><b>Honest scope:</b> PQ-only (non-hybrid) spend types and external audit of the PQ path are tracked follow-ups — nothing here is claimed beyond implemented, tested code.</li>
+</ul>
 
 <h2>4. Transaction layer</h2>
 <ul>
@@ -73,7 +82,7 @@ THREAT_MODELS.md.</p>
 21,000,000 ALPHA in integer alphasats — zero dust. The untruncated schedule
 would exceed the cap by 24,000 ALPHA, so the final era is truncated to
 873,600 blocks. After issuance ends, miners earn transaction fees only.
-Reward split (live on testnet; activates on mainnet once the validator pool
+Reward split (activates once the validator pool payout address is configured on mainnet; live split on testnet
 payout address is configured): 95/5 miner/validator on subsidy, 80/20 on fees —
 paid from the same 21M supply, never new issuance.</p>
 <p>Stablecoin issuance is postponed; no pegged asset exists or is planned for
@@ -81,33 +90,36 @@ launch. The DEX will distinguish native assets from any future bridged assets.</
 
 <h2>6. Security model</h2>
 <ul>
-  <li>Defense in depth: consensus rules, mempool policy, P2P hardening, RPC auth, encrypted wallet storage.</li>
-  <li>RPC is fail-closed: without configured credentials every request is rejected.</li>
-  <li>Wallet seeds are encrypted at rest (AES-256-GCM, PBKDF2-derived key); private keys never leave the device in the web wallet.</li>
-  <li>Custom cryptography was replaced with the reviewed <code>cryptography</code> library (Phase 9).</li>
+  <li>Defense in depth: consensus rules, mempool policy, P2P hardening, RPC auth, encrypted wallet storage, post-quantum signatures.</li>
+  <li>RPC is fail-closed: without configured credentials every request is rejected; binds localhost only.</li>
+  <li>Wallet seeds are encrypted at rest — node wallet uses <b>Argon2id</b> KDF + AES-256-GCM; browser wallet uses PBKDF2-SHA-256 (310k) + AES-256-GCM with per-wallet salt. Private keys never leave the device.</li>
+  <li>Custom cryptography was replaced with the reviewed <code>cryptography</code> library; PQ primitives use the NIST-standardized <code>pqcrypto</code>/liboqs bindings.</li>
+  <li>P2P hardening: per-peer rate limits, strike→ban, peer-count caps, orphan/message-size limits; stratum requires password auth + rate-limited submits.</li>
   <li>Known critical items tracked openly: see SECURITY_RISK_REPORT.md — nothing is claimed "unhackable".</li>
 </ul>
 
 <h2>7. Network parameters</h2>
 <dl class="kv">
-  <dt>Magic</dt><dd>0xD9B4BEF9 (mainnet)</dd>
-  <dt>P2P port</dt><dd>8333</dd>
-  <dt>RPC port</dt><dd>8332 (cookie auth)</dd>
-  <dt>Address HRIs</dt><dd>alpha1… (bech32), base58 legacy/P2SH</dd>
+  <dt>Chains</dt><dd><b>mainnet live</b> · testnet · regtest</dd>
+  <dt>Testnet magic</dt><dd>0x0709110B · P2P :18333 · stratum :18335 · RPC :18332 (localhost, cookie auth)</dd>
+  <dt>Mainnet magic</dt><dd>0xD9B4BEF9 · P2P :8333 · RPC :8332 (planned)</dd>
+  <dt>Address HRIs</dt><dd>alpha1… / alphat1… (bech32), base58 legacy/P2SH</dd>
   <dt>Genesis</dt><dd>"The Times 03/Jan/2009 Chancellor on brink of second bailout for banks"</dd>
 </dl>
 
 <h2>8. Roadmap</h2>
-<p>Mainnet is live with PoW mining and PoS finality enabled. In progress:
-external audit coverage, performance work, wallet remainder, API polish,
-adversarial testing, and further module rollout.</p>
+<p><b>Mainnet is live</b> on the post-quantum codebase. In progress:
+external audit coverage (including the PQ path), performance work, wallet
+remainder, API polish, adversarial testing, and further module rollout.
+Mainnet launch is gated on the audit program.</p>
 <p>See <a href="roadmap.html">roadmap.html</a> for the live status board.</p>
 
 <h2>9. Risks &amp; disclaimers</h2>
 <ul>
-  <li>Mainnet is live with hybrid PoW + PoS consensus; the PoS path is enabled but not yet covered by an independent external audit.</li>
-  <li>No independent audit has been completed yet; external audit coverage is ongoing.</li>
-  <li>Nothing on this site is financial advice; ALPHA has no guaranteed value.</li>
+  <li>Alpha <b>mainnet is live</b> from genesis on the post-quantum codebase; the external audit program continues in parallel.</li>
+  <li>The post-quantum signature layer is implemented and unit-tested; it has not yet undergone independent external audit.</li>
+  <li>ML-DSA is a NIST standard, but no cryptographic construction should be assumed permanently unbreakable — hybrid mode exists precisely so a future break of either family does not compromise funds.</li>
+  <li>Nothing on this site is financial advice; testnet ALPHA has no value; mainnet ALPHA is mineable.</li>
 </ul>
 </div></section>
 </main>

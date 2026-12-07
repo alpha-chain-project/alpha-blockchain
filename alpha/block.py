@@ -4,14 +4,30 @@
               | nbits(4) | nonce(4)
 """
 
+import hashlib
 import struct
 from dataclasses import dataclass
 
+from . import constants
 from .transaction import Transaction
 from .utils import (
     BytesReader, compact_is_valid, compact_to_target, hash_to_hex,
     ser_compact_size, sha256d,
 )
+
+
+def pow_digest(header_ser: bytes, version: int) -> bytes:
+    """PoW hash for a serialized 80-byte header.
+
+    v1 (version < POW_V2_MIN_VERSION): sha256d — unchanged legacy rule.
+    v2: sha256d then SHA3-256 — a second, structurally different hash
+    function so a single-hash cryptanalytic break (classical or
+    Grover-style quantum) no longer suffices to grind blocks.
+    """
+    d = sha256d(header_ser)
+    if version >= constants.POW_V2_MIN_VERSION:
+        d = hashlib.sha3_256(d).digest()
+    return d
 
 
 def merkle_root(hashes: list) -> bytes:
@@ -88,7 +104,9 @@ class BlockHeader:
         target = compact_to_target(self.bits)
         if target <= 0 or target > compact_to_target(pow_limit_bits):
             return False
-        return int.from_bytes(self.hash(), "little") <= target
+        return int.from_bytes(
+            pow_digest(self.serialize(), self.version),
+            "little") <= target
 
 
 class Block:

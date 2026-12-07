@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Technology — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, UTXO model, SHA-256d mining, SegWit/Taproot script, deterministic consensus rules.">
+<meta name="description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.">
 <link rel="canonical" href="/technology.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Technology — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, UTXO model, SHA-256d mining, SegWit/Taproot script, deterministic consensus rules.">
+<meta property="og:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Technology — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, UTXO model, SHA-256d mining, SegWit/Taproot script, deterministic consensus rules."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2, UTXO model, SegWit/Taproot script."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -19,26 +19,36 @@
 <section><div class="wrap">
 <h2>Technology</h2>
 <p class="sub">Alpha is a UTXO blockchain derived from Bitcoin's proven security model,
-extended with a Proof-of-Stake finality layer live on test networks.</p>
+extended with a Proof-of-Stake finality layer and a post-quantum signature
+stack — live on public mainnet.</p>
 <div class="grid g2">
   <div class="card"><h3>L1 — Native PoW chain</h3>
     <ul>
-      <li><b>SHA-256d proof of work</b> — every block independently verified by every full node</li>
+      <li><b>PoW-v2</b> — SHA3-256(SHA256d(header)) for v2 blocks; legacy SHA-256d for old versions</li>
       <li><b>UTXO model</b> — Bitcoin-style unspent-output accounting</li>
-      <li><b>Script engine</b> — legacy, SegWit (P2WPKH/P2WSH) and Taproot (P2TR) support</li>
+      <li><b>Script engine</b> — legacy, SegWit (P2WPKH/P2WSH), Taproot (P2TR) + PQ spend type</li>
       <li><b>BIP34/68/112</b> — height in coinbase, sequence locks, median-time-past rules</li>
       <li><b>Merkle commitments</b> + BIP141 witness commitment</li>
       <li><b>Deterministic consensus</b> — integer arithmetic only, no floats in consensus code</li>
     </ul></div>
-  <div class="card"><h3>L2 — PoS finality (mainnet live)</h3>
+  <div class="card"><h3>🔐 Post-quantum layer</h3>
+    <ul>
+      <li><b>ML-DSA (FIPS 204)</b> — Dilithium-family lattice signatures via liboqs</li>
+      <li><b>Hybrid mode</b> — secp256k1 ECDSA ‖ ML-DSA-65; both halves must verify</li>
+      <li><b>PQ spend type</b> — witness program v1, versioned algorithm IDs</li>
+      <li><b>PQ validator votes</b> — OP_REGISTER_PQ binding + hybrid attestations</li>
+      <li><b>Wallet KDF</b> — Argon2id (node) / PBKDF2-310k (browser) + AES-256-GCM</li>
+      <li><b>Crypto-agility</b> — algorithm IDs allow future PQ upgrades without a hard fork</li>
+    </ul></div>
+  <div class="card"><h3>L2 — PoS finality (mainnet)</h3>
     <ul>
       <li>Validator registration with bonded ALPHA stake (POSBOND outputs)</li>
       <li>Deterministic validator-set selection + committee</li>
       <li>In-block attestations, 2/3 quorum checkpoints, finality</li>
       <li>Slashing for provable equivocation — evidence-based only</li>
       <li>Delegation, unbonding delay, inactivity handling, key rotation (OP_ROTATE)</li>
-      <li>Reward accounting with OP_CLAIM payouts; validator pool split live on testnet, activates on mainnet once the pool payout address is configured</li>
-      <li><b>Status:</b> live on mainnet, testnet and regtest; external audit coverage ongoing</li>
+      <li>Reward accounting with OP_CLAIM payouts; validator pool split on mainnet</li>
+      <li><b>Status:</b> live on mainnet; external audit coverage ongoing</li>
     </ul></div>
   <div class="card"><h3>L0 — Networking</h3>
     <ul>
@@ -56,9 +66,10 @@ extended with a Proof-of-Stake finality layer live on test networks.</p>
       <li>Honest benchmarks only — no fabricated TPS claims</li>
     </ul></div>
 </div>
-<div class="note blue"><b>Consensus honesty:</b> PoW remains the base security layer.
-PoS finality is implemented and live on mainnet, testnet and regtest; the external
-audit program continues. We do not claim audit-complete status before it exists.</div>
+<div class="note blue"><b>Consensus honesty:</b> PoW-v2 remains the base security layer;
+PoS finality and post-quantum signatures are implemented and live on public
+mainnet. The external audit program continues — we do not claim
+audit-complete status before it exists.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('tech');footer();</script>

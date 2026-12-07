@@ -150,7 +150,9 @@ function wifEncode(priv){
 }
 function wifDecode(w){
   const d=b58decCheck(w);
-  if(d[0]!==0x80)throw new Error("not a mainnet WIF");
+  // accept WIF from every network prefix: 0x80 main/private, 0xEF test,
+  // 0x9E regtest — the payload (key) is identical regardless of prefix
+  if(![0x80,0xEF,0x9E].includes(d[0]))throw new Error("not a valid WIF");
   return b2n(d.slice(1,33));
 }
 function addrFromPub(pub){           // P2PKH
@@ -406,6 +408,29 @@ async function ckd(k,i){
   const I=await hmac512(k.cc,data);
   return{priv:modN(b2n(I.slice(0,32))+k.priv),cc:I.slice(32)};
 }
+/* Passphrase envelope: PBKDF2-SHA-256 (310k iter, OWASP 2023) + AES-256-GCM
+   with a per-wallet random salt. Legacy entries (no "kdf" field) were
+   encrypted with raw SHA-256(pass) — still decryptable for backward compat,
+   but every NEW save uses the KDF. */
+const HD_KDF_ITER=310000;
+async function _kdfKey(pass,salt,iter,usage){
+  const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:iter||HD_KDF_ITER},km,256);
+  return crypto.subtle.importKey("raw",bits,"AES-GCM",false,[usage]);
+}
+async function _encPass(payload,pass){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const key=await _kdfKey(pass,salt,HD_KDF_ITER,"encrypt");
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(payload));
+  return{iv:b2hex(iv),ct:b2hex(new Uint8Array(ct)),kdf:"pbkdf2",iter:HD_KDF_ITER,salt:b2hex(salt)};
+}
+async function _decPass(obj,pass){
+  let key;
+  if(obj.kdf==="pbkdf2")key=await _kdfKey(pass,hexToB(obj.salt),obj.iter,"decrypt");
+  else key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pass)),"AES-GCM",false,["decrypt"]);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:hexToB(obj.iv)},key,hexToB(obj.ct));
+}
 async function deriveAddr(seed,index){
   let k=await bip32Master(seed);
   for(const i of [0x80000054,0x80000000,0x80000000,0,index])k=await ckd(k,i); // BIP84 m/84'/0'/0'/0/i
@@ -414,11 +439,9 @@ async function deriveAddr(seed,index){
 }
 async function hdSave(){
   const payload=JSON.stringify({seed:HD.seed,mnemonic:HD.mnemonic||null,pass:HD.pass||null,index:HD.index,addrs:HD.addrs});
-  if(HD.pass){   // AES-256-GCM encrypt seed at rest — passphrase required to open
-    const key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode(HD.pass)),"AES-GCM",false,["encrypt"]);
-    const iv=crypto.getRandomValues(new Uint8Array(12));
-    const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(payload));
-    localStorage.setItem("alpha_hd_enc",JSON.stringify({iv:b2hex(iv),ct:b2hex(new Uint8Array(ct))}));
+  if(HD.pass){   // AES-256-GCM + PBKDF2 passphrase envelope — required to open
+    const e=await _encPass(payload,HD.pass);
+    localStorage.setItem("alpha_hd_enc",JSON.stringify(e));
     localStorage.removeItem("alpha_hd");
   }else{
     localStorage.setItem("alpha_hd",payload);
@@ -432,9 +455,7 @@ async function hdLoad(){
     const pass=prompt("Wallet passphrase:");
     if(pass===null)return null;
     try{
-      const{iv,ct}=JSON.parse(enc);
-      const key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pass)),"AES-GCM",false,["decrypt"]);
-      const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:hexToB(iv)},key,hexToB(ct));
+      const pt=await _decPass(JSON.parse(enc),pass);
       d=JSON.parse(new TextDecoder().decode(pt));
     }catch(e){alert("Wrong passphrase");return null;}
   }else{
@@ -466,11 +487,8 @@ async function saveKey(){
   const wif=wifEncode(KEY.priv);
   const pass=document.getElementById("pass").value;
   if(!pass){localStorage.setItem("alpha_wif",wif);return;}
-  const enc=new TextEncoder();
-  const key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",enc.encode(pass)),"AES-GCM",false,["encrypt"]);
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(wif));
-  localStorage.setItem("alpha_wif_enc",JSON.stringify({iv:b2hex(iv),ct:b2hex(new Uint8Array(ct))}));
+  const e=await _encPass(wif,pass);
+  localStorage.setItem("alpha_wif_enc",JSON.stringify(e));
   localStorage.removeItem("alpha_wif");
 }
 async function createHD(){
@@ -507,7 +525,7 @@ async function useHD(){
   document.getElementById("wallet").classList.remove("hidden");
   document.getElementById("myaddr").innerHTML=
     "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b><div style='font-size:11px;color:var(--dim);margin-top:4px'>legacy: "+((HD.keymap[ADDR2]||{}).leg||"")+"</div>";
-  drawQR(ADDR2);refresh();checkMintParams();pokeIdle();
+  drawQR(ADDR2);refresh();checkMintParams();pokeIdle();updSecBadge();
   const sb=document.getElementById("seedbtn");if(sb)sb.style.display="";
   const secb=document.getElementById("securebtn");if(secb)secb.style.display=(HD&&!HD.pass)?"":"none";
 }
@@ -515,9 +533,7 @@ async function loadKey(){
   const enc=localStorage.getItem("alpha_wif_enc");
   if(enc){
     const pass=prompt("Wallet passphrase:");
-    const{iv,ct}=JSON.parse(enc);
-    const key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pass||"")),"AES-GCM",false,["decrypt"]);
-    const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:hexToB(iv)},key,hexToB(ct));
+    const pt=await _decPass(JSON.parse(enc),pass||"");
     return wifDecode(new TextDecoder().decode(pt));
   }
   const w=localStorage.getItem("alpha_wif");
@@ -534,7 +550,7 @@ function useKey(priv){
   document.getElementById("myaddr").innerHTML=
     "<b style='color:var(--gold)'>"+ADDR2+"</b><br><span style='font-size:11px;color:var(--dim)'>legacy: "+ADDR+"</span>";
   drawQR(ADDR2);
-  refresh();checkMintParams();pokeIdle();
+  refresh();checkMintParams();pokeIdle();updSecBadge();
 }
 async function createWallet(){
   const priv=(b2n(crypto.getRandomValues(new Uint8Array(32)))%(N-1n))+1n;
@@ -601,6 +617,15 @@ function showWif(){
   el.classList.toggle("hidden");
   el.innerHTML="WIF (secret — never share): <b class='wif'>"+wifEncode(KEY.priv)+"</b>";
 }
+function updSecBadge(){
+  const el=document.getElementById("secstate");if(!el)return;
+  let enc=false,kind="";
+  if(HD){enc=!!HD.pass;kind="HD wallet · BIP39 seed";}
+  else{enc=!!localStorage.getItem("alpha_wif_enc");kind="imported key (WIF)";}
+  el.innerHTML=enc
+    ?'<span class="sec-badge" style="border-color:var(--green,#34e0a1)">🔐 '+kind+' · AES-256-GCM + PBKDF2-310k</span>'
+    :'<span class="sec-badge" style="border-color:var(--warn,#ffb454)">⚠ '+kind+' · unencrypted on this device — set a passphrase</span>';
+}
 function showSeed(){
   if(!HD){alert("Not an HD wallet");return;}
   prompt("YOUR WALLET SEED — write down these 12 words, it's the ONLY backup:\n\n",HD.mnemonic||HD.seed);
@@ -634,7 +659,8 @@ async function secureWallet(){
   HD.pass=p1;
   await hdSave();
   document.getElementById("securebtn").style.display="none";
-  alert("Wallet secured — seed is now AES-256 encrypted. You'll need this passphrase to unlock.");
+  updSecBadge();
+  alert("Wallet secured — seed is now AES-256-GCM encrypted (PBKDF2-310k). You'll need this passphrase to unlock.");
 }
 
 const sentKey=()=>"alpha_sent_"+(ADDR2||ADDR||"w");
@@ -970,7 +996,8 @@ function checkMintParams(){
     <input id="tsupply" class="field" placeholder="Total supply" type="number" step="any" min="1" value="${q.get("s")||""}">
     <button class="btn btn-gold" onclick="createToken()" style="width:100%">Create token</button>
     <div id="tstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>`;
-  document.querySelector(".w").insertBefore(card,document.getElementById("wallet").nextSibling);
+  const w=document.getElementById("wallet");
+  w.parentNode.insertBefore(card,w.nextSibling);
   card.scrollIntoView({behavior:"smooth"});
 }
 function pushdata(d){return d.length<76?[d.length,...d]:(d.length<256?[0x4c,d.length,...d]:[0x4d,d.length&255,(d.length>>8)&255,...d]);}

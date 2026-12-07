@@ -21,23 +21,40 @@
 <p class="sub">Bundled executables below (unsigned — code-signing with official releases).
 Source is also available on <a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub</a>.</p>
 <div class="grid g2">
-  <div class="card"><h3>🖥 Full node — ready bundles <span class="pill ok">no install</span></h3>
-    <p>Bundled executables — Python included, nothing to install. Extract and run.</p>
+  <div class="card"><h3>🖥 Node + Miner bundle <span class="pill ok">recommended</span></h3>
+    <p>Everything included — node, solo miner, launcher scripts. Download, extract,
+    double-click <code>START-MINING.bat</code> / <code>START-NODE-MAINNET.sh</code>,
+    paste your address — mining starts. No commands, no Python.</p>
     <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-windows.zip">⬇ Windows</a>
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux</a>
+      <span class="pill info" style="align-self:center">macOS: use node bundle + source miners</span></p></div>
+  <div class="card"><h3>✓ Node + Validator bundle <span class="pill ok">recommended</span></h3>
+    <p>Node + guided validator wizard. Download, extract, run the node, then run
+    <code>VALIDATOR-SETUP</code> — it creates your address, bonds your stake and
+    binds your post-quantum key step by step.</p>
+    <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-validator-windows.zip">⬇ Windows</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-validator-linux.tar.gz">Linux</a>
+      <span class="pill info" style="align-self:center">macOS: use node bundle + source</span></p></div>
+  <div class="card"><h3>🖥 Node only <span class="pill ok">no install</span></h3>
+    <p>Just the node — for running/validating the network without mining.
+    Bundled executables — Python included, nothing else to install.</p>
+    <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-windows.zip">⬇ Windows</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-arm64.tar.gz">macOS Apple Silicon</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-x86_64.tar.gz">macOS Intel</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-linux.tar.gz">Linux</a></p>
-    <p style="font-size:13px;color:var(--ink-faint)">All bundles include the full node with
-    Python built in. First run downloads a chain snapshot automatically.
-    Unsigned — normal OS warning on first launch.</p></div>
+    <p style="font-size:13px;color:var(--ink-faint)">First run downloads a chain
+    snapshot automatically. Unsigned — normal OS warning on first launch.</p></div>
   <div class="card"><h3>🖥 Full node — from source</h3>
     <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum. Needs Python 3.9+.</p>
     <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
 cd alpha-blockchain
 pip install -r requirements.txt
-python alphad.py --chain main --datadir ./data-mainnet</pre>
-    <p style="font-size:13px;color:var(--ink-faint)">Or <a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip">download source ZIP</a>. Mainnet + testnet live on VPS.</p></div>
+python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
+# testnet: python alphad.py --chain test --datadir ./data-testnet</pre>
+    <p style="font-size:13px;color:var(--ink-faint)">Or <a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip">download source ZIP</a>. Mainnet live on VPS (post-quantum codebase).</p></div>
   <div class="card"><h3>◈ Web wallet</h3>
     <p>Self-custody browser wallet — no install needed.</p>
     <a class="btn btn-primary btn-sm" href="wallet.html">Open web wallet →</a></div>
@@ -47,6 +64,15 @@ python alphad.py --chain main --datadir ./data-mainnet</pre>
   <div class="card"><span class="tag dev">In development</span><h3>⛏ Mining software</h3>
     <p><code>mine_alpha.py</code>, <code>pool_miner.py</code>, <code>stratum_miner.py</code>
     ship with the node. GUI miners planned.</p></div>
+</div>
+<h3 style="margin-top:28px">New here? Follow a guide</h3>
+<div class="grid g3">
+  <div class="card"><h3>⛏ <a href="mining.html">Mine ALPHA</a></h3>
+    <p style="font-size:13.5px">Step-by-step: install → run node → get address → start mining. Solo, pool &amp; stratum methods with exact commands.</p></div>
+  <div class="card"><h3>🖥 <a href="mining.html#run-a-node">Run a node</a></h3>
+    <p style="font-size:13.5px">Download a bundle (no install) or build from source. First run syncs the chain automatically — keep it online 24/7.</p></div>
+  <div class="card"><h3>✓ <a href="validators.html">Become a validator</a></h3>
+    <p style="font-size:13.5px">8-step walkthrough: get 100 ALPHA → node → wallet → bond → bind PQ key → attest → earn.</p></div>
 </div>
 <div class="note">Always verify downloads against signed release hashes once
 releases begin — unsigned binaries are not endorsed.</div>

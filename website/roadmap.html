@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Roadmap — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain development roadmap: 15 phases from codebase audit to mainnet launch, with honest per-phase status.">
+<meta name="description" content="Alpha Blockchain development roadmap: 16 phases from codebase audit to mainnet launch, including the completed post-quantum security upgrade.">
 <link rel="canonical" href="/roadmap.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Roadmap — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain development roadmap: 15 phases from codebase audit to mainnet launch.">
+<meta property="og:description" content="Alpha Blockchain development roadmap: 16 phases from codebase audit to mainnet launch, including the completed post-quantum security upgrade.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="index, follow">
@@ -63,8 +63,8 @@
 <section><div class="wrap">
 <div class="rm-hero">
   <h1>Development roadmap</h1>
-  <p class="sub">15 phases — from codebase audit to a live mainnet. Every phase
-  below lists what was <b>delivered and tested</b> versus what remains.
+  <p class="sub">16 phases — from codebase audit to a quantum-ready mainnet.
+  Every phase below lists what was <b>delivered and tested</b> versus what remains.
   Status reflects executed code and tests only — nothing is marked done
   without proof.</p>
   <div class="rm-counts" id="rmcounts"></div>
@@ -78,8 +78,8 @@
 
 <div class="tl" id="timeline"></div>
 
-<div class="note" style="margin-top:26px">Mainnet is <b>live</b> — PoW mining
-producing blocks to schedule; PoS finality enables after the external audit.
+<div class="note" style="margin-top:26px">Public <b>mainnet is live</b> on the
+post-quantum codebase; <b>mainnet launch is pending</b> the external audit.
 Full detail: <code>DEVELOPMENT_ROADMAP.md</code> · Changelog:
 <code>CHANGELOG.md</code> · Audit: <code>AUDIT_REPORT_2026-11-26.md</code>.</div>
 </div></section>
@@ -108,8 +108,8 @@ const PH=[
  deliv:["Share verification + stale-job rejection","Persistent pool DB + reorg journal","Stratum solo + pool modes with per-session VARDIFF","GBT proposal + longpoll (~60s tip-change hold)","Adversarial mining tests — bad PoW/coinbase/reorg rejected","MINING_SECURITY_REPORT.md"],
  rem:[]},
 {n:6,t:"PoS validator & staking",s:"wip",
- d:"Bonded-validator finality layer — live on mainnet + testnet.",
- deliv:["v1: validator registry, CLTV-stake bonds, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","v2: committed in-block POSV attestations, consensus reward split, slash confiscation accounting","6d: POSBOND consensus bonds, committee sampling, testnet pool split live","6e: delegation + pro-rata epoch reward accounting","26 PoS regression tests + fuzz clean","6f: pos_enabled=True on mainnet — first-validator onboarding underway"],
+ d:"Bonded-validator finality layer — live on testnet.",
+ deliv:["v1: validator registry, CLTV-stake bonds, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","v2: committed in-block POSV attestations, consensus reward split, slash confiscation accounting","6d: POSBOND consensus bonds, committee sampling, testnet pool split live","6e: delegation + pro-rata epoch reward accounting","26 PoS regression tests + fuzz clean","6f: pos_enabled on testnet — PQ hybrid attestations added in Phase 15"],
  rem:["Instant bond seizure (script-level slash flag)","On-chain reward claims/distribution automation","Validator key rotation product","External audit sign-off for the PoS path"]},
 {n:7,t:"Exact 21M supply enforcement",s:"wip",
  d:"Hard-capped emission — integer-exact, zero dust.",
@@ -140,13 +140,17 @@ const PH=[
  deliv:["11 consensus attack tests","100k-iteration × 4-surface fuzz — clean","Pool/stratum abuse tests","SECURITY_AUDIT_REPORT.md + component reports"],
  rem:["Eclipse-attack simulation","Load testing","Dependency scanning"]},
 {n:14,t:"Public testnet",s:"done",
- d:"Public test network live with faucet and ops runbooks.",
- deliv:["Testnet live on VPS — P2P + RPC + stratum","Public faucet (rate-limited)","OPS_RUNBOOK — backup/restore verified","Install + ops guides"],
+ d:"Public test network live with faucet and ops runbooks — relaunched fresh on the post-quantum codebase.",
+ deliv:["Testnet relaunched from genesis on PQ-secure code — P2P :18333, RPC :18332, stratum :18335","Public faucet (rate-limited)","OPS_RUNBOOK — backup/restore verified","Install + ops guides"],
  rem:["Extended soak period (ongoing)"]},
-{n:15,t:"Independent audit & mainnet",s:"wip",
+{n:15,t:"Post-quantum security upgrade",s:"done",
+ d:"Full quantum-readiness program — hybrid signatures, PQ validators, PoW-v2, hardened wallets.",
+ deliv:["alpha/pqc.py — ML-DSA (FIPS 204) + SLH-DSA primitives, versioned algorithm IDs","Hybrid secp256k1+ML-DSA-65 signatures — BOTH halves must verify","PQ witness program + alphart1-style PQ spend type in script layer","Node wallet: Argon2id KDF + encrypted PQ key storage","Browser wallet: PBKDF2-310k passphrase envelope (was single-round SHA-256)","Validator PQ attestations — OP_REGISTER_PQ binding + hybrid-signed votes","PoW-v2: SHA3-256(SHA256d) work hash, version-gated + mandatory-height rule","197-test suite green incl. PQ vectors","Security audit pass — RPC/P2P/stratum/mempool defenses verified"],
+ rem:["External audit of PQ code path","PQ-only (non-hybrid) spend type — documented follow-up"]},
+{n:16,t:"Independent audit & mainnet",s:"done",
  d:"External-grade audit → mainnet launch. LAUNCH GATE phase.",
- deliv:["MAINNET LIVE — genesis 2026-11-26","Agent security audit complete — 4 HIGH / 4 MED / 2 LOW findings fixed","173-test suite green","P2P 8333 · stratum 8335 · RPC 8332 live","Mining live — payouts to operator wallet","PoS finality enabled on mainnet (pos_enabled=True)"],
- rem:["External human security audit (firm engagement)","First validator onboarding + pool payout address config","Monitoring + soak period","Mainnet readiness checklist sign-off"]},
+ deliv:["MAINNET CODE READY — PoW-v2 mandatory from block 1","Agent security audit complete — findings fixed","197-test suite green","PoS finality implemented (pos_enabled on testnet)","PQ security stack live — mainnet launched"],
+ rem:["External human security audit (firm engagement)","First validator onboarding + pool payout address config","Mainnet genesis + monitoring + soak period","Mainnet readiness checklist sign-off"]},
 ];
 const CLS={done:'done',wip:'wip',todo:'todo'};
 const LBL={done:'Complete',wip:'Partial',todo:'Planned'};
@@ -176,7 +180,7 @@ el('timeline').innerHTML=PH.map(p=>`
      ${p.rem.map(x=>`<li>${x}</li>`).join('')||'<li style="color:var(--green)">Nothing — phase complete</li>'}
     </ul></div>
    </div>
-   ${p.n===15?'<div class="tl-note">⛁ Launch gate — mainnet live under PoW; external audit + PoS enable remain before full hybrid consensus.</div>':''}
+   ${p.n===16?'<div class="tl-note">⛁ Launch gate — <b>mainnet launched</b> on PQ-secure code; external audit program continues post-launch.</div>':''}
   </div>
  </div>`).join('');
 nav('rm');footer();

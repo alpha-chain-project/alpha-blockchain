@@ -3,3 +3,7 @@
 # OpenSSL-backed ECDSA/AES paths; without it the built-in fallbacks run
 # (mainnet requires the audited backend — see AUDIT_READINESS.md).
 cryptography==50.0.2
+# Post-quantum signatures (ML-DSA FIPS 204 / SLH-DSA FIPS 205 via liboqs).
+# Required for witness-v2 PQ spends; nodes without it simply can't
+# validate PQ inputs (legacy validation unaffected).
+pqcrypto>=1.0.0

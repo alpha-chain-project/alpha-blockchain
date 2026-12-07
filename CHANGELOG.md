@@ -6,6 +6,114 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Mainnet genesis launch
+- Testnet services stopped/disabled (data preserved at
+  `alpha-testnet-data`, restartable anytime).
+- `alpha-mainnet.service` — `--chain main` from genesis, P2P `:8333`
+  (UFW open), RPC `127.0.0.1:8332`, stratum `:8335` (UFW open). No miner
+  running — mining starts when the founder payout address is provided.
+- `alphaweb-v2.service` repointed to mainnet RPC; whole site now reports
+  `chain=main` (testnet banner auto-hides).
+- Website content flipped to mainnet-live across all pages; faucet card
+  auto-hides on mainnet (free-coin claims are testnet-only by consensus).
+- `pos_require_pq=True` on MAINNET — classical attestations rejected.
+
+### PQ-mandatory validators + wallet PQ persistence fixes
+- `ChainParams.pos_require_pq` — TESTNET and MAINNET set `True`:
+  classical (ECDSA-only) attestations are rejected in `add_vote`;
+  validators MUST bind an ML-DSA key via OP_REGISTER_PQ and vote with
+  hybrid signatures. REGTEST/PRIVATE unchanged (test flexibility).
+- New RPC `posregisterpq` — generates an ML-DSA keypair in the wallet
+  and broadcasts the OP_REGISTER_PQ binding tx (previously the payload
+  existed but had no wallet/RPC path to chain).
+- `posvote` RPC auto-builds hybrid PQ votes when `pos_require_pq` is
+  set and the PQ secret is in the wallet; clear errors otherwise.
+- Wallet bug fixes: `new_pq_address` on an encrypted+unlocked wallet
+  silently dropped the key (appended to `pq_keys`, which `save()` never
+  serializes for encrypted wallets) — new `_store_pq` routes through
+  `encrypted_pq`/`_unlocked_pq` correctly; `walletlock` now also purges
+  `_unlocked_pq` (PQ secrets stayed in memory after lock).
+- New `Wallet.new_pq_key()` for bare ML-DSA keypairs (validator use).
+
+### Public testnet relaunch on the PQ codebase
+- VPS: old private/founder chain services stopped and disabled; datadir
+  archived to `alpha-v2-data-main.founder-archived-*` (not deleted).
+- New `alpha-testnet.service` — `--chain test` from genesis, P2P `:18333`,
+  RPC `127.0.0.1:18332`, stratum `:18335` (UFW opened for 18333/18335).
+- `alpha-testnet-miner.service` — 2-thread stratum miner paying
+  `alphat1qr0cmae4ts0p5j95lnfk3n76aqgtt3n6ksrehwy`.
+- `alphaweb-v2.service` repointed to the testnet RPC; site served on
+  `http://68.178.163.58:8090` (IP only — domain stays disconnected).
+- Deps installed on VPS: `pqcrypto 1.0.0` (ML-DSA verified), `argon2-cffi`.
+- Website content refreshed: PQ security pages, vs-Bitcoin/Ethereum table,
+  PoW-v2 mining docs, testnet ports, roadmap phase 15 (PQ) marked done.
+- Browser wallet: passphrase envelope upgraded SHA-256 → PBKDF2-SHA-256
+  (310k iter + salt), backward-compatible with legacy ciphertext.
+- Wallet UI redesign: "New here? / Already have a wallet?" setup flow,
+  security-state badge (encrypted vs unencrypted), feature badges.
+- Wallet fixes: `wifDecode` now accepts all network WIF prefixes
+  (0x80/0xEF/0x9E — testnet WIF import was broken); `checkMintParams`
+  selector crash fixed; insecure-context warning on plain-HTTP opens.
+- HTTPS enabled via `https://68.178.163.58.sslip.io` (Let's Encrypt,
+  nginx → :8090) — required for WebCrypto (`crypto.subtle`) and camera
+  QR scanning, both secure-context-only APIs. Plain
+  `http://68.178.163.58:8090` still serves the site but the wallet
+  shows an HTTPS warning there.
+
+### Post-quantum security upgrade (Phases 1–6)
+- **Phase 1 — `alpha/pqc.py`:** ML-DSA (FIPS 204, Dilithium) primitives
+  via `pqcrypto`/liboqs — keygen/sign/verify for ML-DSA-44/65/87 plus
+  SLH-DSA hash-based signatures for high-value vaults. Algorithm IDs are
+  versioned (`ALG_*`) so future PQ schemes slot in via soft upgrade.
+- **Phase 2 — hybrid signatures:** `pqc.hybrid_sign/hybrid_verify`
+  produce `secp256k1-ECDSA(64B r||s) || ML-DSA-65(3309B)` — BOTH halves
+  must verify, so an attacker must break ECC *and* lattices
+  simultaneously. New witness program type `alphart1...` / `script_p2pq`
+  spends; `count_witness_sigops` updated for PQ sigops.
+- **Phase 3 — wallet hardening:** seed KDF upgraded to Argon2id
+  (`argon2-cffi` added to requirements); wallet stores `pqkeys` —
+  per-address ML-DSA keypairs encrypted under the same master key.
+  New RPC surface: `new_pq_address`, `pq_addresses`, PQ spend creation.
+- **Phase 4 — validator PQ attestation:** `OP_REGISTER_PQ` OP_RETURN
+  binds an ML-DSA pubkey to a registered validator (journaled `regpq`
+  undo + pos.json persistence). `PQ_VOTE_MARKER` votes carry hybrid
+  secp256k1+ML-DSA-65 signatures over a domain-separated digest;
+  `add_vote` enforces the PQ binding before accepting. Committed votes
+  inside blocks get the same `cvote`/`cfinal` journal treatment.
+- **Phase 5 — PoW quantum margin:** `block.pow_digest()` — blocks with
+  `version >= POW_V2_MIN_VERSION (0x40000000)` use
+  `SHA3-256(SHA256d(header))` as the work hash, so a single-hash
+  cryptanalytic break no longer suffices. `BLOCK_VERSION` is now
+  `0x60000000`; miner, stratum share checks, `getwork`/`submitwork`,
+  and `check_pow` all route through `pow_digest` (version-gated, so all
+  historical blocks still validate). `pow_v2_height` param makes v2
+  mandatory past a height: MAINNET/TESTNET from block 1, PRIVATE at
+  10000 (~4 days headroom from deployment at tip ~8650), REGTEST off.
+- **Phase 6 — security audit pass:** verified existing defenses hold —
+  RPC binds 127.0.0.1 with fail-closed cookie auth (constant-time
+  compare) + `--no-sensitive-rpc` kill switch; P2P caps at 32 MB msgs,
+  200 msg/s + 4 MB/s per peer, strike→ban, 10-out/32-in peer caps,
+  orphan/addr/headers/compact-block assembly limits; mempool 50k-tx
+  feerate eviction; stratum password auth + 300 s auth timeout +
+  submit rate limits. Pool share credit requires a real PoW digest —
+  fake hashrate cannot mint shares.
+
+### Stratum miner stall fix + service hardening
+- **`stratum_miner.py`:** workers now bump `extranonce2` and rebuild the
+  header when a nonce sweep completes on an unchanged job — previously a
+  static job (empty mempool, no new blocks) left miners re-grinding
+  identical hashes forever, silently stalling block production.
+- **`stratum_miner.py`:** `--threads N` children now get distinct
+  `extranonce2` biases (`i * 2^32/N`) so parallel processes never grind
+  duplicate `(coinbase, nonce)` pairs — roughly doubles effective
+  hashrate vs. the old shared-GIL/duplicate-work behaviour.
+- **`stratum_miner.py`:** after submitting a block solution the worker
+  advances past that nonce instead of resubmitting it (was spamming
+  `duplicate block` rejects until the next notify arrived).
+- VPS `alpha-miner.service` (systemd --user) updated to run the fixed
+  miner with `Restart=always` + unbuffered logs at
+  `/home/alphabetin/miner.log`.
+
 ### Mainnet genesis — live, supply 0, mining awaits payout address
 - `alpha-mainnet.service` deployed on VPS: P2P `68.178.163.58:8333`,
   stratum `:8335`, RPC `127.0.0.1:8332` (cookie auth, localhost only).

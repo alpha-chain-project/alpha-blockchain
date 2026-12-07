@@ -18,7 +18,7 @@ Wire format: newline-delimited JSON over TCP.
   mining.notify (server->client) / mining.submit / mining.set_difficulty
 """
 
-import hashlib
+import hashlib  # noqa: F401  (kept for future digest helpers)
 import hmac
 import json
 import os
@@ -44,8 +44,10 @@ SHARE_TARGET_CAP = 1 << 255     # never exceed 2^255 (matches pool cap)
 DIFF1_TARGET = 1 << 224         # stratum difficulty-1 reference
 
 
-def _dsha(b: bytes) -> bytes:
-    return hashlib.sha256(hashlib.sha256(b).digest()).digest()
+def _pow_dsha(b: bytes, version: int) -> bytes:
+    """PoW digest matching block.pow_digest (v1 sha256d / v2 +SHA3-256)."""
+    from .block import pow_digest
+    return pow_digest(b, version)
 
 
 def _load_secret(data_dir: str | None) -> str:
@@ -263,7 +265,8 @@ class StratumSession:
                 version=job["version"], prev_hash=job["prev"], merkle=root,
                 timestamp=int(ntimeh, 16), bits=job["bits"],
                 nonce=int(nonceh, 16))
-            digest = int.from_bytes(_dsha(hdr.serialize()), "little")
+            digest = int.from_bytes(
+                _pow_dsha(hdr.serialize(), job["version"]), "little")
             stale = job["prev"] != self.node.chain.tip.hash
             if digest <= job["block_target"]:
                 # full block solution

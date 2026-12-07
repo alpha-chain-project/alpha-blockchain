@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Alpha Blockchain — Security-First Hybrid PoW + PoS · 21M ALPHA</title>
-<meta name="description" content="Alpha Blockchain — a security-first hybrid Proof-of-Work + Proof-of-Stake ecosystem. Exactly 21,000,000 ALPHA. Mine, validate, build.">
+<title>Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA</title>
+<meta name="description" content="Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.">
 <link rel="canonical" href="/index.html">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
@@ -26,19 +26,20 @@
 <div class="hero wrap">
   <img class="mark" src="assets/logo-mark.svg" alt="Alpha Blockchain logo">
   <h1>Alpha <span class="grad">Blockchain</span></h1>
-  <p class="lede">A security-first hybrid <b>Proof-of-Work + Proof-of-Stake</b> ecosystem.
-     Exactly <b>21,000,000 ALPHA</b> — ever. Independently verifiable mining,
-     accountable validators, and a wallet that keeps your keys yours.</p>
+  <p class="lede">The <b>quantum-ready</b> hybrid <b>Proof-of-Work + Proof-of-Stake</b> ecosystem.
+     Exactly <b>21,000,000 ALPHA</b> — ever. Hybrid classical + post-quantum signatures,
+     double-hash mining, and a wallet hardened for the post-quantum era.</p>
   <div class="cta-row">
     <a class="btn btn-primary" href="wallet.html">Open Wallet</a>
-    <a class="btn btn-ghost" href="explorer.html">Explore Chain</a>
+    <a class="btn btn-ghost" href="explorer.html">Explore Mainnet</a>
     <a class="btn btn-ghost" href="whitepaper.html">Read Whitepaper</a>
   </div>
   <div class="badges">
     <span class="badge done">21M hard cap</span>
-    <span class="badge done">SHA-256d PoW</span>
-    <span class="badge done">PoS finality — mainnet live</span>
-    <span class="badge done">Mainnet live — PoW</span>
+    <span class="badge done">Hybrid secp256k1 + ML-DSA signatures</span>
+    <span class="badge done">PoW-v2: SHA256d + SHA3-256</span>
+    <span class="badge done">Argon2id wallet encryption</span>
+    <span class="badge done">Mainnet live</span>
   </div>
 </div>
 
@@ -59,10 +60,10 @@
     <!-- middle: consensus -->
     <rect x="60" y="68" width="290" height="56" rx="12" fill="#131a26" stroke="#ffb454" stroke-opacity=".5"/>
     <text x="205" y="90" fill="#e8edf7" font-size="12" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700">PoW miners</text>
-    <text x="205" y="107" fill="#8b96ab" font-size="9.5" text-anchor="middle">SHA-256d · produce blocks · earn subsidy+fees</text>
+    <text x="205" y="107" fill="#8b96ab" font-size="9.5" text-anchor="middle">PoW-v2 SHA256d+SHA3-256 · subsidy+fees</text>
     <rect x="370" y="68" width="290" height="56" rx="12" fill="#131a26" stroke="#34e0a1" stroke-opacity=".55"/>
     <text x="515" y="90" fill="#e8edf7" font-size="12" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700">PoS validators</text>
-    <text x="515" y="107" fill="#8b96ab" font-size="9.5" text-anchor="middle">bonded stake · attest · finalize checkpoints</text>
+    <text x="515" y="107" fill="#8b96ab" font-size="9.5" text-anchor="middle">hybrid PQ attestations · 2/3 finality</text>
     <line x1="350" y1="96" x2="368" y2="96" stroke="#5a6478" stroke-width="1.5" marker-end="url(#iarr)"/>
     <text x="359" y="88" fill="#8b96ab" font-size="8.5" text-anchor="middle">finality</text>
     <!-- bottom: base layer -->
@@ -91,42 +92,43 @@
   <p class="sub">Modular products, each independently secured and tested.</p>
   <div class="grid g3">
     <div class="card hover"><span class="icon">◈</span><h3>Alpha Wallet</h3>
-      <p>Self-custody browser wallet. HD seed, AES-256 encryption, PSBT-ready signing. Your keys never leave your device.</p>
+      <p>Self-custody browser wallet. HD seed, PBKDF2 + AES-256-GCM encryption, PSBT-ready signing. Node wallet adds Argon2id + post-quantum keys. Keys never leave your device.</p>
       <a href="wallet.html">Open wallet →</a></div>
     <div class="card hover"><span class="icon">🔍</span><h3>Alpha Explorer</h3>
       <p>Blocks, transactions, addresses and network stats — every claim independently verifiable on-chain.</p>
       <a href="explorer.html">Explore →</a></div>
     <div class="card hover"><span class="icon">⛏</span><h3>Alpha Mining</h3>
-      <p>SHA-256d solo, getwork pools and stratum. Rewards are consensus-defined — no client can over-claim.</p>
+      <p>PoW-v2 solo, getwork pools and stratum. SHA256d+SHA3-256 double hashing — quantum-margin PoW. Rewards are consensus-defined.</p>
       <a href="mining.html">Mining guide →</a></div>
     <div class="card hover"><span class="tag live">Mainnet live</span><span class="icon">🛡</span><h3>Alpha Validators</h3>
-      <p>PoS finality layer: bonded validators, committee attestations, slashing, delegation and checkpoint finality — live on mainnet + testnet.</p>
+      <p>PoS finality layer: bonded validators, hybrid PQ attestations, committee checkpoints, slashing, delegation.</p>
       <a href="validators.html">Validator status →</a></div>
     <div class="card hover"><span class="tag live">Mainnet live</span><span class="icon">⇄</span><h3>Alpha DEX</h3>
-      <p>Order-book exchange + AMM pools with OHLCV market data — live on mainnet + testnet.</p>
+      <p>Order-book exchange + AMM pools with OHLCV market data — live on mainnet.</p>
       <a href="dex.html">DEX roadmap →</a></div>
     <div class="card hover"><span class="icon">⚙</span><h3>Developer Platform</h3>
-      <p>JSON-RPC, REST API, SDK docs and testnet tools for builders.</p>
+      <p>JSON-RPC, REST API, SDK docs and network tools for builders.</p>
       <a href="developers.html">Docs →</a></div>
   </div>
 </div></section>
 
 <section><div class="wrap">
   <h2>Why Alpha</h2>
+  <p class="sub">Built for the post-quantum era — the chains you know were designed before it.</p>
   <div class="grid g2">
-    <div class="card"><h3>Security is the protocol</h3>
+    <div class="card"><h3>Quantum-ready by design</h3>
       <ul>
-        <li>Every full node independently verifies PoW, subsidy, fees and the 21M cap</li>
-        <li>Fixed consensus bugs found in audit — reorg UTXO integrity, coinbase limits</li>
-        <li>Fail-closed RPC auth, encrypted wallet seeds, no plaintext keys by default</li>
-        <li>Threat models per component; adversarial test program before mainnet</li>
+        <li><b>Hybrid signatures</b> — every spend can carry secp256k1 <i>and</i> ML-DSA-65 (NIST FIPS 204); an attacker must break both</li>
+        <li><b>PoW-v2</b> — SHA256d + SHA3-256 double hashing; no single hash function is a single point of failure</li>
+        <li><b>Validator attestations</b> — PQ-signed votes; a quantum computer can't forge finality</li>
+        <li><b>Argon2id wallet KDF</b> — memory-hard seed encryption resists GPU/ASIC cracking</li>
       </ul></div>
-    <div class="card"><h3>Verifiable by design</h3>
+    <div class="card"><h3>vs. the chains you know</h3>
       <ul>
-        <li>Emission schedule is integer-exact — exactly 21,000,000 ALPHA, zero dust</li>
-        <li>Hybrid PoW mining + PoS finality live on mainnet</li>
-        <li>Bitcoin-derived UTXO model with SegWit/Taproot script support</li>
-        <li>Open source, public repo, mainnet live — exactly 21,000,000 ALPHA cap</li>
+        <li><b>vs Bitcoin:</b> same UTXO security model + PQ signatures + PoS finality + faster 120s blocks — Bitcoin has none of these</li>
+        <li><b>vs Ethereum:</b> account-free UTXO simplicity, no smart-contract attack surface, CPU-mineable launch, quantum migration already in code</li>
+        <li><b>vs Binance/CEX:</b> self-custody keys, no custodian, consensus-enforced 21M cap — verify everything on-chain</li>
+        <li><b>Honest caveat:</b> PQ signatures are implemented and tested; <b>mainnet is live</b> on the post-quantum codebase — the external audit program continues in parallel</li>
       </ul></div>
   </div>
 </div></section>

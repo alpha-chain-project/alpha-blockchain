@@ -2036,6 +2036,38 @@ class RPCMethods:
         return {"txid": tx.txid_hex(), "pubkey": pub.hex(),
                 "address": address}
 
+    def posregisterpq(self, address: str | None = None):
+        """Bind an ML-DSA-65 key to a registered validator (OP_REGISTER_PQ).
+
+        Generates a fresh PQ keypair in the wallet (or reuses nothing —
+        each call binds a NEW key; call again to rotate). The validator
+        pubkey must already be registered (posregister) and the tx must
+        confirm before PQ attestations are accepted.
+        """
+        if not self.node.pos.enabled:
+            raise RPCError(RPC_INVALID_PARAMS, "pos not enabled on this network")
+        if address is None:
+            _, address = self._funded_address()
+            if address is None:
+                raise RPCError(RPC_WALLET_INSUFFICIENT_FUNDS,
+                               "wallet has no spendable outputs")
+        key = self.node.wallet._key_for_address(address)
+        if key is None:
+            raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                           "address not in wallet")
+        pub = crypto.serialize_pubkey(key.pubkey_point, True)
+        if self.node.pos.validators.get(pub) is None:
+            raise RPCError(RPC_INVALID_PARAMS,
+                           "pubkey not registered — run posregister first")
+        pqpk, _pqsk = self.node.wallet.new_pq_key()
+        payload = _pos.encode_register_pq(pub, pqpk)
+        tx = self.node.wallet.create_token_op_tx(
+            self.node.chain, payload, address, address)
+        self.node.submit_tx(tx)
+        return {"txid": tx.txid_hex(), "pubkey": pub.hex(),
+                "pq_pubkey": pqpk.hex(), "address": address,
+                "note": "PQ binding active after 1 confirmation"}
+
     def posvote(self, height, blockhash: str, address: str):
         """Sign and submit a checkpoint attestation with a wallet key.
         `address` must control the registered validator pubkey."""
@@ -2051,10 +2083,28 @@ class RPCMethods:
         except Exception:
             raise RPCError(RPC_INVALID_PARAMS, "bad blockhash")
         pub = crypto.serialize_pubkey(key.pubkey_point, True)
-        if pos.validators.get(pub) is None:
+        v = pos.validators.get(pub)
+        if v is None:
             raise RPCError(RPC_INVALID_PARAMS,
                            "pubkey not registered — run posregister first")
-        raw = _pos.make_vote(key.priv, self.node.params, int(height), bh)
+        if getattr(self.node.params, "pos_require_pq", False):
+            # PQ-only network: the validator must have bound an ML-DSA key
+            # (posregisterpq) and this wallet must hold its secret.
+            vpq = (v.get("pq") or {}).get("pk")
+            if vpq is None:
+                raise RPCError(RPC_INVALID_PARAMS,
+                               "validator has no PQ key bound — "
+                               "run posregisterpq first")
+            rec = next((r for r in self.node.wallet._active_pq()
+                        if r["pubkey"] == vpq), None)
+            if rec is None:
+                raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
+                               "PQ secret key not in this wallet")
+            raw = _pos.make_vote_pq(key.priv, rec["sk"], vpq,
+                                    self.node.params, int(height), bh)
+        else:
+            raw = _pos.make_vote(key.priv, self.node.params,
+                                 int(height), bh)
         res = pos.add_vote(raw)
         if res.get("accepted"):
             self.node.broadcast_peers("posvote", raw)
@@ -2333,8 +2383,8 @@ class RPCMethods:
         stale = (block.header.prev_hash != self.node.chain.tip.hash)
         target = block.header.target()
         tb = target.to_bytes(32, "big")
-        import hashlib as _hl
-        sh = _hl.sha256
+        from .block import pow_digest as _pow_digest
+        version = block.header.version
         hdr = bytearray(block.header.serialize())
         pool_tb = None
         if entry.get("pool_target"):
@@ -2344,7 +2394,7 @@ class RPCMethods:
         for n in nonces:
             n = int(n) & 0xFFFFFFFF
             hdr[76:80] = n.to_bytes(4, "little")
-            digest = sh(sh(bytes(hdr)).digest()).digest()[::-1]
+            digest = _pow_digest(bytes(hdr), version)[::-1]
             if digest <= tb:
                 block_nonce = n          # block solutions bypass share dedup
                 break

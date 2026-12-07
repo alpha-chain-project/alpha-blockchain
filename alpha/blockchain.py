@@ -516,6 +516,13 @@ class Blockchain:
         if not block.header.check_pow(self.params.pow_limit_bits):
             raise ChainError("insufficient proof of work")
 
+        # PoW-v2 mandate: past the activation height only SHA3-margined
+        # blocks (version >= POW_V2_MIN_VERSION) are consensus-valid.
+        if (self.params.pow_v2_height
+                and height >= self.params.pow_v2_height
+                and block.header.version < constants.POW_V2_MIN_VERSION):
+            raise ChainError("block version too old (PoW v2 required)")
+
         required_bits = self.next_work_required(parent)
         if block.header.bits != required_bits:
             raise ChainError("incorrect difficulty bits")

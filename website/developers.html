@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Developers — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, testnet tools and node software.">
+<meta name="description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software.">
 <link rel="canonical" href="/developers.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Developers — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, testnet tools and node software.">
+<meta property="og:description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software.">
 <meta property="og:image" content="/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Developers — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, testnet tools and node software."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -39,14 +39,13 @@ and wallet integration resources.</p>
     <p>BIP32/39 HD keys, WIF, bech32/legacy addresses, PSBT — usable from the
     web wallet code or your own integration. Trust Wallet readiness docs planned.</p></div>
   <div class="card"><span class="icon">🧪</span><h3>Networks</h3>
-    <p><b>Mainnet:</b> P2P <code>68.178.163.58:8333</code>, stratum <code>:8335</code>,
-    RPC <code>127.0.0.1:8332</code>.<br>
-    <b>Testnet:</b> P2P <code>68.178.163.58:20333</code>, stratum <code>:20335</code>,
-    faucet at <a href="wallet.html">wallet.html</a>.</p></div>
+    <p><b>Testnet (live):</b> P2P <code>68.178.163.58:18333</code>, stratum
+    <code>:18335</code>, RPC <code>127.0.0.1:18332</code> (localhost only).<br>
+    <b>Mainnet:</b> pre-launch — ports <code>:8333</code>/<code>:8335</code>/<code>:8332</code> reserved.</p></div>
 </div>
 <div class="note blue"><b>Build status:</b> core node, RPC, REST API and all
-product modules are live on mainnet (PoW + PoS finality) + testnet. Packaged
-SDK releases follow the release program.</div>
+product modules are live on <b>mainnet</b> (PoW-v2 + PoS + PQ
+signatures). Mainnet launch follows the audit program.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script>nav('dev');footer();</script>

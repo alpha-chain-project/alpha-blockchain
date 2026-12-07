@@ -19,13 +19,27 @@
 <section><div class="wrap">
 <h2>News &amp; announcements</h2>
 <div class="card" style="max-width:760px">
-  <h3>Alpha mainnet is live <span class="pill ok">launched</span></h3>
+  <h3>Alpha mainnet is live — post-quantum genesis <span class="pill ok">launched</span></h3>
   <p style="color:var(--ink-faint);font-size:13px">Network update</p>
-  <p>Alpha Blockchain mainnet launched with hybrid consensus: SHA-256d PoW
-  mining (exactly 21,000,000 ALPHA hard cap) plus PoS finality — bonded
-  validators, checkpoint attestations and 2/3 quorum. Web wallet, explorer,
-  mining tools and the DEX are live. External audit coverage and further
-ecosystem modules continue — see the <a href="roadmap.html">roadmap</a>.</p>
+  <p>Alpha Blockchain <b>mainnet launched from genesis</b> on the
+  post-quantum codebase: hybrid secp256k1 + ML-DSA-65 signatures (NIST
+  FIPS 204), PoW-v2 double hashing (SHA256d + SHA3-256) mandatory from
+  block 1, PQ-mandatory validator attestations, and Argon2id/PBKDF2-hardened
+  wallets. Exactly 21,000,000 ALPHA hard cap. P2P <code>:8333</code>,
+  stratum <code>:8335</code>, explorer at this site. The external audit
+  program continues post-launch — see the <a href="roadmap.html">roadmap</a>
+  and <a href="security.html">security</a>.</p>
+</div>
+<div class="card" style="max-width:760px;margin-top:14px">
+  <h3>Alpha public testnet is live — post-quantum edition <span class="pill ok">launched</span></h3>
+  <p style="color:var(--ink-faint);font-size:13px">Network update</p>
+  <p>Alpha Blockchain public testnet relaunched from genesis on the
+  <b>post-quantum codebase</b>: hybrid secp256k1 + ML-DSA-65 signatures (NIST
+  FIPS 204), PoW-v2 double hashing (SHA256d + SHA3-256), PQ-signed validator
+  attestations, and Argon2id/PBKDF2-hardened wallets. Exactly 21,000,000 ALPHA
+  hard cap unchanged. P2P <code>:18333</code>, stratum <code>:18335</code>,
+  explorer at this site. Mainnet launch follows the external audit program —
+  see the <a href="roadmap.html">roadmap</a> and <a href="security.html">security</a>.</p>
 </div>
 <div class="note">Announcements are published as milestones actually ship.
 We do not announce features before they are implemented and tested.</div>

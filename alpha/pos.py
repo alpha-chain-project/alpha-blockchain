@@ -86,6 +86,7 @@ OP_VOTES = 0x03      # committed attestations carried inside a block
 OP_CLAIM = 0x04      # validator reward claim (on-chain payout)
 OP_ROTATE = 0x05     # validator key rotation (old key signs)
 OP_CLAIMD = 0x06     # delegator reward claim (on-chain payout)
+OP_REGISTER_PQ = 0x07  # bind an ML-DSA pubkey to a registered validator
 # No unregister op: exiting = unstake (bond drops below min_bond and the
 # validator becomes ineligible automatically). Slashing is permanent.
 
@@ -139,6 +140,116 @@ def encode_register(pubkey: bytes) -> bytes:
     return MAGIC + bytes([VERSION, OP_REGISTER]) + pubkey
 
 
+# ---------------------------------------------------------------------------
+# post-quantum validator binding (OP_REGISTER_PQ) + hybrid attestations
+# ---------------------------------------------------------------------------
+# A validator keeps its secp256k1 identity (registry, bond, rewards,
+# committee) and binds ONE ML-DSA key via OP_REGISTER_PQ. Hybrid
+# attestations then carry BOTH signatures — a quantum attacker must
+# break secp256k1 AND ML-DSA to forge a vote.
+#
+# OP_REGISTER_PQ payload:
+#   "POS" | ver | op | secp_pub(33) | alg_id(1) | pq_pk
+#
+# PQ attestation v2 (hybrid only — PQ-only validator identity is a
+# documented follow-up):
+#   0x00 | alg_id(0x20) | secp_pub(33) | pq_pk | height u32 LE |
+#   blockhash(32) | hybrid_sig(3373 = ecdsa_compact 64 || mldsa 3309)
+PQ_VOTE_MARKER = 0x00
+VOTE_PQ_DOMAIN = b"ALPHA-POS-VOTE-PQ-v1\x00"
+
+
+def encode_register_pq(pubkey: bytes, pq_pk: bytes,
+                       alg: int = 0x02) -> bytes:
+    return (MAGIC + bytes([VERSION, OP_REGISTER_PQ]) + pubkey
+            + bytes([alg]) + pq_pk)
+
+
+def parse_register_pq(arg: bytes):
+    """-> (secp_pub, alg_id, pq_pk) or None."""
+    if len(arg) < 34:
+        return None
+    pub, alg, pq_pk = arg[:33], arg[33], arg[34:]
+    try:
+        crypto.parse_pubkey(pub)
+    except ValueError:
+        return None
+    if alg not in (0x01, 0x02, 0x03) or len(pq_pk) == 0:
+        return None
+    return pub, alg, pq_pk
+
+
+def find_pos_register_pq(tx) -> list:
+    """All OP_REGISTER_PQ bindings carried by this tx."""
+    out = []
+    for txo in tx.vout:
+        typ, _ = _script.solver(txo.script_pubkey)
+        if typ != _script.TX_NULL_DATA:
+            continue
+        ops = _script.script_ops(txo.script_pubkey)
+        if len(ops) != 2 or ops[1].data is None:
+            continue
+        p = parse_payload(ops[1].data)
+        if p is not None and p[0] == OP_REGISTER_PQ:
+            out.append(parse_register_pq(p[1]))
+    return out
+
+
+def vote_pq_digest(params, height: int, block_hash: bytes) -> bytes:
+    return sha256d(VOTE_PQ_DOMAIN
+                   + struct.pack("<I", params.network_magic)
+                   + struct.pack("<I", height)
+                   + block_hash)
+
+
+def make_vote_pq(secp_priv: int, pq_sk: bytes, pq_pk: bytes,
+                 params, height: int, block_hash: bytes) -> bytes:
+    """Hybrid attestation: secp256k1 ECDSA + ML-DSA-65 over the PQ digest."""
+    from . import pqc
+    pub = crypto.serialize_pubkey(crypto.pubkey_from_privkey(secp_priv),
+                                  True)
+    digest = vote_pq_digest(params, height, block_hash)
+    sig = pqc.hybrid_sign(secp_priv, pq_sk, digest)
+    return (bytes([PQ_VOTE_MARKER, 0x20]) + pub + pq_pk
+            + struct.pack("<I", height) + block_hash + sig)
+
+
+def parse_vote_pq(raw: bytes):
+    """-> (secp_pub, pq_pk, height, block_hash, sig) or None."""
+    from . import pqc
+    if len(raw) < 2 or raw[0] != PQ_VOTE_MARKER:
+        return None
+    alg = raw[1]
+    if alg != 0x20:                      # hybrid ML-DSA-65 only (v1)
+        return None
+    pklen = pqc.ML_DSA_65_PK_LEN
+    need = 2 + 33 + pklen + 4 + 32 + pqc.HYBRID_SIG_LEN
+    if len(raw) != need:
+        return None
+    off = 2
+    pub, pq_pk = raw[off:off + 33], raw[off + 33:off + 33 + pklen]
+    off += 33 + pklen
+    height = struct.unpack("<I", raw[off:off + 4])[0]
+    bh = raw[off + 4:off + 36]
+    sig = raw[off + 36:]
+    try:
+        crypto.parse_pubkey(pub)
+    except ValueError:
+        return None
+    return pub, pq_pk, height, bh, sig
+
+
+def verify_vote_pq(params, raw: bytes) -> bool:
+    """Crypto-only check (registry binding is enforced by PosDB)."""
+    p = parse_vote_pq(raw)
+    if p is None:
+        return False
+    pub, pq_pk, height, bh, sig = p
+    from . import pqc
+    return pqc.hybrid_verify(pub, pq_pk,
+                             vote_pq_digest(params, height, bh), sig)
+
+
 MAX_COMMITTED_VOTES = 64          # per OP_RETURN payload
 MAX_VOTE_PAYLOAD_BYTES = 1 << 20  # sanity cap (block weight limits anyway)
 
@@ -160,6 +271,8 @@ def parse_payload(data: bytes):
     if op == OP_ROTATE and len(data) >= 5 + 66 + 1:
         # old_pub(33) | new_pub(33) | siglen u8 | sig DER — sig length
         # is variable; parse_rotate enforces exact structure.
+        return op, data[5:]
+    if op == OP_REGISTER_PQ and len(data) >= 5 + 33 + 1 + 256:
         return op, data[5:]
     return None
 
@@ -542,6 +655,10 @@ class PosDB:
                                      "registered": v["registered"],
                                      "slashed": v["slashed"],
                                      "rotated_to": v.get("rotated_to"),
+                                     "pq_alg": (v.get("pq") or {}).get("alg"),
+                                     "pq_pk": (hash_to_hex(
+                                         v["pq"]["pk"])
+                                         if v.get("pq") else None),
                                      "bond_pkh": (v.get("bond_pkh").hex()
                                                   if v.get("bond_pkh")
                                                   else None)}
@@ -582,7 +699,10 @@ class PosDB:
                     "slashed": bool(v["slashed"]),
                     "rotated_to": v.get("rotated_to"),
                     "bond_pkh": (bytes.fromhex(v["bond_pkh"])
-                                 if v.get("bond_pkh") else None)}
+                                 if v.get("bond_pkh") else None),
+                    **({"pq": {"alg": v["pq_alg"],
+                               "pk": bytes.fromhex(v["pq_pk"])[::-1]}}
+                       if v.get("pq_pk") else {})}
             for h, bh in data.get("finalized", {}).items():
                 self.finalized[int(h)] = bytes.fromhex(bh)[::-1]
             self.slash_events = data.get("slash_events", [])
@@ -649,13 +769,31 @@ class PosDB:
                             "pkh": pkh, "active": True,
                             "registered": height, "slashed": False}
                         j.append(("reg", arg, prev))
+            # PQ key bindings (OP_REGISTER_PQ): attach an ML-DSA pubkey to
+            # an already-registered validator; enables hybrid votes.
+            for rp in find_pos_register_pq(tx):
+                if rp is None:
+                    continue
+                rpub, ralg, rpqpk = rp
+                v = self.validators.get(rpub)
+                if v is not None and not v.get("slashed"):
+                    prev_pq = v.get("pq")
+                    v["pq"] = {"alg": ralg, "pk": rpqpk}
+                    j.append(("regpq", rpub, prev_pq))
             # committed attestations (POSV OP_RETURN) — votes carried
             # inside this block, processed with full add_vote validation
             for raw_vote in find_pos_votes(tx):
-                pv = parse_vote(raw_vote)
+                if raw_vote[:1] == bytes([PQ_VOTE_MARKER]):
+                    pv = parse_vote_pq(raw_vote)
+                    # pq vote: (pub, pq_pk, height, blockhash, sig)
+                    vpub, vheight, vbh = (pv[0], pv[2], pv[3]) \
+                        if pv is not None else (None, 0, None)
+                else:
+                    pv = parse_vote(raw_vote)
+                    vpub, vheight, vbh = (pv[0], pv[1], pv[2]) \
+                        if pv is not None else (None, 0, None)
                 if pv is None:
                     continue
-                vpub, vheight, vbh = pv[0], pv[1], pv[2]
                 was_final = vheight in self.finalized
                 res = self.add_vote(raw_vote)
                 if res.get("accepted"):
@@ -757,6 +895,14 @@ class PosDB:
                     self.validators.pop(pub, None)
                 else:
                     self.validators[pub] = prev
+            elif op == "regpq":
+                pub, prev_pq = rest
+                v = self.validators.get(pub)
+                if v is not None:
+                    if prev_pq is None:
+                        v.pop("pq", None)
+                    else:
+                        v["pq"] = prev_pq
             elif op == "cvote":
                 # attestation committed in the disconnected block is void
                 h, bh, pub = rest
@@ -947,13 +1093,29 @@ class PosDB:
         """Validate + record an attestation. Returns a result dict."""
         if not self.enabled or not self.interval:
             return {"accepted": False, "reason": "pos disabled"}
-        p = parse_vote(raw)
-        if p is None:
-            return {"accepted": False, "reason": "malformed vote"}
-        pub, height, bh, sig = p
-        if not crypto.ecdsa_verify(vote_digest(self.params, height, bh),
-                                   sig, pub):
-            return {"accepted": False, "reason": "bad signature"}
+        pq_mode = raw[:1] == bytes([PQ_VOTE_MARKER])
+        if not pq_mode and getattr(self.params, "pos_require_pq", False):
+            return {"accepted": False,
+                    "reason": "PQ attestation required on this network"}
+        if pq_mode:
+            pv = parse_vote_pq(raw)
+            if pv is None or not verify_vote_pq(self.params, raw):
+                return {"accepted": False,
+                        "reason": "malformed/bad PQ vote"}
+            pub, pq_pk, height, bh, sig = pv
+            v = self.validators.get(pub)
+            bound = v is not None and v.get("pq", {}).get("pk") == pq_pk
+            if not bound:
+                return {"accepted": False,
+                        "reason": "PQ key not bound to validator"}
+        else:
+            p = parse_vote(raw)
+            if p is None:
+                return {"accepted": False, "reason": "malformed vote"}
+            pub, height, bh, sig = p
+            if not crypto.ecdsa_verify(
+                    vote_digest(self.params, height, bh), sig, pub):
+                return {"accepted": False, "reason": "bad signature"}
         if height % self.interval != 0 or height == 0:
             return {"accepted": False, "reason": "not a checkpoint height"}
         tip = self.chain.height

@@ -188,3 +188,23 @@ def derive_key_iv(passphrase: bytes, salt: bytes, rounds: int = 25000):
     for _ in range(rounds - 1):
         d = hashlib.sha512(d).digest()
     return d[:32], d[32:48]
+
+
+# Argon2id parameters for wallet encryption (KDF v2). Memory-hard so
+# GPU/ASIC passphrase attacks cost real RAM per guess, unlike the
+# iterated-SHA512 KDF above.
+ARGON2_TIME_COST = 3
+ARGON2_MEMORY_COST = 65536      # KiB (64 MiB)
+ARGON2_PARALLELISM = 4
+
+
+def derive_key_iv_argon2(passphrase: bytes, salt: bytes,
+                         time_cost: int = ARGON2_TIME_COST,
+                         memory_cost: int = ARGON2_MEMORY_COST,
+                         parallelism: int = ARGON2_PARALLELISM):
+    """Argon2id KDF -> (32-byte key, 16-byte iv). Requires argon2-cffi."""
+    from argon2.low_level import Type, hash_secret_raw
+    d = hash_secret_raw(passphrase, salt, time_cost=time_cost,
+                        memory_cost=memory_cost, parallelism=parallelism,
+                        hash_len=48, type=Type.ID)
+    return d[:32], d[32:48]

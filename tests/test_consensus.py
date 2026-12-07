@@ -43,11 +43,14 @@ class _RPCNode:
 
 
 def _nonce_for(work):
+    from alpha.block import pow_digest
     prefix = bytes.fromhex(work["data"])
+    version = struct.unpack("<i", prefix[:4])[0]
     target = int(work["target"], 16)
     for n in range(1_000_000):
-        if int.from_bytes(sha256d(prefix + struct.pack("<I", n)),
-                          "little") <= target:
+        if int.from_bytes(
+                pow_digest(prefix + struct.pack("<I", n), version),
+                "little") <= target:
             return n
     raise AssertionError("no valid nonce found")
 

@@ -19,6 +19,7 @@ import threading
 import time
 from hashlib import sha256
 
+from alpha.block import pow_digest
 from alpha.transaction import Transaction
 from alpha.utils import compact_to_target
 
@@ -29,11 +30,12 @@ def dsha(b: bytes) -> bytes:
 
 class StratumMiner:
     def __init__(self, host, port, address, threads, password="",
-                 pool=False):
+                 pool=False, eno2_bias=0):
         self.host, self.port, self.address = host, port, address
         self.password = password
         self.pool = pool
         self.nthreads = threads
+        self.eno2_bias = eno2_bias      # per-process extranonce2 offset
         self.sock = None
         self.job = None              # latest notify
         self.eno2 = 0
@@ -117,11 +119,13 @@ class StratumMiner:
                 print("share rejected:", msg.get("error"))
 
     # -- mining -----------------------------------------------------------
-    def _header_prefix(self, job):
+    def _header_prefix(self, job, eno2=None):
         """First 76 bytes of the block header for this job."""
+        if eno2 is None:
+            eno2 = job["eno2"]
         cb = Transaction.deserialize(
             bytes.fromhex(job["coinb1"]) +
-            job["eno2"].to_bytes(4, "big") +
+            eno2.to_bytes(4, "big") +
             bytes.fromhex(job["coinb2"]))
         # merkle root: coinbase txid + branch (coinbase is always leftmost)
         root = cb.txid()
@@ -152,6 +156,7 @@ class StratumMiner:
         share_target = None
         prefix = None
         jid = None
+        eno2 = 0
         n = tid
         while not self.stop.is_set():
             with self.lock:
@@ -161,7 +166,8 @@ class StratumMiner:
                 continue
             if job["id"] != jid:
                 jid = job["id"]
-                prefix = self._header_prefix(job)
+                eno2 = (job["eno2"] + self.eno2_bias) & 0xFFFFFFFF
+                prefix = self._header_prefix(job, eno2)
                 target = compact_to_target(job["bits"])
                 n = tid
             share_target = self._share_target()
@@ -171,28 +177,42 @@ class StratumMiner:
                 buf[77] = (n >> 8) & 0xFF
                 buf[78] = (n >> 16) & 0xFF
                 buf[79] = (n >> 24) & 0xFF
-                dv = int.from_bytes(dsha(bytes(buf)), "little")
+                dv = int.from_bytes(
+                    pow_digest(bytes(buf), job["version"]), "little")
                 if dv <= target:
-                    self._submit(jid, n)
+                    self._submit(jid, eno2, n)
+                    n += self.nthreads   # skip past the found nonce
                     break
                 if share_target is not None and dv <= share_target:
-                    self._submit(jid, n)
+                    self._submit(jid, eno2, n)
                     self.shares_found += 1
                     if self.shares_found % 50 == 0:
                         print(f"shares: {self.shares_found}")
                 n += self.nthreads
+            if n >= 0x100000000:
+                # nonce space exhausted — bump extranonce2 for fresh work
+                # instead of re-grinding identical hashes forever
+                with self.lock:
+                    job = self.job
+                if job is not None and job["id"] == jid:
+                    eno2 = (eno2 + 1) & 0xFFFFFFFF
+                    prefix = self._header_prefix(job, eno2)
+                else:
+                    jid = None
+                n = tid
             # nonce space done for this job — wait for next notify
             time.sleep(0.05)
 
-    def _submit(self, jid, nonce):
+    def _submit(self, jid, eno2, nonce):
         with self.lock:
             job = self.job
             if job is None or job["id"] != jid:
                 return
-            eno2 = job["eno2"].to_bytes(4, "big").hex()
             ntime = "%08x" % job["ntime"]
         self._send({"id": None, "method": "mining.submit",
-                    "params": ["w0", jid, eno2, ntime, "%08x" % nonce]})
+                    "params": ["w0", jid,
+                               eno2.to_bytes(4, "big").hex(),
+                               ntime, "%08x" % nonce]})
 
     def run(self):
         self.connect()
@@ -229,8 +249,35 @@ def main():
     a = ap.parse_args()
     if not a.password:
         print("warning: no stratum password — server may reject authorize")
-    StratumMiner(a.host, a.port, a.address, a.threads, a.password,
-                 pool=a.pool).run()
+    if a.threads > 1:
+        # threads share the GIL — CPU-bound grinding needs one process
+        # per core. Each child runs its own stratum session + worker.
+        import multiprocessing as mp
+        # each child gets a distinct extranonce2 bias so workers never
+        # grind identical (coinbase, nonce) pairs
+        step = 0x100000000 // a.threads
+        procs = [mp.Process(
+            target=_miner_process,
+            args=(a.host, a.port, a.address, a.password, a.pool,
+                  i * step),
+            daemon=True) for i in range(a.threads)]
+        for p in procs:
+            p.start()
+        try:
+            while any(p.is_alive() for p in procs):
+                time.sleep(1)
+        except KeyboardInterrupt:
+            pass
+        for p in procs:
+            p.terminate()
+    else:
+        StratumMiner(a.host, a.port, a.address, 1, a.password,
+                     pool=a.pool).run()
+
+
+def _miner_process(host, port, address, password, pool, bias=0):
+    StratumMiner(host, port, address, 1, password, pool=pool,
+                 eno2_bias=bias).run()
 
 
 if __name__ == "__main__":

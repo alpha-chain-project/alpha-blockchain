@@ -67,7 +67,8 @@ back off and retry; limits are per-IP and per-route.</p></div>
 <p class="sub" style="margin-top:12px">Address formats: <code>alpha1…</code> mainnet,
 <code>alphat1…</code> testnet, <code>alphart1…</code> regtest. Legacy
 <code>alphaq…</code> P2PKH and <code>alpha1…</code> bech32-style segwit/taproot
-outputs are all supported.</p>
+outputs are all supported. Post-quantum (ML-DSA) spends use witness program
+v1 outputs — see the <a href="whitepaper.html">whitepaper §3a</a>.</p>
 
 <h3 style="margin-top:32px">Mining</h3>
 <div class="card tablecard"><table>
@@ -129,8 +130,8 @@ the node's <code>.cookie</code> file in its datadir. Example:</p>
 <div class="card"><pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">curl -u __cookie__ http://127.0.0.1:18443/ \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"getblockchaininfo","params":[]}'</pre>
-<p style="margin-top:10px">Or use the CLI: <code>python alpha_cli.py --chain main
---rpcport 18443 --datadir ./data-mainnet &lt;method&gt; [args…]</code></p></div>
+<p style="margin-top:10px">Or use the CLI: <code>python alpha_cli.py --chain test
+--rpcport 18332 --datadir ./data-testnet &lt;method&gt; [args…]</code></p></div>
 
 <h3 style="margin-top:32px">RPC method groups</h3>
 <div class="card tablecard"><table>

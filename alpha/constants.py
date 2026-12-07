@@ -80,7 +80,10 @@ COINBASE_PREV_VOUT = 0xFFFFFFFF
 
 # Version-bits / tx versions
 TX_VERSION = 2
-BLOCK_VERSION = 0x20000000           # versionbits top, like modern Bitcoin
+BLOCK_VERSION = 0x60000000           # 0x20000000 versionbits-top +
+                                     # 0x40000000 PoW-v2 (SHA3 margin) flag
+POW_V2_MIN_VERSION = 0x40000000      # blocks with version >= this use
+                                     # sha3_256(sha256d(header)) as PoW hash
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +142,13 @@ class ChainParams:
                                     # otherwise simulated blocks ratchet
                                     # difficulty up 4x per interval and
                                     # long test chains become unmineable
+    pow_v2_height: int = 0            # height at which PoW-v2 (version >=
+                                    # POW_V2_MIN_VERSION) becomes mandatory;
+                                    # 0 = never mandatory (v1 stays valid)
+    pos_require_pq: bool = False      # reject classical (ECDSA-only)
+                                    # attestations — validators MUST bind
+                                    # an ML-DSA key via OP_REGISTER_PQ and
+                                    # vote with hybrid signatures
 
     @property
     def pow_interval(self) -> int:
@@ -186,6 +196,9 @@ MAINNET = ChainParams(
     pos_unbonding_delay=100,
     pos_delegator_share_bps=8000,       # 80% of delegated-weight rewards
                                         # to delegators, 20% operator fee
+    pow_v2_height=1,                    # PoW-v2 mandatory from block 1
+                                        # (fresh chain — no legacy blocks)
+    pos_require_pq=True,                # mainnet: PQ attestations only
 )
 
 # ---------------------------------------------------------------------------
@@ -219,6 +232,9 @@ PRIVATE = ChainParams(
     pos_finality_window=10000,
     pos_unbonding_delay=100,
     pos_delegator_share_bps=8000,
+    pow_v2_height=10000,                # ~4 days of headroom past the
+                                        # PoW-v2 code deployment point
+                                        # (tip was ~8650 at upgrade time)
 )
 
 # ---------------------------------------------------------------------------
@@ -256,11 +272,12 @@ REGTEST = ChainParams(
 )
 
 # ---------------------------------------------------------------------------
-# TESTNET -- Bitcoin-compatible testnet economics
-# ---------------------------------------------------------------------------
+# TESTNET -- mirrors MAINNET launch params; CPU-friendly PoW limit so
+# community miners see ~2 min blocks (0x1D00FFFF would pin diff at 1.0
+# and give ~45+ min blocks on 2-core CPU — unusable for public testing)
 TESTNET = ChainParams(
     name="test",
-    pow_limit_bits=0x1D00FFFF,
+    pow_limit_bits=0x1E0FFFFF,
     pow_target_spacing=ALPHA_POW_TARGET_SPACING,
     pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,
     halving_interval=ALPHA_HALVING_INTERVAL,
@@ -286,6 +303,8 @@ TESTNET = ChainParams(
     validator_pool_spk=bytes.fromhex(
         "76a9143537200797b77e65c588e3645f562b51dad9ab4788ac"),
     pos_delegator_share_bps=8000,
+    pow_v2_height=1,                    # fresh chain — PoW-v2 from block 1
+    pos_require_pq=True,                # testnet mirrors mainnet: PQ only
 )
 
 NETWORKS = {"main": MAINNET, "test": TESTNET, "regtest": REGTEST,

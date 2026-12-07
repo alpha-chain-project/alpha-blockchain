@@ -177,6 +177,7 @@ STANDARD_SCRIPT_FLAGS = (
 )
 
 MAX_SCRIPT_ELEMENT_SIZE = 520
+PQ_SIGOPS_COST = 8           # flat sigop charge per witness-v2 PQ input
 MAX_OPS_PER_SCRIPT = 201
 MAX_STACK_SIZE = 1000
 MAX_PUBKEYS_PER_MULTISIG = 20
@@ -186,6 +187,7 @@ SIGVERSION_BASE = 0
 SIGVERSION_WITNESS_V0 = 1
 SIGVERSION_TAPROOT = 2
 SIGVERSION_TAPSCRIPT = 3
+SIGVERSION_WITNESS_V2 = 4          # PQ (ML-DSA / hybrid) witness program
 
 OP_CHECKSIGADD = 0xBA   # BIP342 tapscript multisig opcode
 
@@ -322,6 +324,25 @@ def script_p2wpkh(pubkey_hash: bytes) -> bytes:
 
 def script_p2wsh(script_hash: bytes) -> bytes:
     return bytes([OP_0]) + push_data(script_hash)
+
+
+def script_p2pq(pq_pk: bytes, secp_pubkey: bytes | None = None) -> bytes:
+    """Witness-v2 post-quantum output (OP_2 <32B commitment>).
+
+    The commitment hides the keys: witprog = sha256d("ALPHAPQ1" || alg ||
+    keys). Keys are revealed in the witness and re-committed at spend
+    time. Pass ``secp_pubkey`` (33B compressed) to require a HYBRID
+    secp256k1+ML-DSA spend; omit it for a pure ML-DSA spend.
+    """
+    from . import pqc
+    if secp_pubkey is not None:
+        alg = pqc.HYBRID_SECP256K1_MLDSA65
+        keys = bytes(secp_pubkey) + pq_pk
+    else:
+        alg = pqc.ALG_ML_DSA_65
+        keys = pq_pk
+    prog = sha256d(b"ALPHAPQ1" + bytes([alg]) + keys)
+    return bytes([OP_2]) + push_data(prog)
 
 
 def script_multisig(m: int, pubkeys) -> bytes:
@@ -509,6 +530,11 @@ def count_witness_sigops(script_pubkey: bytes, script_sig: bytes, witness) -> in
         else:
             return 0
     ver, prog = wp
+    if ver == 2 and len(prog) == 32:
+        # PQ spends carry ~3.4KB signatures but no legacy sigops —
+        # charge a flat cost so blocks can't be packed with
+        # signature-validation-heavy inputs for free.
+        return PQ_SIGOPS_COST
     if ver != 0:
         return 0
     if len(prog) == 20:  # P2WPKH: one sigop
@@ -1132,8 +1158,54 @@ def eval_witness_program(witver: int, witprog: bytes, witness: list,
             eval_script(list(args), tapscript, ctx)
             return
         raise ScriptError("bad taproot witness")
+    if witver == 2 and len(witprog) == 32:
+        _eval_pq_program(witprog, witness, ctx)
+        return
     # Unknown witness version: succeeds (anyone-can-spend) per BIP141.
     return
+
+
+_PQ_TAG = b"ALPHAPQ1"
+_PQ_ALG_PARAMS = {0x01: "44", 0x02: "65", 0x03: "87"}
+
+
+def _eval_pq_program(witprog: bytes, witness: list,
+                     ctx: ScriptContext) -> None:
+    """Witness v2 PQ spend: witness = [sig, keys_blob].
+
+    keys_blob is either a bare ML-DSA public key (PQ-only) or
+    secp256k1_pubkey(33) || ML-DSA_pubkey (hybrid). The scriptPubKey
+    commits to sha256d("ALPHAPQ1" || alg_id || keys_blob).
+    """
+    if len(witness) != 2:
+        raise ScriptError("PQ witness must be [sig, keys]")
+    sig, keys = witness
+    from . import pqc
+    alg = None
+    for cand in (pqc.HYBRID_SECP256K1_MLDSA65, pqc.ALG_ML_DSA_65,
+                 pqc.ALG_ML_DSA_44, pqc.ALG_ML_DSA_87):
+        if sha256d(_PQ_TAG + bytes([cand]) + keys) == witprog:
+            alg = cand
+            break
+    if alg is None:
+        raise ScriptError("PQ key commitment mismatch")
+    prevouts = getattr(ctx, "all_prevouts", None)
+    if prevouts is None:
+        raise ScriptError("PQ eval needs all_prevouts")
+    sighash = ctx.tx.signature_hash_v1(
+        ctx.n_in, prevouts["amounts"], prevouts["spks"], SIGHASH_ALL)
+    if alg == pqc.HYBRID_SECP256K1_MLDSA65:
+        if len(keys) != 33 + pqc.ML_DSA_65_PK_LEN or \
+                len(sig) != pqc.HYBRID_SIG_LEN:
+            raise ScriptError("bad hybrid PQ witness shape")
+        if not pqc.hybrid_verify(keys[:33], keys[33:], sighash, sig):
+            raise ScriptError("hybrid PQ signature failed")
+        return
+    param = _PQ_ALG_PARAMS.get(alg)
+    if param is None:
+        raise ScriptError("unsupported PQ algorithm")
+    if not pqc.pq_verify(keys, sighash, sig, param=param):
+        raise ScriptError("PQ signature failed")
 
 
 def verify_script(script_sig: bytes, script_pubkey: bytes, tx, n_in: int,

@@ -18,9 +18,29 @@
 <body><nav></nav><main>
 <section><div class="wrap">
 <h2>Mining ALPHA — complete guide</h2>
-<p class="sub">SHA-256d proof-of-work. Rewards are defined by consensus — your software
+<p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
 can never claim more than the protocol allows. CPU-only PoW; every miner below is a
 small Python script, no compile step.</p>
+
+<div class="card" style="margin:18px 0;border-color:rgba(94,230,255,.35)">
+<h3 style="margin-top:0">What do you want to do?</h3>
+<div class="grid g3" style="gap:12px">
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:var(--accent-1)">⛏ I want to mine</b>
+    <p style="font-size:13px;margin:6px 0 8px">CPU mining — solo or pooled. You need the node software + a payout address.</p>
+    <a class="btn btn-primary btn-sm" href="#method-a">Start mining ↓</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:var(--accent-2)">🖥 I want to run a node</b>
+    <p style="font-size:13px;margin:6px 0 8px">Help secure &amp; verify the network. No mining required — just stay online.</p>
+    <a class="btn btn-ghost btn-sm" href="downloads.html">Downloads →</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:#34e0a1">✓ I want to validate</b>
+    <p style="font-size:13px;margin:6px 0 8px">Stake ≥100 ALPHA, bond it, sign checkpoints — earn staking rewards.</p>
+    <a class="btn btn-ghost btn-sm" href="validators.html">Validator guide →</a>
+  </div>
+</div></div>
 
 <h3 style="margin-top:26px">Step 0 — Get the software</h3>
 <p>Everything is in the public repo — no binaries to trust, you run the audited Python source:</p>
@@ -34,17 +54,20 @@ cd alpha-blockchain
 <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/stratum_miner.py">stratum_miner.py</a> (stratum) ·
 <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha_cli.py">alpha_cli.py</a> (RPC wallet commands)</p>
 
-<h3 style="margin-top:26px">Step 1 — Run a node</h3>
+<h3 style="margin-top:26px" id="run-a-node">Step 1 — Run a node</h3>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (local, trivial difficulty — for learning/testing)
 python alphad.py --chain regtest --datadir data-regtest --rpcport 18499 --port 18444 --stratum --strataport 18435
 
-# mainnet (public network — connect to seeds or the VPS node)
+# testnet (public network — connect to the VPS node or seeds)
+python alphad.py --chain test --datadir data-testnet
+
+# mainnet (public network — live)
 python alphad.py --chain main --datadir data-mainnet</pre>
 <table style="margin-top:12px">
 <tr><th>Network</th><th>P2P port</th><th>RPC port</th><th>Stratum port</th><th>Status</th></tr>
 <tr><td>regtest (yours)</td><td class="mono-s">18444</td><td class="mono-s">18443 (yours: 18499)</td><td class="mono-s">8335 (yours: 18435)</td><td><span class="pill ok">local</span></td></tr>
-<tr><td>testnet (VPS)</td><td class="mono-s">68.178.163.58:20333</td><td class="mono-s">127.0.0.1:20332</td><td class="mono-s">68.178.163.58:20335</td><td><span class="pill info">public</span></td></tr>
-<tr><td>mainnet</td><td class="mono-s">8333</td><td class="mono-s">8332</td><td class="mono-s">8335</td><td><span class="pill ok">live</span></td></tr>
+<tr><td>testnet (VPS)</td><td class="mono-s">68.178.163.58:18333</td><td class="mono-s">127.0.0.1:18332</td><td class="mono-s">68.178.163.58:18335</td><td><span class="pill warn">paused</span></td></tr>
+<tr><td>mainnet (VPS)</td><td class="mono-s">68.178.163.58:8333</td><td class="mono-s">127.0.0.1:8332</td><td class="mono-s">68.178.163.58:8335</td><td><span class="pill ok">live</span></td></tr>
 </table>
 <p style="font-size:13.5px;color:var(--ink-dim)">RPC is localhost-only with cookie auth — miners on your own machine
 just need the <code>datadir/.cookie</code> file. For remote stratum mining, only the stratum
@@ -56,7 +79,7 @@ TCP port is exposed.</p>
 <code>alphart1…</code> (regtest), <code>alphat1…</code> (testnet), <code>alpha1…</code> (mainnet).</p>
 
 <h3 style="margin-top:26px">How a mined block flows</h3>
-<svg viewBox="0 0 720 150" style="width:100%;max-width:720px;display:block;margin:14px auto" role="img" aria-label="Mining flow: miner requests work, grinds SHA-256d, submits, node verifies and pays reward">
+<svg viewBox="0 0 720 150" style="width:100%;max-width:720px;display:block;margin:14px auto" role="img" aria-label="Mining flow: miner requests work, grinds PoW-v2, submits, node verifies and pays reward">
   <defs>
     <marker id="marr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#5a6478"/>
@@ -65,7 +88,7 @@ TCP port is exposed.</p>
   <g font-family="Space Grotesk,sans-serif">
     <rect x="15" y="45" width="130" height="56" rx="10" fill="#131a26" stroke="#5ee6ff" stroke-opacity=".5"/>
     <text x="80" y="68" fill="#e8edf7" font-size="12" text-anchor="middle" font-weight="700">Miner</text>
-    <text x="80" y="85" fill="#8b96ab" font-size="9.5" text-anchor="middle">SHA-256d grind</text>
+    <text x="80" y="85" fill="#8b96ab" font-size="9.5" text-anchor="middle">PoW-v2 grind</text>
 
     <rect x="185" y="45" width="130" height="56" rx="10" fill="#131a26" stroke="#7c6cff" stroke-opacity=".55"/>
     <text x="250" y="68" fill="#e8edf7" font-size="12" text-anchor="middle" font-weight="700">Node / stratum</text>
@@ -94,7 +117,21 @@ TCP port is exposed.</p>
   <text x="335" y="122" fill="#ff5d6c" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">reject: bad PoW / over-claim / stale</text>
 </svg>
 
-<h3 style="margin-top:26px">Method A — Solo mining (recommended to start)</h3>
+<div class="card" style="margin:18px 0;border-color:rgba(52,224,161,.4)">
+<h3 style="margin-top:0">⚡ Easiest way — Miner bundle (no commands)</h3>
+<p style="font-size:14px;margin:6px 0">Download <b>one zip</b> — it contains the node,
+the miner and a launcher that asks only for your address:
+<strong>extract → double-click <code>START-MINING.bat</code> (Windows) or
+<code>START-MINING.sh</code> (Linux) → paste your <code>alpha1…</code> address → mining starts.</strong>
+Node + miner windows stay open; that's it.</p>
+<p style="margin:8px 0"><a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows bundle</a>
+<a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux bundle</a>
+<a class="btn btn-ghost btn-sm" href="downloads.html">all downloads →</a></p>
+<p style="font-size:12.5px;color:var(--ink-faint);margin:0">Prefer full control?
+The command-line methods below do the exact same thing — pick whichever you like.</p>
+</div>
+
+<h3 style="margin-top:26px" id="method-a">Method A — Solo mining (recommended to start)</h3>
 <p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a>
 grinds nonces through your node's RPC and pays <b>100% of subsidy + fees</b> to your address:</p>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (your local node on :18499)
@@ -103,7 +140,10 @@ python mine_alpha.py --rpcport 18499 --datadir data-regtest --address alphart1�
 # testnet via the public stratum is Method C — for a local testnet node:
 python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
 
-# mainnet (local node, default rpc :8332):
+# testnet (local node, default rpc :18332):
+python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
+
+# mainnet (live — local node, default rpc :8332):
 python mine_alpha.py --address alpha1…</pre>
 <p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = auto, ~75% of cores so
 your PC stays responsive), <code>--maxtries N</code> nonces per round, <code>--timeout N</code>
@@ -130,16 +170,20 @@ python alphad.py --chain regtest --stratum --strataport 18435 ...
 python stratum_miner.py --host 127.0.0.1 --port 18435 --address alphart1… --threads 8
 
 #    POOL mode (shares earn pro-rata rewards):
-python stratum_miner.py --host 68.178.163.58 --port 20335 --address alphat1… --pool --threads 8
+python stratum_miner.py --host 68.178.163.58 --port 18335 --address alphat1… --pool --threads 8
 
-# mainnet stratum (solo — block wins pay your alpha1… address 100%):
-python stratum_miner.py --host 68.178.163.58 --port 8335 --address alpha1… --threads 8</pre>
+# testnet stratum (solo — block wins pay your alphat1… address 100%):
+python stratum_miner.py --host 68.178.163.58 --port 18335 --address alphat1… --threads 8</pre>
 <p><b>Pool mode:</b> authorize as <code>&lt;address&gt;@pool</code> — the server pushes
 <code>mining.set_difficulty</code> as vardiff retunes your share target (~1 share / 5s per session,
-adjusted every 30s). Set a stratum password via <code>ALPHA_STRATUM_PASSWORD</code> env var if
-the node requires one.</p>
-<p><b>Public testnet stratum:</b> <code>68.178.163.58:20335</code> — point any stratum miner at it
-with your <code>alphat1…</code> address. No RPC access needed.</p>
+adjusted every 30s). The public testnet stratum requires the shared secret from
+<code>stratum.secret</code> in the node datadir (or <code>ALPHA_STRATUM_SECRET</code> env var).</p>
+<p><b>Public mainnet stratum:</b> <code>68.178.163.58:8335</code> — same protocol, access is
+credential-gated (request the stratum secret from the team/community channels). For
+permissionless solo mining today, run your own node and use Method A — that needs no
+credentials at all.</p>
+<p><b>Public testnet stratum (paused):</b> <code>68.178.163.58:18335</code> — testnet is
+currently offline while mainnet is the focus; it will return for testing.</p>
 
 <h3 style="margin-top:26px">Method D — Browser mining (zero install)</h3>
 <div class="card" id="browser-miner">
@@ -196,10 +240,11 @@ CPU cores (browser miner defaults to 4 threads, adjustable 1–8/all). Mining is
 CPU-only proof-of-work — more threads = more hashes/sec linearly until you
 saturate cores. Leave headroom if you use the machine for other work; on a
 dedicated box you can use all cores. GPU mining is not used — the PoW is
-SHA-256d, same class as early Bitcoin CPU mining.</div>
-<div class="note"><b>Mainnet is live</b> — PoW mining plus PoS finality are both
-active. Mine on mainnet today via solo, getwork or stratum; regtest/testnet
-remain available for testing. Coins on test networks have no value.</div>
+SHA-256d (v1 blocks) / SHA3-256(SHA256d) (v2 blocks), same class as early
+Bitcoin CPU mining with an added quantum margin.</div>
+<div class="note"><b>Mainnet is live</b> — PoW-v2 mining from genesis; PoS finality and
+post-quantum signatures are consensus rules on mainnet. The external
+audit program continues post-launch. Testnet coins have no value.</div>
 </div></section>
 </main>
 <script src="assets/site.js"></script><script src="js/miner.js"></script><script>
