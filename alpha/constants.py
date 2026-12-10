@@ -161,6 +161,13 @@ class ChainParams:
     # a live chain — keeps historical blocks valid.
     pow_legacy_until_height: int = 0
     pow_legacy_spacing: int = 0
+    # permanent record of pow_limit_bits changes: ((from_height, bits),
+    # ...). The effective limit for a block at height h is the bits of
+    # the latest entry with from_height <= h, else pow_limit_bits.
+    # Entries must NEVER be removed — blocks mined under an easier limit
+    # would fail validation if the limit were raised back. To end a
+    # fast-difficulty era, append a new entry restoring the old bits.
+    pow_limit_schedule: tuple = ()
 
     @property
     def pow_interval(self) -> int:
@@ -187,9 +194,14 @@ MAINNET = ChainParams(
                                     # ALPHA_POW_TARGET_SPACING (120) after
                                     # target supply is reached
     pow_resets=((5276, 24),          # historical: work ÷24 (target ×24)
-                (5733, 3)),          # upcoming: work ÷3 (target ×3) so
-                                    # 1 s blocks start immediately, not
-                                    # after ~2 slow retarget intervals
+                (5733, 3),            # historical: work ÷3 (target ×3, hit
+                                    # pow_limit floor)
+                (6200, 4)),           # upcoming: work ÷4 with raised
+                                    # pow_limit (see schedule below) ->
+                                    # ~1 s blocks
+    pow_limit_schedule=((6200, 0x1E3FFFFC),),  # ~4x easier limit from
+                                    # height 6200; PERMANENT record —
+                                    # revert era appends old bits again
     pow_legacy_until_height=5274,     # blocks <5274 were mined under the
     pow_legacy_spacing=120,           # 120 s retarget rule — keep them valid
     pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 86400 blocks (~24 h at 1 s)

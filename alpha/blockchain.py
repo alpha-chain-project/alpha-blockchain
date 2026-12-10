@@ -257,9 +257,20 @@ class Blockchain:
         return self._supply
 
     # -- difficulty ---------------------------------------------------------------
+    def _pow_limit_at(self, height: int) -> int:
+        """Effective pow_limit_bits for a block at `height` — permanent
+        schedule so blocks mined under a temporary easier limit keep
+        validating after the limit is restored."""
+        bits = self.params.pow_limit_bits
+        for h, b in getattr(self.params, "pow_limit_schedule", ()):
+            if h <= height:
+                bits = b
+        return bits
+
     def next_work_required(self, prev: BlockIndexEntry) -> int:
         """Bitcoin's GetNextWorkRequired retarget rule."""
         height = prev.height + 1
+        limit_bits = self._pow_limit_at(height)
         # one-time planned difficulty resets (e.g. block-time changes):
         # at each configured height the next block's required work is
         # divided by the factor — i.e. the target is MULTIPLIED (a
@@ -270,7 +281,7 @@ class Blockchain:
             if rheight == height and rdiv > 1:
                 new_target = (compact_to_target(prev.header.bits)
                               * rdiv)
-                limit = compact_to_target(self.params.pow_limit_bits)
+                limit = compact_to_target(limit_bits)
                 if new_target > limit:
                     new_target = limit
                 return utils.target_to_compact(new_target)
@@ -288,14 +299,14 @@ class Blockchain:
         for _ in range(interval - 1):
             first = first.parent
             if first is None:
-                return self.params.pow_limit_bits
+                return limit_bits
 
         target_timespan = self.params.pow_target_timespan
         actual = prev.header.timestamp - first.header.timestamp
         actual = max(target_timespan // 4, min(actual, target_timespan * 4))
 
         new_target = compact_to_target(prev.header.bits) * actual // target_timespan
-        limit = compact_to_target(self.params.pow_limit_bits)
+        limit = compact_to_target(limit_bits)
         if new_target > limit:
             new_target = limit
         return utils.target_to_compact(new_target)
@@ -532,7 +543,7 @@ class Blockchain:
 
         height = parent.height + 1
         # PoW: skip check only for the hardcoded genesis (never reaches here)
-        if not block.header.check_pow(self.params.pow_limit_bits):
+        if not block.header.check_pow(self._pow_limit_at(height)):
             raise ChainError("insufficient proof of work")
 
         # PoW-v2 mandate: past the activation height only SHA3-margined

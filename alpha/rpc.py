@@ -2418,10 +2418,10 @@ class RPCMethods:
         if stale:
             out["error"] = "stale block template"
             return out
-        if not block.header.check_pow(self.node.params.pow_limit_bits):
+        height = self.node.chain.height + 1
+        if not block.header.check_pow(self.node.chain._pow_limit_at(height)):
             raise RPCError(RPC_INVALID_PARAMS,
                            "nonce does not meet target")
-        height = self.node.chain.height + 1
         subsidy_sats = self.node.chain.subsidy(height)
         reward_sats = block.txs[0].total_output_value()
         self.node.submit_block(block)
