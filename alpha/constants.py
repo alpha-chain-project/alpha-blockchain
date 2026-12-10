@@ -149,6 +149,18 @@ class ChainParams:
                                     # attestations — validators MUST bind
                                     # an ML-DSA key via OP_REGISTER_PQ and
                                     # vote with hybrid signatures
+    # one-time difficulty reset: at pow_reset_height the next block's
+    # required work is divided by pow_reset_div — i.e. the target is
+    # MULTIPLIED by pow_reset_div, clamped to pow_limit_bits (used for
+    # planned block-time changes; 0/1 = disabled). Applies exactly once.
+    pow_reset_height: int = 0
+    pow_reset_div: int = 1
+    # heights BELOW pow_legacy_until_height validate retargets with
+    # pow_legacy_spacing (the rule they were mined under); heights at or
+    # above it use pow_target_spacing. Needed when block time changes on
+    # a live chain — keeps historical blocks valid.
+    pow_legacy_until_height: int = 0
+    pow_legacy_spacing: int = 0
 
     @property
     def pow_interval(self) -> int:
@@ -170,8 +182,17 @@ MAINNET = ChainParams(
     pow_limit_bits=0x1E0FFFFF,                       # CPU-friendly launch diff
                                                    # (~2^20 avg hashes; Bitcoin's
                                                    # own pow limit is 0x1D00FFFF)
-    pow_target_spacing=ALPHA_POW_TARGET_SPACING,     # 120 seconds
-    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 720 blocks
+    pow_target_spacing=5,             # TEMPORARY: 5 s blocks to accelerate
+                                    # early issuance; revert to
+                                    # ALPHA_POW_TARGET_SPACING (120) after
+                                    # target supply is reached
+    pow_reset_height=5276,            # one-time diff reset (work ÷24, i.e.
+    pow_reset_div=24,                 # target ×24) so 5 s blocks start
+                                    # immediately, not after ~2 slow
+                                    # retarget intervals
+    pow_legacy_until_height=5274,     # blocks <5274 were mined under the
+    pow_legacy_spacing=120,           # 120 s retarget rule — keep them valid
+    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 17280 blocks (~24 h at 5 s)
     halving_interval=ALPHA_HALVING_INTERVAL,         # 1,051,200 blocks
     initial_subsidy=ALPHA_INITIAL_SUBSIDY,           # 10 ALPHA
     last_issuance_height=ALPHA_LAST_ISSUANCE_HEIGHT, # exact 21M cap

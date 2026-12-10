@@ -260,7 +260,23 @@ class Blockchain:
     def next_work_required(self, prev: BlockIndexEntry) -> int:
         """Bitcoin's GetNextWorkRequired retarget rule."""
         height = prev.height + 1
-        interval = self.params.pow_interval
+        # one-time planned difficulty reset (e.g. block-time change):
+        # divides required work exactly once at the configured height
+        # (target is multiplied — a smaller target would mean MORE work)
+        if (getattr(self.params, "pow_reset_height", 0) == height
+                and getattr(self.params, "pow_reset_div", 1) > 1):
+            new_target = (compact_to_target(prev.header.bits)
+                          * self.params.pow_reset_div)
+            limit = compact_to_target(self.params.pow_limit_bits)
+            if new_target > limit:
+                new_target = limit
+            return utils.target_to_compact(new_target)
+        spacing = self.params.pow_target_spacing
+        if (getattr(self.params, "pow_legacy_until_height", 0)
+                and height < self.params.pow_legacy_until_height):
+            spacing = (getattr(self.params, "pow_legacy_spacing", 0)
+                       or spacing)
+        interval = self.params.pow_target_timespan // spacing
         if (self.params.pow_no_retargeting
                 or height % interval != 0):
             return prev.header.bits
