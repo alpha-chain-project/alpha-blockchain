@@ -260,17 +260,20 @@ class Blockchain:
     def next_work_required(self, prev: BlockIndexEntry) -> int:
         """Bitcoin's GetNextWorkRequired retarget rule."""
         height = prev.height + 1
-        # one-time planned difficulty reset (e.g. block-time change):
-        # divides required work exactly once at the configured height
-        # (target is multiplied — a smaller target would mean MORE work)
-        if (getattr(self.params, "pow_reset_height", 0) == height
-                and getattr(self.params, "pow_reset_div", 1) > 1):
-            new_target = (compact_to_target(prev.header.bits)
-                          * self.params.pow_reset_div)
-            limit = compact_to_target(self.params.pow_limit_bits)
-            if new_target > limit:
-                new_target = limit
-            return utils.target_to_compact(new_target)
+        # one-time planned difficulty resets (e.g. block-time changes):
+        # at each configured height the next block's required work is
+        # divided by the factor — i.e. the target is MULTIPLIED (a
+        # smaller target would mean MORE work), clamped to pow_limit_bits.
+        # Historical resets must stay listed forever so old blocks keep
+        # validating; add new entries for future planned changes.
+        for rheight, rdiv in getattr(self.params, "pow_resets", ()):
+            if rheight == height and rdiv > 1:
+                new_target = (compact_to_target(prev.header.bits)
+                              * rdiv)
+                limit = compact_to_target(self.params.pow_limit_bits)
+                if new_target > limit:
+                    new_target = limit
+                return utils.target_to_compact(new_target)
         spacing = self.params.pow_target_spacing
         if (getattr(self.params, "pow_legacy_until_height", 0)
                 and height < self.params.pow_legacy_until_height):
