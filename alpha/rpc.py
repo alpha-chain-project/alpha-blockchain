@@ -270,14 +270,17 @@ class RPCMethods:
 
     # -- mempool ------------------------------------------------------------
     def getrawmempool(self):
-        return [hash_to_hex(t) for t in self.node.mempool.txs]
+        with self.node.mempool.lock:
+            txs = list(self.node.mempool.txs)
+        return [hash_to_hex(t) for t in txs]
 
     def getmempoolinfo(self):
+        with self.node.mempool.lock:
+            entries = list(self.node.mempool.txs.values())
         return {
-            "size": len(self.node.mempool),
-            "bytes": sum(e.tx.total_size()
-                         for e in self.node.mempool.txs.values()),
-            "usage": len(self.node.mempool),
+            "size": len(entries),
+            "bytes": sum(e.tx.total_size() for e in entries),
+            "usage": len(entries),
             "mempoolminfee": 0.00001,
         }
 
@@ -1810,7 +1813,12 @@ class RPCMethods:
             return {"success": False}
         unspents = []
         total = 0
-        for (txid, n), c in self.node.chain.utxo.items():
+        # hold the chain lock while iterating — at ~1s block times a
+        # connect can mutate self.utxo mid-scan ("dictionary changed
+        # size during iteration")
+        with self.node.chain.lock:
+            items = list(self.node.chain.utxo.items())
+        for (txid, n), c in items:
             unspents.append({
                 "txid": hash_to_hex(txid), "vout": n,
                 "amount": coins(c.txout.value),

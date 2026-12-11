@@ -253,7 +253,9 @@ class Blockchain:
         """Sum of all UTXO values — O(1) via incremental tracking
         (falls back to a full scan after an assumeutxo snapshot load)."""
         if self._supply is None:
-            return sum(utxo.txout.value for utxo in self.utxo.values())
+            with self.lock:
+                return sum(utxo.txout.value
+                           for utxo in self.utxo.values())
         return self._supply
 
     # -- difficulty ---------------------------------------------------------------
@@ -369,13 +371,14 @@ class Blockchain:
     def dump_utxo_snapshot(self) -> bytes:
         """Serialize the whole UTXO set + tip hash (like dumptxoutset)."""
         from .utils import ser_compact_size
-        out = self.tip.hash + ser_compact_size(len(self.utxo))
-        for (txid, n), coin in self.utxo.items():
-            out += (txid + struct.pack("<I", n)
-                    + coin.txout.serialize()
-                    + struct.pack("<i", coin.height)
-                    + bytes([1 if coin.is_coinbase else 0])
-                    + struct.pack("<I", coin.mtp))
+        with self.lock:
+            out = self.tip.hash + ser_compact_size(len(self.utxo))
+            for (txid, n), coin in self.utxo.items():
+                out += (txid + struct.pack("<I", n)
+                        + coin.txout.serialize()
+                        + struct.pack("<i", coin.height)
+                        + bytes([1 if coin.is_coinbase else 0])
+                        + struct.pack("<I", coin.mtp))
         return out
 
     def load_utxo_snapshot(self, data: bytes):
