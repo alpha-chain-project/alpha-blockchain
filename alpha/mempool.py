@@ -193,14 +193,24 @@ class Mempool:
 
     def _check_rbf(self, new_tx: Transaction, conflicts: set) -> int:
         """Basic BIP125: conflicts must signal RBF. Returns their total fee."""
+        # BIP125: every directly conflicting tx must signal. The fee
+        # hurdle includes those txs AND descendants that replacement
+        # evicts — otherwise a 2-sat tx can knock out a parent plus a
+        # high-fee child.
         old_fee = 0
+        replaced = set()
         for txid in conflicts:
             entry = self.txs.get(txid)
             if entry is None:
                 raise MempoolError("conflict with unknown mempool tx")
             if not any(i.signals_rbf() for i in entry.tx.vin):
                 raise MempoolError("conflicting tx does not signal RBF")
-            old_fee += entry.fee
+            replaced.add(txid)
+            replaced |= self._descendants_of(txid)
+        for txid in replaced:
+            entry = self.txs.get(txid)
+            if entry is not None:
+                old_fee += entry.fee
         return old_fee
 
     def ancestors_of(self, txid: bytes) -> set:

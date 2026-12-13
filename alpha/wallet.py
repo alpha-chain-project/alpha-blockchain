@@ -8,6 +8,7 @@ Supports the same key/address machinery as Bitcoin:
 """
 
 import base64
+import hashlib
 import json
 import os
 from dataclasses import dataclass
@@ -32,6 +33,28 @@ MESSAGE_PREFIX = b"Alpha Signed Message:\n"
 def _iv_for(pubkey: bytes) -> bytes:
     """Per-key AES IV, like Bitcoin's use of the pubkey hash."""
     return hash160(pubkey)[:16]
+
+
+def _seal(secret: bytes) -> bytes:
+    """Append a SHA-256 tag so AES-CBC decryption can detect a wrong key.
+
+    CBC has no authentication. Without this tag an encrypted wallet that
+    holds no secp256k1 key (empty, or PQ-only) accepts every passphrase
+    and then encrypts new keys under garbage.
+    """
+    return secret + hashlib.sha256(secret).digest()
+
+
+def _open_master(blob: bytes) -> bytes:
+    """Recover a 32-byte master key. New wallets carry a checksum;
+    32-byte blobs are the pre-checksum format and are returned as-is
+    (callers still check them against a pubkey)."""
+    if (len(blob) == 64
+            and hashlib.sha256(blob[:32]).digest() == blob[32:]):
+        return blob[:32]
+    if len(blob) == 32:
+        return blob
+    raise ValueError("bad passphrase")
 
 
 def _p2tr_program_from_pubkey(pub: bytes) -> bytes:
@@ -292,7 +315,7 @@ class Wallet:
         self._salt = secrets.token_bytes(16 if self._kdf >= 2 else 8)
         kek, iv = self._derive(passphrase)
         master = secrets.token_bytes(32)
-        self._mkey = aes.cbc_encrypt(master, kek, iv)
+        self._mkey = aes.cbc_encrypt(_seal(master), kek, iv)
         enc_keys = []
         for k in self.keys:
             ivk = _iv_for(k.pubkey)
@@ -327,7 +350,7 @@ class Wallet:
             raise ValueError("wallet is not encrypted")
         kek, iv = self._derive(passphrase)
         try:
-            master = aes.cbc_decrypt(self._mkey, kek, iv)
+            master = _open_master(aes.cbc_decrypt(self._mkey, kek, iv))
             keys = []
             for e in self.encrypted_keys:
                 priv = int.from_bytes(
@@ -368,13 +391,13 @@ class Wallet:
         else:
             # verify the old passphrase even while unlocked
             kek, iv = self._derive(old)
-            if aes.cbc_decrypt(self._mkey, kek, iv) != self._master:
+            if _open_master(aes.cbc_decrypt(self._mkey, kek, iv)) != self._master:
                 raise ValueError("bad passphrase")
         import secrets
         keep_kdf = self._kdf
         self._salt = secrets.token_bytes(16 if keep_kdf >= 2 else 8)
         kek, iv = self._derive(new)
-        self._mkey = aes.cbc_encrypt(self._master, kek, iv)
+        self._mkey = aes.cbc_encrypt(_seal(self._master), kek, iv)
         self.save()
 
     # -- keys / addresses -----------------------------------------------------

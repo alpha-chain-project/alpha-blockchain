@@ -1,33 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Explorer — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain explorer: blocks, transactions, addresses, mempool and network stats.">
-<link rel="canonical" href="/explorer.html">
+<link rel="canonical" href="https://alphacoin.network/explorer.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Explorer — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain explorer: blocks, transactions, addresses, mempool and network stats.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Explorer — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain explorer: blocks, transactions, addresses, mempool and network stats."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/explorer.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Explorer — Alpha Blockchain", "url": "https://alphacoin.network/explorer.html", "description": "Alpha Blockchain explorer: blocks, transactions, addresses, mempool and network stats.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Explorer</h2>
-<p class="sub">Live chain data from the node API.</p>
+<h1>Explorer</h1>
+<p class="sub">Search a block hash, a transaction id, or an <code>alpha1</code> address. The numbers come from the node. A wallet balance you see here is on-chain, not the encrypted key.</p>
 <div class="expl-head">
   <input class="field" id="q" placeholder="Block hash / txid / address" spellcheck="false">
   <button class="btn btn-primary" onclick="doSearch()">Search</button>
 </div>
 <div class="stats" id="netstats" style="margin-bottom:24px"></div>
 <div id="detail"></div>
-<h3 style="margin:28px 0 12px">Latest blocks</h3>
+<h3 style="margin:16px 0 8px">Latest blocks</h3>
 <div class="card tablecard"><table id="blocks"><tbody></tbody></table></div>
-<h3 style="margin:28px 0 12px">Latest transactions</h3>
+<h3 style="margin:16px 0 8px">Latest transactions</h3>
 <div class="card" id="txs"><div class="txrow">loading…</div></div>
 </div></section>
 </main>

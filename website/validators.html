@@ -1,27 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Validators &amp; Staking — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet.">
-<link rel="canonical" href="/validators.html">
+<link rel="canonical" href="https://alphacoin.network/validators.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Validators &amp; Staking — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Validators &amp; Staking — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/validators.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Validators &amp; Staking — Alpha Blockchain", "url": "https://alphacoin.network/validators.html", "description": "Alpha Blockchain PoS finality layer: bonded validators, checkpoint attestations, 2/3 quorum finality, equivocation slashing. Live on mainnet.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Validators &amp; staking</h2>
+<h1>Validators &amp; staking</h1>
 <p class="sub"><span class="pill ok">LIVE ON MAINNET</span> <span class="pill info">post-quantum attestations required</span></p>
-<p class="sub">Alpha is hybrid: PoW produces blocks, bonded validators attest to
-checkpoints, and a finalized checkpoint cannot be reverted by an ordinary
-PoW reorganization.</p>
+<p class="sub">Miners produce blocks. A validator locks 100 ALPHA on their own node and signs checkpoints so a finalized block cannot be quietly replaced. The website wallet is not the validator. The key lives in the node folder on the computer that runs the node.</p>
+<div class="steps">
+  <div class="step"><b>1 · Node</b><span>Download the validator bundle. Run START-NODE and leave that window open. Do not click inside it.</span></div>
+  <div class="step"><b>2 · Address</b><span>Run VALIDATOR-SETUP. It shows an address whose key is already in data-mainnet\wallet.json.</span></div>
+  <div class="step"><b>3 · Coins</b><span>Send at least 105 ALPHA to that address. Coins in another wallet are invisible until you transfer them.</span></div>
+  <div class="step"><b>4 · Bond</b><span>After 100 confirmations the wizard bonds 100 ALPHA and binds the post-quantum key. The lock is 1000 blocks.</span></div>
+  <div class="step"><b>5 · Backup</b><span>Copy wallet.json. Run dumpprivkey once and store it offline. There is no separate seed unless you created one.</span></div>
+  <div class="step"><b>6 · Unstake</b><span>After the unlock height, on the same PC: alpha_cli poswithdraw "YOUR_ADDRESS" --chain main --datadir data-mainnet</span></div>
+</div>
+<p class="sub"><a class="btn btn-primary btn-sm" href="downloads.html">Download the validator bundle</a></p>
 
 <!-- live network status -->
 <div class="card" style="margin:18px 0"><h3 style="margin-top:0">Network status — live</h3>
@@ -94,7 +104,7 @@ PoW reorganization.</p>
       <li>Vote window: recent checkpoints only (replay-safe per network)</li>
     </ul></div>
 </div>
-<h3 style="margin-top:32px">Become a validator — full walkthrough</h3>
+<h3 style="margin-top:16px">Become a validator — full walkthrough</h3>
 <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">Requirements — read first</h3>
 <ul style="margin:0;padding-left:20px;line-height:1.9">
   <li><b>ALPHA:</b> ≥ 100 ALPHA to bond — <b>no maximum</b>; bond 100 or 10,000 with the same rules</li>
@@ -251,7 +261,7 @@ full written guide:
   <li><b>Missed votes:</b> going offline just means missed rewards — no penalty beyond lost share</li>
 </ul></div>
 
-<h3 style="margin-top:32px" id="delegate">Don't want to validate? Delegate your stake</h3>
+<h3 style="margin-top:16px" id="delegate">Don't want to validate? Delegate your stake</h3>
 <p class="sub" style="margin-top:8px">You can earn staking rewards <b>without running a
 validator or voting</b> — bond your ALPHA to someone else's validator. Your stake boosts
 their voting weight, and you keep <b>80% of the rewards</b> attributable to your delegated
@@ -300,7 +310,7 @@ shorter/longer unlock per bond.</p></div>
   <li><b>Shared slash risk:</b> if your validator equivocates (double-signs a checkpoint), <b>delegated bonds are seized too</b> — you share the operator's misbehavior risk. Pick established validators</li>
   <li><b>Operator commission:</b> they keep 20% of the rewards your stake generates — that's the fee for their uptime and infrastructure</li>
   <li><b>Unbonding delay:</b> your ALPHA is locked until the unlock height — choose it wisely (1000 blocks ≈ 33 hours at the 120s target)</li>
-  <li><b>Rewards need the pool:</b> validator rewards are paid from the pool share (5% subsidy + 20% fees) — that split activates once the pool payout address is configured as a consensus parameter on mainnet. Until then blocks pay 100% to miners and no pool rewards accrue — validating now builds your record and position for when rewards switch on</li>
+  <li><b>Rewards need the pool:</b> the pool address is <code>1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf</code>. Blocks before height <b>210240</b> still pay the miner 100%. From that height the coinbase pays 5% of subsidy and 20% of fees into the pool, and a vote on the checkpoint earns a pro-rata share.</li>
 </ul></div>
 
 <p class="sub" style="margin-top:8px"><b>Mobile / no-node?</b> Two ways:
@@ -315,7 +325,7 @@ old laptop). You never vote as a delegator, so uptime barely matters.</p>
 <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/VALIDATOR_SETUP.md">full guide</a>
 has every command with expected output, and
 <a href="community.html">community channels</a> are where validators help each other.</p>
-<h3 style="margin-top:32px">Where each action happens</h3>
+<h3 style="margin-top:16px">Where each action happens</h3>
 <div class="card tablecard"><table>
   <tr><th>You want to…</th><th>Do this</th><th>Guide</th></tr>
   <tr><td>Get ALPHA to bond</td><td>Mine blocks or receive a transfer</td><td><a href="mining.html">mining.html</a> · <a href="wallet.html">wallet.html</a></td></tr>
@@ -331,7 +341,7 @@ has every command with expected output, and
   <tr><td>Report a bug / get help</td><td>Community channels</td><td><a href="community.html">community.html</a></td></tr>
 </table></div>
 
-<h3 style="margin-top:32px">RPC</h3>
+<h3 style="margin-top:16px">RPC</h3>
 <div class="card tablecard"><table>
   <tr><th>Method</th><th>Purpose</th></tr>
   <tr><td class="mono-s">posregister</td><td>Register validator pubkey on-chain</td></tr>
@@ -345,9 +355,10 @@ has every command with expected output, and
 </table></div>
 <div class="note"><b>Honest limitations:</b> instant bond seizure is not possible
 under bare-CLTV bonds (seizure takes effect at unlock height); pool payouts are
-P2PKH-co-signed (no covenant script yet); the reward split activates once the
-validator pool payout address is configured on mainnet. PoS finality itself is
-enabled on mainnet — external audit coverage of the PoS path is ongoing. The
+P2PKH-co-signed (no covenant script yet). The pool script is set and the
+reward split starts at height 210240 — earlier blocks paid the miner 100%.
+PoS finality itself is enabled on mainnet — external audit coverage of the
+PoS path is ongoing. The
 old "staking" RPC remains a separate CLTV yield product — it is not consensus
 staking.</div>
 </div></section>

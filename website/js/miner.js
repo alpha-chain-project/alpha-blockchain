@@ -195,15 +195,17 @@
     var el = document.getElementById("mine-stats");
     if (!el) return;
     var rate = t0 ? (hashes / ((Date.now() - t0) / 1000)) : 0;
-    el.innerHTML =
-      "Hashrate: <b>" + (rate >= 1e6 ? (rate/1e6).toFixed(2)+" MH/s" :
-                        rate >= 1e3 ? (rate/1e3).toFixed(1)+" kH/s" :
-                        rate.toFixed(0)+" H/s") + "</b> &nbsp;" +
-      "Hashes: " + hashes.toLocaleString() + " &nbsp;" +
-      "Threads: " + workers.length + " &nbsp;" +
-      "Shares: " + sharesOk + " ok / " + sharesBad + " rej &nbsp;" +
-      "Blocks: " + blocksFound +
-      (work ? " &nbsp; Height: " + work.height : "");
+    var rateTxt = rate >= 1e6 ? (rate/1e6).toFixed(2)+" MH/s" :
+                  rate >= 1e3 ? (rate/1e3).toFixed(1)+" kH/s" :
+                  rate.toFixed(0)+" H/s";
+    var set = function (id, v) { var n = document.getElementById(id); if (n) n.textContent = v; };
+    set("m-rate", rateTxt);
+    set("m-hashes", hashes.toLocaleString());
+    set("m-shares", String(sharesOk));
+    set("m-blocks", String(blocksFound));
+    el.textContent = "threads " + workers.length +
+      " · rejected " + sharesBad +
+      (work ? " · height " + work.height : "");
   }
 
   function setStatus(msg) {

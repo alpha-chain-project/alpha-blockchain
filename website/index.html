@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA</title>
 <meta name="description" content="Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.">
-<link rel="canonical" href="/index.html">
+<link rel="canonical" href="https://alphacoin.network/">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Alpha Blockchain">
 <meta property="og:description" content="Security-first hybrid PoW + PoS blockchain. Exactly 21,000,000 ALPHA.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#07090f">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
@@ -19,6 +19,10 @@
 {"@context":"https://schema.org","@type":"Organization","name":"Alpha Blockchain",
  "url":"https://alphacoin.network","logo":"https://alphacoin.network/assets/logo-mark.svg"}
 </script>
+<meta property="og:url" content="https://alphacoin.network/">
+<meta name="twitter:title" content="Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA">
+<meta name="twitter:description" content="Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA", "url": "https://alphacoin.network/", "description": "Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body>
 <nav></nav>
@@ -46,7 +50,13 @@
 
 <section><div class="wrap">
   <h2>How Alpha works</h2>
-  <p class="sub">One chain, layered security — every box is independently verifiable.</p>
+  <p class="sub">Miners find blocks. Validators lock those blocks in. Your wallet, explorer and miner all read the same chain.</p>
+  <div class="steps">
+    <div class="step"><b>1 · Wallet</b><span>Create an address in the browser. The seed stays on your device.</span></div>
+    <div class="step"><b>2 · Coins</b><span>Mine a block, or receive ALPHA. Every coin is a UTXO on the chain.</span></div>
+    <div class="step"><b>3 · Mine</b><span>PoW-v2 (SHA256d then SHA3-256) every 120 seconds. Target, not a timer.</span></div>
+    <div class="step"><b>4 · Finalize</b><span>A validator bonds 100 ALPHA and signs checkpoints. 2/3 of the committee locks finality.</span></div>
+  </div>
   <svg viewBox="0 0 720 170" style="width:100%;max-width:760px;display:block;margin:10px auto" role="img" aria-label="Alpha stack: miners produce PoW blocks, validators finalize checkpoints, products sit on top">
     <defs>
       <marker id="iarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -76,10 +86,18 @@
 
 <section><div class="wrap">
   <h2>Network status</h2>
-  <p class="sub">Live data from the node API — no fabricated statistics.</p>
+  <p class="sub">Live numbers from this node. Nothing here is typed in by hand.</p>
   <div class="card livecard">
     <div class="stats" id="netstats"><div class="stat"><b>…</b><span>loading</span></div></div>
-    <a class="btn btn-ghost" href="explorer.html">Full explorer →</a>
+    <div class="facts">
+      <span>Block target 120 seconds</span>
+      <span>Supply cap 21,000,000 ALPHA</span>
+      <span>Two public seeds</span>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-ghost" href="explorer.html">Explorer</a>
+      <a class="btn btn-ghost" href="dashboard.html">Node dashboard</a>
+    </div>
   </div>
 </div></section>
 
@@ -93,13 +111,13 @@
   <p class="sub">Modular products, each independently secured and tested.</p>
   <div class="grid g3">
     <div class="card hover"><span class="icon">◈</span><h3>Alpha Wallet</h3>
-      <p>Self-custody browser wallet. HD seed, PBKDF2 + AES-256-GCM encryption, PSBT-ready signing. Node wallet adds Argon2id + post-quantum keys. Keys never leave your device.</p>
+      <p>Self-custody browser wallet. HD seed, PBKDF2-310k and AES-256-GCM. The node wallet is separate: Argon2id and AES-256-CBC, and it holds validator keys. Keys never leave the device that created them.</p>
       <a href="wallet.html">Open wallet →</a></div>
     <div class="card hover"><span class="icon">🔍</span><h3>Alpha Explorer</h3>
       <p>Blocks, transactions, addresses and network stats — every claim independently verifiable on-chain.</p>
       <a href="explorer.html">Explore →</a></div>
     <div class="card hover"><span class="icon">⛏</span><h3>Alpha Mining</h3>
-      <p>PoW-v2 solo, getwork pools and stratum. SHA256d+SHA3-256 double hashing — quantum-margin PoW. Rewards are consensus-defined.</p>
+      <p>Browser mining, solo CPU, getwork and stratum. PoW-v2 is SHA256d then SHA3-256. A block pays the address you set — the node checks the reward.</p>
       <a href="mining.html">Mining guide →</a></div>
     <div class="card hover"><span class="tag live">Mainnet live</span><span class="icon">🛡</span><h3>Alpha Validators</h3>
       <p>PoS finality layer: bonded validators, hybrid PQ attestations, committee checkpoints, slashing, delegation.</p>

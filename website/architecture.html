@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Architecture — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain layered architecture: P2P network, PoW chain, PoS finality, execution layer, product ecosystem.">
-<link rel="canonical" href="/architecture.html">
+<link rel="canonical" href="https://alphacoin.network/architecture.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Architecture — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain layered architecture: P2P network, PoW chain, PoS finality, execution layer, product ecosystem.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Architecture — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain layered architecture: P2P network, PoW chain, PoS finality, execution layer, product ecosystem."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/architecture.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Architecture — Alpha Blockchain", "url": "https://alphacoin.network/architecture.html", "description": "Alpha Blockchain layered architecture: P2P network, PoW chain, PoS finality, execution layer, product ecosystem.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Blockchain architecture</h2>
+<h1>Blockchain architecture</h1>
 <p class="sub">A layered design: each layer has its own security boundary and can be
 audited, upgraded and replaced independently.</p>
 
@@ -35,7 +38,7 @@ audited, upgraded and replaced independently.</p>
     <rect x="90" y="10" width="540" height="58" rx="12" fill="url(#lgL4)" opacity=".16" stroke="#5ee6ff" stroke-opacity=".55"/>
     <text x="112" y="34" fill="#e8edf7" font-family="Space Grotesk,sans-serif" font-size="15" font-weight="700">L4 · Products</text>
     <text x="112" y="52" fill="#8b96ab" font-size="11.5">Wallet · Explorer · Mining · Validators · DEX · Payments · Dev Platform</text>
-    <text x="612" y="34" fill="#5ee6ff" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">in progress</text>
+    <text x="612" y="34" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">live</text>
   </g>
   <line x1="360" y1="68" x2="360" y2="80" stroke="#5a6478" stroke-width="1.5" marker-end="url(#arr)"/>
   <g>
@@ -75,7 +78,7 @@ audited, upgraded and replaced independently.</p>
 <tr><td class="num">L1</td><td>PoW chain: UTXO, Script, PoW-v2 (SHA256d+SHA3-256), subsidy &amp; 21M cap</td><td><span class="pill ok">live (mainnet)</span></td></tr>
 <tr><td class="num">L0</td><td>P2P: peer discovery, headers sync, relay, eclipse resistance</td><td><span class="pill warn">partial</span></td></tr>
 </table></div>
-<h3 style="margin-top:36px">Fork choice &amp; finality</h3>
+<h3 style="margin-top:16px">Fork choice &amp; finality</h3>
 <div class="grid g2" style="margin-top:16px">
 <div class="card"><h3>Now — PoW-v2 + PoS + PQ (mainnet live)</h3><p>Longest-chain (most-work) fork choice selects blocks; PoS validator attestations vote inside blocks and finalize checkpoints — a finalized checkpoint cannot be silently reverted by an ordinary PoW reorg. Coinbase maturity = 100 blocks.</p></div>
 <div class="card"><h3>Mainnet — hybrid + post-quantum enabled</h3><p>PoW-v2 remains the base security layer; PoS finality is enabled on mainnet — bonded validators attest to checkpoints with hybrid secp256k1+ML-DSA signatures and finalized history is protected from ordinary PoW reorgs. Post-quantum spend outputs and PQ wallet keys are implemented. External audit coverage of the PoS/PQ paths is ongoing; recovery rules for validator-quorum outages are specified in THREAT_MODELS.md.</p></div>

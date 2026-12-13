@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Developers — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software.">
-<link rel="canonical" href="/developers.html">
+<link rel="canonical" href="https://alphacoin.network/developers.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Developers — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Developers — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/developers.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Developers — Alpha Blockchain", "url": "https://alphacoin.network/developers.html", "description": "Alpha Blockchain developer platform: JSON-RPC, REST API, SDK resources, network tools and node software.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Developer platform</h2>
+<h1>Developer platform</h1>
 <p class="sub">Everything you need to build on Alpha: node software, JSON-RPC, REST API,
 and wallet integration resources.</p>
 <div class="grid g3">
@@ -33,8 +36,8 @@ and wallet integration resources.</p>
     for stats, blocks, txs, addresses and tokens.</p>
     <a href="api.html">Endpoints →</a></div>
   <div class="card"><span class="icon">🧰</span><h3>Mining tools</h3>
-    <p><code>mine_alpha.py</code> (solo), <code>pool_miner.py</code> (getwork pool),
-    <code>stratum_miner.py</code> + built-in stratum server.</p></div>
+    <p><code>mine_alpha.py</code> talks to local RPC with the datadir cookie. Browser mining uses public <code>getwork</code>. Stratum on a public port requires the node secret.</p>
+    <a href="mining.html#browser-miner">Browser miner →</a></div>
   <div class="card"><span class="icon">🔐</span><h3>Wallet SDK</h3>
     <p>BIP32/39 HD keys, WIF, bech32/legacy addresses, PSBT — usable from the
     web wallet code or your own integration. Trust Wallet readiness docs planned.</p></div>

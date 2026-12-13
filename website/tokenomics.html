@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tokenomics — Alpha Blockchain</title>
 <meta name="description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.">
-<link rel="canonical" href="/tokenomics.html">
+<link rel="canonical" href="https://alphacoin.network/tokenomics.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tokenomics — Alpha Blockchain">
 <meta property="og:description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Tokenomics — Alpha Blockchain">
 <meta name="twitter:description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/tokenomics.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Tokenomics — Alpha Blockchain", "url": "https://alphacoin.network/tokenomics.html", "description": "ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Tokenomics &amp; supply</h2>
+<h1>Tokenomics &amp; supply</h1>
 <p class="sub">The emission schedule is enforced in consensus and verified
 integer-exact in alphasats — <b>exactly 21,000,000 ALPHA, zero dust</b>.</p>
 <div class="grid g4" style="margin-bottom:28px">
@@ -25,6 +28,11 @@ integer-exact in alphasats — <b>exactly 21,000,000 ALPHA, zero dust</b>.</p>
   <div class="stat"><b>10 ALPHA</b><span>initial subsidy</span></div>
   <div class="stat"><b>120s</b><span>block time</span></div>
   <div class="stat"><b>1,051,200</b><span>halving interval</span></div>
+</div>
+<div class="steps">
+  <div class="step"><b>Today</b><span>Each block pays the miner the subsidy plus fees. The 5% validator share is not taken until a pool address is set in consensus.</span></div>
+  <div class="step"><b>Halving</b><span>Subsidy starts at 10 ALPHA and halves every 1,051,200 blocks, about four years at a 120 second target.</span></div>
+  <div class="step"><b>Cap</b><span>The last era is shorter so the total is exactly 21,000,000. After that, fees only.</span></div>
 </div>
 
 <!-- Cumulative emission chart -->
@@ -91,12 +99,12 @@ the final era is truncated so the total lands on exactly 21,000,000 ALPHA.</p>
 <tr><td>9</td><td class="num">9,460,800</td><td class="num"><b>873,600</b></td><td class="num">0.01953125</td><td class="num">17,062.50</td><td class="num">21,000,000.00</td></tr>
 <tr class="total"><td colspan="4">Issuance complete at height 10,334,400 (~39.3 years) — fees only after</td><td class="num">—</td><td class="num">21,000,000.00</td></tr>
 </table></div>
-<div class="grid g2" style="margin-top:28px">
+<div class="grid g2" style="margin-top:16px">
   <div class="card"><h3>Reward allocation</h3>
     <ul>
       <li><b>Subsidy:</b> 95% miner / 5% validator reward pool</li>
       <li><b>Fees:</b> 80% miner / 20% validator reward pool</li>
-      <li>PoS finality is live on mainnet — the miner/validator split activates once the validator pool payout script is configured as a consensus parameter; until then miners receive 100% of subsidy + fees</li>
+      <li>PoS finality is live on mainnet. The pool script is set. Blocks before height 210240 pay the miner 100%. From 210240 the coinbase pays 95/5 and 80/20.</li>
       <li>Validator rewards come from the same 21M supply — never new issuance; delegators earn 80% of their validator's rewards</li>
     </ul></div>
   <div class="card"><h3>Why the cap needed truncation</h3>

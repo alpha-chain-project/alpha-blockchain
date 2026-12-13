@@ -1,38 +1,41 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Downloads — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status.">
-<link rel="canonical" href="/downloads.html">
+<link rel="canonical" href="https://alphacoin.network/downloads.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Downloads — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Downloads — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/downloads.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Downloads — Alpha Blockchain", "url": "https://alphacoin.network/downloads.html", "description": "Alpha Blockchain downloads: node software, web wallet, mobile app status.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Downloads</h2>
-<p class="sub">Bundled executables below (unsigned — code-signing with official releases).
-Source is also available on <a href="https://github.com/alpha-chain-project/alpha-blockchain">GitHub</a>.</p>
+<h1>Downloads</h1>
+<p class="sub">Download, unzip, double-click. No Python install. The file asks for what it needs.</p>
+<div class="steps">
+  <div class="step"><b>Node</b><span>Unzip. Double-click START-NODE-MAINNET. Leave the window open.</span></div>
+  <div class="step"><b>Miner</b><span>Unzip. Double-click START-MINING. Paste your address, then type how many CPU threads.</span></div>
+  <div class="step"><b>Validator</b><span>Unzip. Start the node. Then double-click VALIDATOR-SETUP and send 105 ALPHA to the address it shows.</span></div>
+</div>
 <div class="grid g2">
-  <div class="card"><h3>🖥 Node + Miner bundle <span class="pill ok">recommended</span></h3>
-    <p>Everything included — node, solo miner, launcher scripts. Download, extract,
-    double-click <code>START-MINING.bat</code> / <code>START-NODE-MAINNET.sh</code>,
-    paste your address — mining starts. No commands, no Python.</p>
+  <div class="card"><h3>🖥 Node + Miner <span class="pill ok">double-click</span></h3>
+    <p>START-MINING.bat asks for your alpha1 address, then asks how many threads. Enter uses half your processors. More threads hash faster and heat the PC more. The node opens in a second window. Keep both open.</p>
     <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux</a>
       <span class="pill info" style="align-self:center">macOS: use node bundle + source miners</span></p></div>
   <div class="card"><h3>✓ Node + Validator bundle <span class="pill ok">recommended</span></h3>
-    <p>Node + guided validator wizard. Download, extract, run the node, then run
-    <code>VALIDATOR-SETUP</code> — it creates your address, bonds your stake and
-    binds your post-quantum key step by step.</p>
+    <p>One node window plus a wizard. The wizard creates an address whose key stays in <code>data-mainnet\wallet.json</code> on that PC. Send 105 ALPHA to it. After 100 confirmations the wizard bonds 100 ALPHA for 1000 blocks and binds the post-quantum key. Unstake later with <code>poswithdraw</code> on the same machine. Copy <code>wallet.json</code> before you bond.</p>
     <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn btn-primary btn-sm" href="/downloads/alpha-validator-windows.zip">⬇ Windows</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-validator-linux.tar.gz">Linux</a>
@@ -65,7 +68,7 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
     <p><code>mine_alpha.py</code>, <code>pool_miner.py</code>, <code>stratum_miner.py</code>
     ship with the node. GUI miners planned.</p></div>
 </div>
-<h3 style="margin-top:28px">New here? Follow a guide</h3>
+<h3 style="margin-top:16px">New here? Follow a guide</h3>
 <div class="grid g3">
   <div class="card"><h3>⛏ <a href="mining.html">Mine ALPHA</a></h3>
     <p style="font-size:13.5px">Step-by-step: install → run node → get address → start mining. Solo, pool &amp; stratum methods with exact commands.</p></div>

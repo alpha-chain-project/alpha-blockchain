@@ -59,10 +59,21 @@ def ser_netaddr(services: int, ip: str, port: int, with_time=False,
 
 
 def ip_to_bytes(ip: str) -> bytes:
-    """IPv4 mapped to ::ffff:a.b.c.d; IPv6 raw (16 bytes)."""
+    """IPv4 mapped to ::ffff:a.b.c.d; IPv6 raw (16 bytes).
+
+    Seed entries are hostnames. inet_aton rejects those, which aborted
+    the version message and dropped the only link to the other seed.
+    """
     if ":" in ip:
-        return socket.inet_pton(socket.AF_INET6, ip)
-    return b"\x00" * 10 + b"\xff\xff" + socket.inet_aton(ip)
+        try:
+            return socket.inet_pton(socket.AF_INET6, ip)
+        except OSError:
+            pass
+    try:
+        packed = socket.inet_aton(ip)
+    except OSError:
+        packed = socket.inet_aton(socket.gethostbyname(ip))
+    return b"\x00" * 10 + b"\xff\xff" + packed
 
 
 def bytes_to_ip(b: bytes) -> str:
@@ -414,6 +425,7 @@ class Peer(threading.Thread):
         self.alive = True
         self.handshake_done = False
         self.peer_version = {}
+        self.best_height = 0
         self.connected_at = time.time()   # for uptime reporting
         # node-level nonce: every connection of this node shares it, so a
         # remote nonce equal to ours reveals a self-connection
@@ -464,6 +476,7 @@ class Peer(threading.Thread):
                 self.send_version()
             self.sock.settimeout(600)
             while self.alive and not self.node.stopped:
+                command = ""
                 command, payload = read_message(self._file,
                                                 self.node.params.network_magic)
                 if command is None:
@@ -484,8 +497,16 @@ class Peer(threading.Thread):
                 self.node.on_message(self, command, payload)
         except socket.timeout:
             pass                        # idle peer — normal disconnect
-        except (NetError, OSError, ValueError):
+        except NetError as e:
+            # Malformed framing only. A TCP reset used to count as a
+            # strike, so a restart banned the other seed for 10 minutes
+            # and the public peer count stayed at 0.
+            print(f"peer protocol error ({command}): {e}", flush=True)
             self.node.peer_violation(self, "protocol error")
+        except (OSError, ValueError) as e:
+            if not self.inbound:
+                print(f"outbound peer closed: {type(e).__name__}: {e}",
+                      flush=True)
         finally:
             self.close()
 

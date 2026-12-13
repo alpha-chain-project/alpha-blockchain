@@ -128,6 +128,10 @@ class ChainParams:
         # coinbase. None = disabled (miner keeps 100% — pre-PoS behavior).
         # MUST differ from any miner payout script or enforcement is
         # vacuous. Set only when the pool spend path is defined.
+    pos_pool_activation_height: int = 0
+        # First height at which the coinbase must pay validator_pool_spk.
+        # 0 = from genesis (testnet/regtest). A live chain sets this
+        # above the current tip so older blocks stay valid.
     pos_subsidy_share_bps: int = 500   # 5% of block subsidy -> pool
     pos_fee_share_bps: int = 2000      # 20% of tx fees -> pool
     pos_delegator_share_bps: int = 0   # of rewards earned by DELEGATED
@@ -241,6 +245,13 @@ MAINNET = ChainParams(
     pow_v2_height=1,                    # PoW-v2 mandatory from block 1
                                         # (fresh chain — no legacy blocks)
     pos_require_pq=True,                # mainnet: PQ attestations only
+    # P2PKH pool. Spend key is gitignored mainnet_pool.key (not in git).
+    # Claims co-sign with that key. Activation is a checkpoint height
+    # above the Dec 2026 tip (~203k) so every earlier coinbase stays valid.
+    # 292 * 720 = 210240. Upgrade miner + both seeds before this height.
+    validator_pool_spk=bytes.fromhex(
+        "76a914e301653720c1bf5668f4105a2a6aba6708fde42688ac"),
+    pos_pool_activation_height=210240,
 )
 
 # ---------------------------------------------------------------------------

@@ -96,7 +96,7 @@ function nav(active) {
         'background:#7a4a00;color:#fff;text-align:center;font:600 13px/1.4 ' +
         'system-ui;padding:8px 12px';
       b.textContent = `TEST NETWORK (${s.chain}) — coins shown here have ` +
-        `NO value. Mainnet launches after the external audit.`;
+        `NO value. Public mainnet is https://alphacoin.network`;
       document.body.prepend(b);
       document.body.style.paddingTop = '34px';
     }
@@ -117,10 +117,13 @@ function footer() {
         <a href="wallet.html">Wallet</a><a href="developers.html">Developers</a>
         <a href="api.html">API</a><a href="whitepaper.html">Whitepaper</a>
         <a href="roadmap.html">Roadmap</a><a href="security.html">Security</a>
+        <a href="tokens.html">Tokens</a><a href="dex.html">DEX</a>
+        <a href="downloads.html">Downloads</a><a href="dashboard.html">Dashboard</a>
+        <a href="architecture.html">Architecture</a>
       </div>
       <div>Alpha Blockchain — security-first hybrid PoW + PoS · exactly 21,000,000 ALPHA</div>
       <div style="margin-top:6px">© ${new Date().getFullYear()} Alpha Blockchain ·
-        Community channels — coming soon</div>
+        <a href="community.html">Community</a></div>
     </div>`;
   document.body.appendChild(f);
 }
@@ -129,16 +132,16 @@ async function loadStats(targetId) {
   try {
     const s = await api('stats');
     const pos = s.pos_enabled === true ? 'live' :
-                s.pos_enabled === false ? 'post-audit' : '—';
+                s.pos_enabled === false ? 'off' : '—';
     el(targetId).innerHTML = `
-      <div class="stat"><div class="k">Height</div><b>${fmt(s.height)}</b></div>
-      <div class="stat"><div class="k">Supply</div><b>${fmt(s.supply)} α</b></div>
-      <div class="stat"><div class="k">Difficulty</div><b>${fmt(s.difficulty)}</b></div>
-      <div class="stat"><div class="k">Hashrate</div><b>${fmtHash(s.hashrate)}</b></div>
-      <div class="stat"><div class="k">Mempool</div><b>${fmt(s.mempool)}</b></div>
-      <div class="stat"><div class="k">Peers</div><b>${fmt(s.connections)}</b></div>
-      <div class="stat"><div class="k">PoS</div><b>${pos}</b></div>
-      <div class="stat"><div class="k">Network</div><b>${s.chain}</b></div>`;
+      <div class="stat"><b>${fmt(s.height)}</b><span>Height</span></div>
+      <div class="stat"><b>${fmt(s.supply)} α</b><span>Supply</span></div>
+      <div class="stat"><b>${fmt(s.difficulty)}</b><span>Difficulty</span></div>
+      <div class="stat"><b>${fmtHash(s.hashrate)}</b><span>Hashrate</span></div>
+      <div class="stat"><b>${fmt(s.mempool)}</b><span>Mempool</span></div>
+      <div class="stat"><b>${fmt(s.connections)}</b><span>Peers</span></div>
+      <div class="stat"><b>${pos}</b><span>PoS</span></div>
+      <div class="stat"><b>${s.chain}</b><span>Network</span></div>`;
     if (el(targetId)) setTimeout(() => loadStats(targetId), 15000);
   } catch (e) {
     el(targetId).innerHTML = '<div class="note">Network data unavailable — ' +

@@ -546,16 +546,18 @@ class Blockchain:
             raise ChainError("orphan block (unknown parent)")
 
         height = parent.height + 1
-        # PoW: skip check only for the hardcoded genesis (never reaches here)
-        if not block.header.check_pow(self._pow_limit_at(height)):
-            raise ChainError("insufficient proof of work")
-
-        # PoW-v2 mandate: past the activation height only SHA3-margined
-        # blocks (version >= POW_V2_MIN_VERSION) are consensus-valid.
+        # PoW-v2 mandate first: past the activation height only
+        # SHA3-margined blocks are valid. Checked before proof-of-work
+        # because the work hash itself depends on version — a v1 header
+        # must not be judged under the v2 digest (or the reverse).
         if (self.params.pow_v2_height
                 and height >= self.params.pow_v2_height
                 and block.header.version < constants.POW_V2_MIN_VERSION):
             raise ChainError("block version too old (PoW v2 required)")
+
+        # PoW: skip check only for the hardcoded genesis (never reaches here)
+        if not block.header.check_pow(self._pow_limit_at(height)):
+            raise ChainError("insufficient proof of work")
 
         required_bits = self.next_work_required(parent)
         if block.header.bits != required_bits:
@@ -595,11 +597,15 @@ class Blockchain:
             if seq & constants.SEQUENCE_LOCKTIME_DISABLE_FLAG:
                 continue
             masked = seq & constants.SEQUENCE_LOCKTIME_MASK
+            # BIP68: the lock is (distance - 1). Sequence 0 is spendable
+            # in the same block; sequence N is spendable N blocks later.
             if seq & constants.SEQUENCE_LOCKTIME_TYPE_FLAG:
-                t = coin.mtp + (masked << constants.SEQUENCE_LOCKTIME_GRANULARITY)
+                t = (coin.mtp
+                     + (masked << constants.SEQUENCE_LOCKTIME_GRANULARITY)
+                     - 1)
                 min_time = max(min_time, t)
             else:
-                min_height = max(min_height, coin.height + masked)
+                min_height = max(min_height, coin.height + masked - 1)
         if min_height >= height:
             return False
         if min_time >= prev_mtp:
@@ -811,7 +817,7 @@ class Blockchain:
         pool_spk = getattr(self.params, "validator_pool_spk", None)
         if pool_spk is not None:
             from .pos import pool_share
-            pool_need = pool_share(self.params, subsidy, fees)
+            pool_need = pool_share(self.params, subsidy, fees, height)
             pool_paid = sum(o.value for o in block.txs[0].vout
                             if o.script_pubkey == pool_spk)
             if pool_paid < pool_need:
@@ -822,6 +828,14 @@ class Blockchain:
             self.on_block_connected(block, entry,
                                     self.utxo_script_lookup(block),
                                     self.utxo_txout_lookup(block))
+
+        # -- exact supply cap: cumulative new issuance may never exceed 21M --
+        # Checked BEFORE the UTXO set is touched. Raising after the loop
+        # used to leave a rejected block's outputs in the set.
+        issued_delta = reward - fees          # subsidy actually paid (<= subsidy)
+        if (self._issued is not None
+                and self._issued + issued_delta > constants.MAX_MONEY):
+            raise ChainError("supply cap exceeded")
 
         # -- apply to UTXO set --------------------------------------------------
         # `applied_spent` must contain ONLY coins that existed before this
@@ -848,11 +862,7 @@ class Blockchain:
             for n, txo in enumerate(tx.vout):
                 self.utxo[(tid, n)] = UTXO(txo, height, tx.is_coinbase(), mtp)
 
-        # -- exact supply cap: cumulative new issuance may never exceed 21M --
-        issued_delta = reward - fees          # subsidy actually paid (<= subsidy)
         if self._issued is not None:
-            if self._issued + issued_delta > constants.MAX_MONEY:
-                raise ChainError("supply cap exceeded")
             self._issued += issued_delta
         if self._supply is not None:
             self._supply += issued_delta
@@ -966,12 +976,15 @@ class Blockchain:
     def _check_witness_commitment(self, block: Block) -> None:
         has_witness = block.has_witness()
         commitment = None
+        # BIP141: if several commitments exist, the highest output index
+        # is the one that counts. reversed() + break selects that one.
         for txo in reversed(block.txs[0].vout):
             spk = txo.script_pubkey
             # OP_RETURN PUSH36( aa21a9ed || 32-byte commitment )
             if (len(spk) == 38 and spk[0] == script.OP_RETURN
                     and spk[1] == 0x24 and spk[2:6] == b"\xaa\x21\xa9\xed"):
                 commitment = spk[6:]
+                break
         reserved = get_witness_reserved_value(block)
         if has_witness:
             if commitment is None or reserved is None:

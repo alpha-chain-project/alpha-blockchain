@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Mainnet validator pool, height-gated
+- `MAINNET.validator_pool_spk` is the P2PKH for
+  `1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf`. The spend key stays in
+  gitignored `mainnet_pool.key`.
+- `pos_pool_activation_height = 210240`. `pool_share` returns 0 before
+  that height, so existing coinbases stay valid. From 210240 the
+  coinbase must pay 5% of subsidy and 20% of fees to the pool.
+- Miner and consensus both pass the block height into `pool_share`.
+- Upgrade the miner and both seeds before height 210240.
+
 ### Mainnet genesis launch
 - Testnet services stopped/disabled (data preserved at
   `alpha-testnet-data`, restartable anytime).

@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mining Guide — Alpha Blockchain</title>
 <meta name="description" content="Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.">
-<link rel="canonical" href="/mining.html">
+<link rel="canonical" href="https://alphacoin.network/mining.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Mining Guide — Alpha Blockchain">
 <meta property="og:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Mining Guide — Alpha Blockchain">
 <meta name="twitter:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/mining.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Mining Guide — Alpha Blockchain", "url": "https://alphacoin.network/mining.html", "description": "Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Mining ALPHA — complete guide</h2>
+<h1>Mining ALPHA — complete guide</h1>
 <p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
 can never claim more than the protocol allows. CPU-only PoW; every miner below is a
 small Python script, no compile step.</p>
@@ -182,42 +185,43 @@ credentials at all.</p>
 <p><b>Public testnet stratum (paused):</b> <code>68.178.163.58:18335</code> — testnet is
 currently offline while mainnet is the focus; it will return for testing.</p>
 
-<h3 style="margin-top:26px">Method D — Browser mining (zero install)</h3>
+<h3 style="margin-top:26px">Method D — Browser mining</h3>
 <div class="card" id="browser-miner">
-  <p class="sub" style="margin-top:0">Proof-of-work in your browser tab via
-  <code>getwork</code>/<code>submitwork</code> against the public mainnet node.
-  Honest reality: browser hashing is ~thousands of H/s — a mainnet block is
-  practically out of reach; this is a live pipeline demo. For real mining use
-  the bundle or Method A above.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0">
-    <input id="mine-address" type="text" placeholder="alpha1… payout address (mainnet)"
-      style="flex:1;min-width:280px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg-1);color:var(--ink)">
-    <label style="font-size:13px;color:var(--ink-dim)">
-      Threads:
-      <select id="mine-threads" style="background:var(--bg-1);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px">
-        <option value="1">1</option>
-        <option value="2">2</option>
-        <option value="4" selected>4</option>
-        <option value="6">6</option>
-        <option value="8">8</option>
-        <option value="all">All cores</option>
-      </select>
-    </label>
-    <label style="font-size:13px;color:var(--ink-dim)">
-      <input type="checkbox" id="mine-pool"> pool shares
-    </label>
-    <button id="mine-start" class="btn btn-primary" style="padding:10px 22px">Start</button>
-    <button id="mine-stop" class="btn btn-ghost" style="padding:10px 22px">Stop</button>
+  <p class="sub" style="margin-top:0">Runs in this tab. The page asks the public node for work, your CPU hashes it, and a real solution is submitted back. No install. Browser speed is thousands of hashes per second, so a mainnet block is unlikely — the pipeline is real, the odds are small. For a serious attempt use the Windows miner bundle.</p>
+  <div class="steps">
+    <div class="step"><b>1</b><span>Paste the ALPHA address that should receive a block.</span></div>
+    <div class="step"><b>2</b><span>Pick threads. 4 is a safe start. All cores will heat a laptop.</span></div>
+    <div class="step"><b>3</b><span>Start. Leave the tab open. Stop when you are done.</span></div>
   </div>
-  <div id="mine-stats" class="mono" style="font-size:13px;color:var(--ink-dim);min-height:20px"></div>
-  <div id="mine-status" style="margin-top:8px;font-size:13px;color:var(--accent-1)"></div>
-  <p style="font-size:12px;color:var(--mut);margin-top:10px">
-    Browser JS hashing is slow by design — honest demo of the full
-    getwork→hash→submitwork→block pipeline. Every share and block is
-    independently verified by the node; fake submissions are rejected.</p>
+  <div class="miner-desk">
+    <div class="miner-row">
+      <input id="mine-address" type="text" placeholder="alpha1… payout address" autocomplete="off" spellcheck="false">
+      <label style="font-size:13px;color:var(--ink-dim)">Threads
+        <select id="mine-threads">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="4" selected>4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+          <option value="all">All cores</option>
+        </select>
+      </label>
+      <label style="font-size:13px;color:var(--ink-dim)"><input type="checkbox" id="mine-pool"> pool shares</label>
+      <button id="mine-start" class="btn btn-primary" type="button">Start mining</button>
+      <button id="mine-stop" class="btn btn-ghost" type="button">Stop</button>
+    </div>
+    <div class="miner-meters" aria-live="polite">
+      <div><b id="m-rate">—</b><span>hashrate</span></div>
+      <div><b id="m-hashes">0</b><span>hashes</span></div>
+      <div><b id="m-shares">0</b><span>shares ok</span></div>
+      <div><b id="m-blocks">0</b><span>blocks</span></div>
+    </div>
+    <div id="mine-stats" class="mono" style="margin-top:8px;font-size:12px;color:var(--ink-faint)"></div>
+    <div id="mine-status" style="margin-top:12px;font-size:14px;color:var(--accent-1)">Idle. Paste an address and start.</div>
+  </div>
 </div>
 
-<div class="grid g2" style="margin-top:28px">
+<div class="grid g2" style="margin-top:16px">
   <div class="card"><h3>Block reward rules</h3>
     <ul>
       <li>Coinbase may pay <b>at most</b> subsidy + collected fees — verified by every node</li>

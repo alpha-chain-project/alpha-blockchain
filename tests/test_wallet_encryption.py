@@ -70,6 +70,15 @@ class TestEncryption(unittest.TestCase):
         self.w.unlock("new", 60)
         self.assertFalse(self.w.is_locked())
 
+    def test_empty_wallet_rejects_wrong_passphrase(self):
+        w = Wallet(constants.REGTEST,
+                   os.path.join(self.td.name, "empty.json"))
+        w.encrypt("correct")
+        with self.assertRaises(ValueError):
+            w.unlock("wrong", 60)
+        w.unlock("correct", 60)
+        self.assertIsNotNone(w._master)
+
     def test_balance_visible_while_locked(self):
         # addresses list derivable from stored pubkeys even when locked
         self.w.encrypt("pw")

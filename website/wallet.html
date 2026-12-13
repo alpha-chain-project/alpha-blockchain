@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alpha Wallet — self-custody ALPHA wallet</title>
 <meta name="description" content="Alpha Wallet — self-custody browser wallet for ALPHA. HD seed, PBKDF2-310k + AES-256-GCM encryption, post-quantum-ready. Keys never leave your device.">
-<link rel="canonical" href="/wallet.html">
+<link rel="canonical" href="https://alphacoin.network/wallet.html">
 <meta name="robots" content="index, follow">
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
@@ -12,6 +12,12 @@
 <meta name="theme-color" content="#07090f">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/wallet.html">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
+<meta property="og:type" content="website">
+<meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
+<meta name="twitter:description" content="Alpha Wallet — self-custody browser wallet for ALPHA. HD seed, PBKDF2-310k + AES-256-GCM encryption, post-quantum-ready. Keys never leave your device.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Alpha Wallet — self-custody ALPHA wallet", "url": "https://alphacoin.network/wallet.html", "description": "Alpha Wallet — self-custody browser wallet for ALPHA. HD seed, PBKDF2-310k + AES-256-GCM encryption, post-quantum-ready. Keys never leave your device.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body>
 <nav></nav>
@@ -20,10 +26,11 @@
   Open the wallet at <b>https://alphacoin.network/wallet.html</b> instead.
 </div>
 <main><section><div class="wrap"><div style="max-width:680px;margin:0 auto">
-  <h2 style="text-align:center">◈ Alpha Wallet</h2>
+  <h1 style="text-align:center">◈ Alpha Wallet</h1>
   <p class="sub" style="text-align:center">Self-custody — keys are generated and
     stored <b>in your browser only</b>. Nothing secret is sent to any server.<br>
-    <span class="sec-badge" style="margin-top:8px">🔒 ENCRYPTED HD SEED · NON-CUSTODIAL</span></p>
+    This page is for spending and receiving. A validator key is different: it lives in the node folder <code>data-mainnet\wallet.json</code>, not in this browser wallet.<br>
+    <span class="sec-badge" style="margin-top:8px">🔒 PBKDF2-310k · AES-256-GCM · NON-CUSTODIAL</span></p>
 
   <!-- key-security flow diagram -->
   <svg viewBox="0 0 720 170" style="width:100%;max-width:720px;display:block;margin:16px auto" role="img" aria-label="Wallet security flow: seed stays in browser, disk stores only AES-256-GCM ciphertext">

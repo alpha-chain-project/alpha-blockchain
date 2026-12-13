@@ -2623,7 +2623,7 @@ class RPCMethods:
     def getpeerinfo(self):
         now_t = time.time()
         out = []
-        for p in self.node.peers:
+        for p in self.node.peer_snapshot():
             out.append({
                 "addr": f"{p.addr[0]}:{p.addr[1]}",
                 "inbound": p.inbound,
@@ -2631,7 +2631,8 @@ class RPCMethods:
                 "version": p.peer_version.get("version"),
                 "subver": (p.peer_version.get("user_agent") or b"").decode(
                     "utf-8", "replace"),
-                "startingheight": p.peer_version.get("start_height", 0),
+                "startingheight": getattr(p, "best_height", 0)
+                    or p.peer_version.get("start_height", 0),
                 "services": p.peer_version.get("services"),
                 "connection_time": int(now_t - p.connected_at),
             })
@@ -2645,7 +2646,7 @@ class RPCMethods:
                 for ip, until in self.node.banned.items() if until > now_t]
 
     def getconnectioncount(self):
-        return len([p for p in self.node.peers if p.handshake_done])
+        return self.node.handshaken_count()
 
     def getnetworkinfo(self):
         return {
@@ -2656,9 +2657,6 @@ class RPCMethods:
             "connections": len(self.node.peers),
             "networkactive": True,
         }
-
-    def estimatesmartfee(self, conf_target: int = 6):
-        return {"feerate": 0.00001000, "blocks": int(conf_target)}
 
     # -- PSBT (BIP174) -----------------------------------------------------------
     def createpsbt(self, outputs: dict, locktime: int = 0):

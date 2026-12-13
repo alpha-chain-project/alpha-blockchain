@@ -93,6 +93,10 @@ class TestHalving(unittest.TestCase):
             if era_end <= era_start:
                 break
             total += (era_end - era_start) * c.subsidy(era_start)
+            # Subsidy is constant inside an era, so the era-end total is
+            # the high-water mark of every height in that era.
+            self.assertEqual(c.subsidy(era_end - 1), c.subsidy(era_start))
+            self.assertLessEqual(total, constants.MAX_MONEY)
         self.assertEqual(total, constants.MAX_MONEY)
 
 

@@ -1,23 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Node Dashboard — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain node dashboard: peers, bans, mempool and live chain stats.">
-<link rel="canonical" href="/dashboard.html">
+<link rel="canonical" href="https://alphacoin.network/dashboard.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Node Dashboard — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain node dashboard: peers, bans, mempool and live chain stats.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/dashboard.html">
+<meta name="twitter:title" content="Node Dashboard — Alpha Blockchain">
+<meta name="twitter:description" content="Alpha Blockchain node dashboard: peers, bans, mempool and live chain stats.">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Node Dashboard — Alpha Blockchain", "url": "https://alphacoin.network/dashboard.html", "description": "Alpha Blockchain node dashboard: peers, bans, mempool and live chain stats.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Node Dashboard</h2>
-<p class="sub">Live view of this node — peers, bans, mempool and chain state. Read-only.</p>
+<h1>Node Dashboard</h1>
+<p class="sub">Read-only view of the node this website is talking to. Peers, bans, mempool and chain height. Wallet keys are not shown here.</p>
+<div class="steps">
+  <div class="step"><b>Chain</b><span>Height, supply, difficulty and hashrate from the same API as the homepage.</span></div>
+  <div class="step"><b>Peers</b><span>Who this node is connected to, inbound or outbound.</span></div>
+  <div class="step"><b>Mempool</b><span>Transactions waiting for a block. A ban list shows peers the node refused.</span></div>
+</div>
 <div class="stats" id="netstats" style="margin-bottom:24px"></div>
 <div class="card" style="margin-bottom:20px">
   <h3>Peers <span id="pcount" class="tag"></span></h3>
@@ -25,7 +35,7 @@
     <th>Address</th><th>Dir</th><th>Client</th><th>Height</th><th>Up</th>
   </tr></thead><tbody></tbody></table></div>
 </div>
-<div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+<div class="dash-grid">
   <div class="card"><h3>Banned peers</h3><div id="bans" class="note">none</div></div>
   <div class="card"><h3>Mempool</h3><div id="mempool" class="note">loading…</div></div>
 </div>

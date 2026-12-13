@@ -279,5 +279,143 @@ class TestAlphawebRateLimitBucket(unittest.TestCase):
         self.assertTrue(rl.allow("tx:1.2.3.4", 120, 60))
 
 
+class TestTapscriptSuccess(unittest.TestCase):
+    """BIP342: a tapscript that finishes false must not spend.
+
+    `<pk> OP_CHECKSIG` with an empty signature used to succeed, because
+    NULLFAIL allows an empty sig and the script-path evaluator never
+    looked at the stack.
+    """
+
+    def _taproot(self, tapscript: bytes):
+        from alpha import schnorr
+        priv = crypto.generate_privkey()
+        leaf = schnorr.tapleaf_hash(tapscript)
+        internal = schnorr.xonly_pubkey(priv)
+        P = schnorr._lift_x(int.from_bytes(internal, "big"))
+        tweak = int.from_bytes(
+            schnorr._tagged("TapTweak", internal + leaf), "big") % crypto.ORDER_N
+        Q = crypto.point_add(P, crypto.point_mul(tweak))
+        parity = Q[1] & 1
+        cb = schnorr.control_block(internal, leaf, [], parity=parity)
+        program = schnorr.taproot_pubkey(priv, leaf)
+        spk = bytes([script.OP_1, 32]) + program
+        return spk, cb, priv
+
+    def _tx(self, spk, witness):
+        tx = Transaction(version=2,
+                         vin=[TxIn(OutPoint(b"\x11" * 32, 0))],
+                         vout=[TxOut(1, spk)], locktime=0)
+        tx.vin[0].witness = witness
+        return tx
+
+    def test_empty_checksig_rejected(self):
+        from alpha import schnorr
+        xonly = schnorr.xonly_pubkey(crypto.generate_privkey())
+        tapscript = script.push_data(xonly) + bytes([script.OP_CHECKSIG])
+        spk, cb, _priv = self._taproot(tapscript)
+        tx = self._tx(spk, [b"", tapscript, cb])
+        prevouts = {"amounts": [1000], "spks": [spk]}
+        with self.assertRaises(script.ScriptError):
+            script.verify_script(b"", spk, tx, 0, 1000,
+                                 script.STANDARD_SCRIPT_FLAGS,
+                                 all_prevouts=prevouts)
+
+    def test_op_true_script_path_ok(self):
+        tapscript = bytes([script.OP_1])
+        spk, cb, _priv = self._taproot(tapscript)
+        tx = self._tx(spk, [tapscript, cb])
+        prevouts = {"amounts": [1000], "spks": [spk]}
+        self.assertTrue(script.verify_script(
+            b"", spk, tx, 0, 1000, script.STANDARD_SCRIPT_FLAGS,
+            all_prevouts=prevouts))
+
+    def test_op_false_script_path_rejected(self):
+        tapscript = bytes([script.OP_0])
+        spk, cb, _priv = self._taproot(tapscript)
+        tx = self._tx(spk, [tapscript, cb])
+        prevouts = {"amounts": [1000], "spks": [spk]}
+        with self.assertRaises(script.ScriptError):
+            script.verify_script(b"", spk, tx, 0, 1000,
+                                 script.STANDARD_SCRIPT_FLAGS,
+                                 all_prevouts=prevouts)
+
+
+class TestSighashSingleCommitsSequence(unittest.TestCase):
+    def test_sequence_changes_single_sighash(self):
+        from alpha.transaction import SIGHASH_SINGLE
+        prev = OutPoint(b"\x01" * 32, 0)
+        tx = Transaction(version=2,
+                         vin=[TxIn(prev, sequence=1)],
+                         vout=[TxOut(50, b"\x51")], locktime=0)
+        h1 = tx.signature_hash_v1(0, [100], [b"\x51"], SIGHASH_SINGLE)
+        tx.vin[0].sequence = 2
+        h2 = tx.signature_hash_v1(0, [100], [b"\x51"], SIGHASH_SINGLE)
+        self.assertNotEqual(h1, h2)
+
+
+class TestMerkleMutation(unittest.TestCase):
+    def test_duplicated_tail_rejected(self):
+        tx = Transaction(version=1,
+                         vin=[TxIn(OutPoint(b"\x02" * 32, 0),
+                                   script_sig=b"\x01")],
+                         vout=[TxOut(1, b"\x51")], locktime=0)
+        block = Block(txs=[tx, tx])
+        block.compute_merkle()
+        self.assertFalse(block.check_merkle())
+
+    def test_odd_count_not_mutated(self):
+        flag = [False]
+        merkle_root([b"\x11" * 32, b"\x22" * 32, b"\x33" * 32], flag)
+        self.assertFalse(flag[0])
+
+
+class TestBip68Distance(unittest.TestCase):
+    def test_sequence_one_spendable_next_block(self):
+        from alpha.blockchain import UTXO
+        prev = OutPoint(b"\xab" * 32, 0)
+        tx = Transaction(version=2, vin=[TxIn(prev, sequence=1)],
+                         vout=[TxOut(1, b"\x51")], locktime=0)
+        coin = UTXO(TxOut(2, b"\x51"), 100, False, 0)
+        coins = {prev.key(): coin}
+        self.assertFalse(
+            Blockchain._sequence_locks_ok(tx, coins, 100, 0))
+        self.assertTrue(
+            Blockchain._sequence_locks_ok(tx, coins, 101, 0))
+
+
+class TestSupplyCapAtomic(unittest.TestCase):
+    def test_over_cap_leaves_utxo_untouched(self):
+        c = chain()
+        key = WalletKey(crypto.generate_privkey())
+        before = set(c.utxo)
+        issued = constants.MAX_MONEY - 1
+        c._issued = issued
+        block = miner.create_block_template(c, None, key.script_p2wpkh)
+        self.assertTrue(miner.mine_block(block, c.params.pow_limit_bits))
+        with self.assertRaises(ChainError):
+            c.add_block(block)
+        self.assertEqual(set(c.utxo), before)
+        self.assertEqual(c._issued, issued)
+        self.assertEqual(c.height, 0)
+
+
+class TestRbfDescendantFees(unittest.TestCase):
+    def test_descendant_fee_is_part_of_hurdle(self):
+        from alpha.mempool import Mempool, MempoolEntry
+        mp = Mempool(chain())
+        parent = Transaction(
+            version=2,
+            vin=[TxIn(OutPoint(b"\x04" * 32, 0), sequence=0xFFFFFFFD)],
+            vout=[TxOut(1, b"\x51")], locktime=0)
+        child = Transaction(
+            version=2,
+            vin=[TxIn(OutPoint(parent.txid(), 0), sequence=0xFFFFFFFD)],
+            vout=[TxOut(1, b"\x51")], locktime=0)
+        mp.txs[parent.txid()] = MempoolEntry(parent, 10, 0)
+        mp.txs[child.txid()] = MempoolEntry(child, 5000, 0)
+        self.assertEqual(mp._check_rbf(child, {parent.txid()}), 5010)
+
+
 if __name__ == "__main__":
     unittest.main()

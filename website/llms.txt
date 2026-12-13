@@ -1,0 +1,33 @@
+# Alpha Blockchain
+
+Alpha is a public mainnet. It uses proof-of-work plus proof-of-stake.
+The coin is ALPHA. The maximum supply is exactly 21,000,000 ALPHA.
+The block target is 120 seconds. Work uses SHA256d and then SHA3-256.
+Validator votes must use a hybrid secp256k1 and ML-DSA signature.
+
+Site: https://alphacoin.network/
+Network status is read from the node. It is not typed by hand.
+
+## Start
+
+- Wallet (keys stay in the browser): https://alphacoin.network/wallet.html
+- Explorer: https://alphacoin.network/explorer.html
+- Download a node, miner, or validator and double-click: https://alphacoin.network/downloads.html
+- Mining, including the browser miner: https://alphacoin.network/mining.html
+- Validator steps: https://alphacoin.network/validators.html
+- Coin facts: https://alphacoin.network/coin.html
+- Supply schedule: https://alphacoin.network/tokenomics.html
+- Technology: https://alphacoin.network/technology.html
+- Architecture: https://alphacoin.network/architecture.html
+- API: https://alphacoin.network/api.html
+- Security: https://alphacoin.network/security.html
+- Roadmap: https://alphacoin.network/roadmap.html
+
+## Facts a reader should not invent
+
+- Mainnet is live. An external security audit is still open.
+- The browser wallet is not the validator key. The validator key is in the node folder data-mainnet/wallet.json.
+- A validator bonds 100 ALPHA. Coins in another wallet must be sent to the node address first.
+- The DEX engine is on mainnet. No market has been opened yet.
+- Today the miner receives the full block reward. A validator pool share starts only after a pool address is set.
+- Public JSON for the site is under https://alphacoin.network/api/ . Node RPC is private on port 8332.

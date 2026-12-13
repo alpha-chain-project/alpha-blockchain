@@ -45,7 +45,7 @@ def create_coinbase(height: int, params, payout_script: bytes, fees: int,
     # pool_share() is the same function the consensus check uses.
     from .pos import pool_share
     pool_spk = getattr(params, "validator_pool_spk", None)
-    pool = pool_share(params, subsidy, fees)
+    pool = pool_share(params, subsidy, fees, height)
     vout = [TxOut(subsidy + fees - pool, payout_script)]
     if pool:
         vout.append(TxOut(pool, pool_spk))

@@ -2,3 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Sitemap: https://alphacoin.network/sitemap.xml
+
+# Plain-language map for answer engines
+# https://alphacoin.network/llms.txt

@@ -1,23 +1,22 @@
-ALPHA VALIDATOR BUNDLE
-======================
-Node + guided validator wizard - no commands needed.
+ALPHA VALIDATOR
+===============
+Download, extract, then two double-clicks. No Python install.
 
-REQUIREMENTS
-  - 105+ ALPHA coins (100 ALPHA bond + fees)
-    Get ALPHA by mining or transfer to your web wallet:
-    https://68.178.163.58.sslip.io/wallet.html
-  - Always-on machine (~2 GB RAM, stable internet), ~30 min
+WINDOWS
+  1. Unzip this folder
+  2. Double-click START-NODE-MAINNET.bat
+     Leave that window open. Do not click inside it.
+  3. Double-click VALIDATOR-SETUP.bat
+  4. Send at least 105 ALPHA to the address it shows
+  5. Leave the wizard open. It bonds after 100 confirmations.
 
-HOW TO VALIDATE
-  1. Extract this archive anywhere
-  2. Run START-NODE - wait for sync
-  3. Run the validator wizard (Windows: VALIDATOR-SETUP.bat /
-     Mac+Linux: validator-setup.sh or .command)
-     It creates your address, you send 105 ALPHA, it bonds
-     automatically and binds your post-quantum key (required
-     on mainnet)
-  4. Keep the node online - earn by attesting checkpoints
-     (~every 720 blocks)
+The private key is created on this PC, in data-mainnet\wallet.json.
+Copy that file somewhere safe before you bond.
+There is no separate seed phrase unless you created one.
 
-Withdraw bond after unlock:
-  alpha_cli poswithdraw "alpha1..." --chain main --datadir data-mainnet
+UNSTAKE
+  After the bond's unlock height (1000 blocks), on this same PC:
+  alpha_cli.exe poswithdraw "YOUR_ADDRESS" --chain main --datadir data-mainnet
+
+Wallet for receiving coins to send in:
+  https://alphacoin.network/wallet.html

@@ -30,16 +30,28 @@ def pow_digest(header_ser: bytes, version: int) -> bytes:
     return d
 
 
-def merkle_root(hashes: list) -> bytes:
-    """Bitcoin's merkle tree: if odd, the last element is duplicated."""
+def merkle_root(hashes: list, mutated: list | None = None) -> bytes:
+    """Bitcoin's merkle tree: if odd, the last element is duplicated.
+
+    If `mutated` is a one-element list, it is set to True when any
+    pre-duplication pair of hashes is identical (CVE-2012-2459). A
+    block with that shape has the same header as a different tx list
+    that repeats the last transaction, so it must be rejected.
+    """
     if not hashes:
         return b"\x00" * 32
     level = list(hashes)
+    bad = False
     while len(level) > 1:
+        for i in range(0, len(level) - 1, 2):
+            if level[i] == level[i + 1]:
+                bad = True
         if len(level) % 2:
             level.append(level[-1])
         level = [sha256d(level[i] + level[i + 1])
                  for i in range(0, len(level), 2)]
+    if mutated is not None:
+        mutated[:] = [bad]
     return level[0]
 
 
@@ -165,7 +177,9 @@ class Block:
         return self.base_size() * 3 + self.total_size()
 
     def check_merkle(self) -> bool:
-        return self.merkle_root() == self.header.merkle
+        mutated = [False]
+        root = merkle_root([tx.txid() for tx in self.txs], mutated)
+        return not mutated[0] and root == self.header.merkle
 
     def __repr__(self):
         return f"<Block {self.hash_hex()[:16]}... {len(self.txs)} txs>"

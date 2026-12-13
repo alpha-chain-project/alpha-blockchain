@@ -339,6 +339,19 @@ class API:
         return {"type": "address", "id": q}
 
 
+def _normalize_api_path(path: str) -> str:
+    """/api/v1/... is the same surface as /api/...
+
+    v1 is frozen: a breaking change ships as /api/v2 and leaves /api/
+    and /api/v1/ on this behavior until a documented cutover.
+    """
+    if path == "/api/v1":
+        return "/api/"
+    if path.startswith("/api/v1/"):
+        return "/api/" + path[len("/api/v1/"):]
+    return path
+
+
 def make_handler(api: API):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -347,13 +360,14 @@ def make_handler(api: API):
         def do_GET(self):
             path = urlparse(self.path).path
             qs = parse_qs(urlparse(self.path).query)
+            path = _normalize_api_path(path)
             if path.startswith("/api/"):
                 self._api(path, qs)
             else:
                 self._static(path)
 
         def do_POST(self):
-            path = urlparse(self.path).path
+            path = _normalize_api_path(urlparse(self.path).path)
             if path.startswith("/api/"):
                 try:
                     n = int(self.headers.get("Content-Length", 0))
@@ -431,6 +445,11 @@ def make_handler(api: API):
                 elif route.startswith("invoice/"):
                     # public merchant-invoice status (checkout polling)
                     out = api.call("getinvoice", route[8:])
+                elif route == "version":
+                    out = {"api": "v1",
+                           "alias": "/api/v1/",
+                           "policy": "breaking changes ship as /api/v2; "
+                                     "/api/ and /api/v1/ stay compatible"}
                 elif route == "pos":
                     out = api.pos()
                 elif route == "peers":

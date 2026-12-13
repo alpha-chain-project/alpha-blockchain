@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Security — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain security: post-quantum hybrid signatures, PoW-v2 double hashing, Argon2id wallets, validator PQ attestations — and honest comparison vs Bitcoin and Ethereum.">
-<link rel="canonical" href="/security.html">
+<link rel="canonical" href="https://alphacoin.network/security.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Security — Alpha Blockchain">
 <meta property="og:description" content="Post-quantum hybrid signatures, PoW-v2, Argon2id wallets — quantum-ready security, honestly documented.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Security — Alpha Blockchain">
 <meta name="twitter:description" content="Post-quantum hybrid signatures, PoW-v2, Argon2id wallets — quantum-ready security, honestly documented."><meta name="robots" content="index, follow">
@@ -24,15 +24,18 @@
 .cmp .part{color:#ffb454}
 .qcard{border:1px solid var(--line-soft);border-radius:14px;padding:18px;background:var(--surface)}
 </style>
+<meta property="og:url" content="https://alphacoin.network/security.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Security — Alpha Blockchain", "url": "https://alphacoin.network/security.html", "description": "Alpha Blockchain security: post-quantum hybrid signatures, PoW-v2 double hashing, Argon2id wallets, validator PQ attestations — and honest comparison vs Bitcoin and Ethereum.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Security</h2>
+<h1>Security</h1>
 <p class="sub">Defense in depth — now including the <b>post-quantum layer</b>.
 We publish what is implemented <i>and</i> what is still open. No system is
 "unhackable" — our goal is layered resistance, continuous testing, and safe failure.</p>
 
-<h3 style="margin-top:34px">🧬 Post-quantum security — the Alpha difference</h3>
+<h3 style="margin-top:16px">🧬 Post-quantum security — the Alpha difference</h3>
 <p style="color:var(--ink-dim);max-width:820px">Bitcoin, Ethereum and every major
 chain today rely on <b>elliptic-curve signatures (secp256k1)</b>. A large quantum
 computer running Shor's algorithm could forge <i>any</i> signature and drain every
@@ -82,14 +85,14 @@ post-quantum together.</p>
     </ul></div>
   <div class="qcard"><h3 style="color:var(--accent)">🔑 Wallet hardening (implemented)</h3>
     <ul>
-      <li><b>Node wallet:</b> Argon2id KDF (memory-hard — GPU/ASIC seed cracking is ~1000× slower) + AES-256-GCM</li>
+      <li><b>Node wallet:</b> Argon2id KDF + AES-256-CBC, with a SHA-256 tag on the master key so a wrong passphrase fails closed</li>
       <li><b>Browser wallet:</b> PBKDF2-SHA-256 (310k iterations) + AES-256-GCM passphrase envelope, per-wallet salt — upgraded from single-round SHA-256</li>
       <li>PQ keypairs derived from seed, encrypted under the same master key</li>
       <li>Private keys never leave your device; no server ever sees a seed</li>
     </ul></div>
 </div>
 
-<h3 style="margin-top:40px">⚖️ Alpha vs. the chains you know</h3>
+<h3 style="margin-top:16px">⚖️ Alpha vs. the chains you know</h3>
 <p style="color:var(--ink-dim);max-width:820px">Honest comparison — we publish the trade-offs, not just the wins.</p>
 <table class="cmp">
   <tr><th>Capability</th><th>Alpha</th><th>Bitcoin</th><th>Ethereum</th><th>CEX (Binance)</th></tr>
@@ -109,7 +112,7 @@ priced in. Alpha bakes the migration into consensus <i>today</i>, so there is no
 rushed hard-fork later. What Alpha does not yet have is Bitcoin's 15-year battle
 testing and liquidity — that is exactly what the early mainnet phase is for.</div>
 
-<h3 style="margin-top:36px">Defense-in-depth layers</h3>
+<h3 style="margin-top:16px">Defense-in-depth layers</h3>
 <svg viewBox="0 0 720 210" style="width:100%;max-width:720px;display:block;margin:16px auto" role="img" aria-label="Defense in depth: an attack must pass consensus, mempool policy, P2P hardening, RPC auth, rate limits and wallet encryption">
   <g font-family="Space Grotesk,sans-serif">
     <rect x="40" y="10" width="640" height="180" rx="18" fill="none" stroke="#ff5d6c" stroke-opacity=".35" stroke-width="1.5"/>
@@ -122,7 +125,7 @@ testing and liquidity — that is exactly what the early mainnet phase is for.</
     <text x="150" y="122" fill="#34e0a1" font-size="11" font-weight="700">L3 · CONSENSUS — PoW-v2 + PQ signatures + hybrid PoS; every rule re-verified by every node</text>
     <text x="150" y="140" fill="#8b96ab" font-size="10">an attacker needs &gt;chainwork AND &gt;2/3 PQ-signed quorum AND a valid script — simultaneously</text>
   </g>
-  <text x="360" y="188" fill="#5ee6ff" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">L4 · WALLET (separate boundary) — Argon2id/PBKDF2 + AES-256-GCM at rest, keys never leave device</text>
+  <text x="360" y="188" fill="#5ee6ff" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">L4 · WALLET — node Argon2id+AES-CBC · browser PBKDF2+AES-GCM · keys stay on device</text>
 </svg>
 
 <div class="grid g2">
@@ -136,7 +139,7 @@ testing and liquidity — that is exactly what the early mainnet phase is for.</
       <li>CLTV/CSV median-time-past context fix</li>
       <li>RPC authentication fail-closed + constant-time compare</li>
       <li>Browser-wallet passphrase KDF upgraded: SHA-256 → PBKDF2-310k + salt</li>
-      <li>PQ signature paths fuzz/unit-tested (197-test suite green)</li>
+      <li>PQ signature paths fuzz/unit-tested (208-test suite green)</li>
     </ul></div>
   <div class="card"><h3 style="color:var(--danger)">Open — tracked items</h3>
     <ul>
@@ -144,13 +147,13 @@ testing and liquidity — that is exactly what the early mainnet phase is for.</
       <li>PQ signatures implemented + tested; external audit of the PQ code path pending</li>
       <li>P2P eclipse/DoS hardening continues (Phase 13)</li>
       <li>PoS enabled on mainnet — instant bond seizure (CLTV limitation), external audit coverage remains open</li>
-      <li>No independent audit yet — mainnet launch gated on the audit program</li>
+      <li>No independent firm audit yet — mainnet is already live; the external audit is still open</li>
     </ul></div>
 </div>
-<h3 style="margin-top:36px">Security program</h3>
+<h3 style="margin-top:16px">Security program</h3>
 <div class="grid g3" style="margin-top:16px">
   <div class="card"><h3>Threat models</h3><p>Per-component models: consensus, mining, validators, wallet, PQ layer, P2P, RPC, data, website, ops, ecosystem — in THREAT_MODELS.md.</p></div>
-  <div class="card"><h3>Testing</h3><p>Unit + integration + consensus regression tests (197 passing), PQ sign/verify/hybrid vectors, emission verification, reorg tests, adversarial mining tests, multi-surface fuzz clean.</p></div>
+  <div class="card"><h3>Testing</h3><p>208 tests pass (1 skipped), including PQ sign/verify/hybrid vectors, emission checks, reorg tests, adversarial mining tests, and a multi-surface fuzz run that stayed clean.</p></div>
   <div class="card"><h3>Disclosure</h3><p>Report vulnerabilities privately via the community channels; we aim for coordinated disclosure.</p></div>
 </div>
 <div class="note"><b>Honest status:</b> Alpha <b>mainnet is live</b> from genesis with the full

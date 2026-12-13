@@ -252,6 +252,31 @@ class Node:
             if peer in self.peers:
                 self.peers.remove(peer)
 
+    def peer_snapshot(self) -> list:
+        """Copy of the peer list. Callers must not hold peers_lock."""
+        with self.peers_lock:
+            return list(self.peers)
+
+    def handshaken_count(self) -> int:
+        return sum(1 for p in self.peer_snapshot() if p.handshake_done)
+
+    def has_live_peer(self, host: str) -> bool:
+        return any(p.alive and p.addr and p.addr[0] == host
+                   for p in self.peer_snapshot())
+
+    def sweep_stale_handshakes(self, timeout: float = 60.0) -> None:
+        """Drop sockets that never finished version/verack.
+
+        Those half-open connections used to count as peers, so the
+        seed redial never ran and the public stats stayed at 0.
+        """
+        now_t = time.time()
+        stale = [p for p in self.peer_snapshot()
+                 if (not p.handshake_done
+                     and now_t - p.connected_at > timeout)]
+        for p in stale:
+            p.close()
+
     # -- peer banning / abuse -------------------------------------------------
     BAN_SECONDS = 600
     BAN_STRIKES = 3
@@ -342,6 +367,20 @@ class Node:
     # ------------------------------------------------------------------
     # message dispatch
     # ------------------------------------------------------------------
+    def note_peer_height(self, peer, height: int) -> None:
+        """Remember the highest chain height this peer has shown us.
+
+        The version message only reports height once, at connect time.
+        Leaving that number on the dashboard made a caught-up peer look
+        stuck for hours.
+        """
+        try:
+            height = int(height)
+        except (TypeError, ValueError):
+            return
+        if height > getattr(peer, "best_height", 0):
+            peer.best_height = height
+
     def on_message(self, peer, command: str, payload: bytes) -> None:
         handler = getattr(self, f"_msg_{command}", None)
         if handler is None:
@@ -351,6 +390,22 @@ class Node:
         except (ChainError, MempoolError, ValueError, KeyError, IndexError):
             peer.send("reject", net.pack_reject(command, 0x10, "invalid"))
 
+    def _same_node_already(self, peer) -> bool:
+        """True if another live socket is already the same remote process.
+
+        One node dials every seed name, so the same machine showed up
+        three or four times and the dashboard counted each socket.
+        """
+        nonce = (peer.peer_version or {}).get("nonce")
+        if nonce is None:
+            return False
+        for other in self.peer_snapshot():
+            if other is peer or not other.alive:
+                continue
+            if (other.peer_version or {}).get("nonce") == nonce:
+                return True
+        return False
+
     def _msg_version(self, peer, payload: bytes) -> None:
         peer.peer_version = net.unpack_version(payload)
         # self-connection: remote nonce equal to ours means we dialed
@@ -358,12 +413,19 @@ class Node:
         if peer.peer_version.get("nonce") == peer.nonce:
             peer.close()
             return
+        if self._same_node_already(peer):
+            peer.close()
+            return
+        peer.best_height = int(peer.peer_version.get("start_height") or 0)
         if not peer.handshake_done:
             peer.send("verack")
             if peer.inbound:
                 peer.send_version()
 
     def _msg_verack(self, peer, payload: bytes) -> None:
+        if self._same_node_already(peer):
+            peer.close()
+            return
         if not peer.handshake_done:
             peer.handshake_done = True
             peer.send("sendheaders")
@@ -380,6 +442,11 @@ class Node:
     def _msg_inv(self, peer, payload: bytes) -> None:
         want = []
         for itype, h in net.unpack_inv(payload):
+            if itype in (net.MSG_BLOCK, net.MSG_WITNESS_BLOCK,
+                         net.MSG_FILTERED_BLOCK):
+                entry = self.chain.index.get(h)
+                if entry is not None:
+                    self.note_peer_height(peer, entry.height)
             if itype in (net.MSG_TX, net.MSG_WITNESS_TX):
                 if h not in self.mempool.txs:
                     want.append((net.MSG_TX, h))
@@ -442,6 +509,7 @@ class Node:
             self.mempool.remove_for_block(block)
             # relay fresh blocks
             self.broadcast_inv([(net.MSG_BLOCK, h)], exclude=peer)
+        self.note_peer_height(peer, entry.height)
 
     def _msg_getheaders(self, peer, payload: bytes) -> None:
         _, locator, stop = net.unpack_getheaders(payload)
@@ -473,6 +541,10 @@ class Node:
             peer.getdata(want[i:i + 500])
         if len(headers) == 2000 or new:
             self.request_headers(peer)
+        if headers:
+            entry = self.chain.index.get(headers[-1].hash())
+            if entry is not None:
+                self.note_peer_height(peer, entry.height)
 
     def _msg_getblocks(self, peer, payload: bytes) -> None:
         self._msg_getheaders(peer, payload)  # treat like getheaders

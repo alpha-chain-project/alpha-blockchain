@@ -1,30 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Whitepaper — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum signatures, 21M ALPHA tokenomics, security model and roadmap.">
-<link rel="canonical" href="/whitepaper.html">
+<link rel="canonical" href="https://alphacoin.network/whitepaper.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Whitepaper — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, 21M ALPHA tokenomics, security model and roadmap.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Whitepaper — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, 21M ALPHA tokenomics, security model and roadmap."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 <style>
-.wp h2{margin-top:44px}
+.wp h2{margin-top:22px}
 .wp p,.wp li{color:var(--ink-dim)}
 .wp ul{padding-left:22px}
 .wp li{margin:6px 0}
 .wp .card{margin:14px 0}
 </style>
+<meta property="og:url" content="https://alphacoin.network/whitepaper.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Whitepaper — Alpha Blockchain", "url": "https://alphacoin.network/whitepaper.html", "description": "Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum signatures, 21M ALPHA tokenomics, security model and roadmap.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap wp" style="max-width:860px">
-<h2>Alpha Blockchain Whitepaper</h2>
+<h1>Alpha Blockchain Whitepaper</h1>
 <p><b>Version 0.1 — development draft.</b> This document describes the protocol as
 implemented and specified to date. Sections marked <i>planned</i> are not yet live;
 we distinguish implemented behavior from roadmap explicitly.</p>
@@ -65,7 +68,7 @@ enforced by consensus. Full specification and threat model: THREAT_MODELS.md.</p
   <li><b>Hybrid signatures:</b> <code>secp256k1-ECDSA(64B) ‖ ML-DSA-65(3309B)</code> — BOTH halves must verify. An attacker must break classical ECC <i>and</i> lattice crypto simultaneously.</li>
   <li><b>PQ spend type:</b> witness program v1 with a new script type; algorithm IDs are versioned so future PQ schemes soft-upgrade without breaking old nodes.</li>
   <li><b>Validator PQ attestations:</b> <code>OP_REGISTER_PQ</code> binds an ML-DSA pubkey to a validator; votes carry hybrid signatures over a domain-separated digest (<code>ALPHA-POS-VOTE-PQ-v1</code>).</li>
-  <li><b>Wallet:</b> node wallet derives encrypted PQ keypairs (Argon2id KDF + AES-256-GCM); browser wallet passphrase envelope upgraded to PBKDF2-SHA-256 (310k iterations) + AES-256-GCM with per-wallet salt.</li>
+  <li><b>Wallet:</b> node wallet derives encrypted PQ keypairs (Argon2id KDF + AES-256-CBC); browser wallet passphrase envelope is PBKDF2-SHA-256 (310k iterations) + AES-256-GCM with per-wallet salt.</li>
   <li><b>Honest scope:</b> PQ-only (non-hybrid) spend types and external audit of the PQ path are tracked follow-ups — nothing here is claimed beyond implemented, tested code.</li>
 </ul>
 
@@ -93,7 +96,7 @@ launch. The DEX will distinguish native assets from any future bridged assets.</
 <ul>
   <li>Defense in depth: consensus rules, mempool policy, P2P hardening, RPC auth, encrypted wallet storage, post-quantum signatures.</li>
   <li>RPC is fail-closed: without configured credentials every request is rejected; binds localhost only.</li>
-  <li>Wallet seeds are encrypted at rest — node wallet uses <b>Argon2id</b> KDF + AES-256-GCM; browser wallet uses PBKDF2-SHA-256 (310k) + AES-256-GCM with per-wallet salt. Private keys never leave the device.</li>
+  <li>Wallet seeds are encrypted at rest — node wallet uses <b>Argon2id</b> KDF + AES-256-CBC; browser wallet uses PBKDF2-SHA-256 (310k) + AES-256-GCM with per-wallet salt. Private keys never leave the device.</li>
   <li>Custom cryptography was replaced with the reviewed <code>cryptography</code> library; PQ primitives use the NIST-standardized <code>pqcrypto</code>/liboqs bindings.</li>
   <li>P2P hardening: per-peer rate limits, strike→ban, peer-count caps, orphan/message-size limits; stratum requires password auth + rate-limited submits.</li>
   <li>Known critical items tracked openly: see SECURITY_RISK_REPORT.md — nothing is claimed "unhackable".</li>

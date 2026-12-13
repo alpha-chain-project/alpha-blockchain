@@ -1,22 +1,58 @@
 @echo off
 title Alpha Miner - MAINNET
 cd /d "%~dp0"
+setlocal EnableDelayedExpansion
 echo ============================================
-echo   Alpha Blockchain Miner - MAINNET
+echo   ALPHA MINER
+echo   Download, extract, double-click this file
 echo ============================================
-echo Rewards go to YOUR Alpha address. Get one free at:
-echo   https://68.178.163.58.sslip.io/wallet.html
 echo.
-set /p ADDR=Paste your ALPHA payout address (alpha1...):
-if "%ADDR%"=="" ( echo [X] No address - cancelled. & pause & exit /b 1 )
+echo This file does four things:
+echo   1. Asks for the address that should receive coins
+echo   2. Asks how many CPU threads to use
+echo   3. Opens the node in a second window
+echo   4. Starts mining
 echo.
-echo [1/2] Starting your node in a separate window...
-start "Alpha Node - KEEP THIS OPEN" cmd /k "alphad.exe --chain main --datadir data-mainnet"
-echo     Waiting 20 seconds for the node to start...
-timeout /t 20 /nobreak >nul
+echo Keep both windows open. Closing this window stops mining.
+echo Get a free address: https://alphacoin.network/wallet.html
 echo.
-echo [2/2] Starting miner - rewards go to: %ADDR%
-echo Press Ctrl+C in THIS window to stop mining.
+set /p ADDR=Paste your ALPHA address (alpha1...):
+if "%ADDR%"=="" (
+  echo [X] No address. Nothing was started.
+  pause
+  exit /b 1
+)
+echo.
+echo This PC has %NUMBER_OF_PROCESSORS% logical processors.
+echo More threads mine faster and make the PC hotter.
+set /a HALF=%NUMBER_OF_PROCESSORS% / 2
+if %HALF% LSS 1 set HALF=1
+set /p THREADS=How many threads? Press Enter for %HALF%:
+if "%THREADS%"=="" set "THREADS=%HALF%"
+set /a THREADS=%THREADS% 2>nul
+if %THREADS% LSS 1 set THREADS=1
+if %THREADS% GTR %NUMBER_OF_PROCESSORS% set THREADS=%NUMBER_OF_PROCESSORS%
+echo.
+echo Mining with %THREADS% thread(s) to %ADDR%
+echo.
+echo [1/2] Node window...
+netstat -ano | findstr "127.0.0.1:8332" | findstr "LISTENING" >nul
+if errorlevel 1 (
+  start "Alpha Node - KEEP THIS OPEN" cmd /k "alphad.exe --chain main --datadir data-mainnet"
+  echo     Waiting 20 seconds for the node to open...
+  timeout /t 20 /nobreak >nul
+) else (
+  echo     A node is already running. This miner will use it.
+)
+tasklist /FI "IMAGENAME eq mine_alpha.exe" | find /I "mine_alpha.exe" >nul
+if not errorlevel 1 (
+  echo A miner is already running. Close that window first.
+  pause
+  exit /b 1
+)
+echo [2/2] Mining. Press Ctrl+C here to stop.
 echo ============================================
-mine_alpha.exe --rpcport 8332 --datadir data-mainnet --address %ADDR% --threads 0
+mine_alpha.exe --rpcport 8332 --datadir data-mainnet --address %ADDR% --threads %THREADS%
+echo.
+echo Miner stopped.
 pause

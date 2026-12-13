@@ -1,10 +1,16 @@
-ALPHA NODE BUNDLE
-=================
-Extract and run the START-NODE script for your OS.
-First run downloads a chain snapshot automatically.
-Keep the window open - your node helps secure the network.
+ALPHA NODE
+==========
+Download, extract, double-click. No Python install.
 
-Mine:      download the alpha-miner bundle
-Validate:  download the alpha-validator bundle (needs 100+ ALPHA)
-Wallet:    https://68.178.163.58.sslip.io/wallet.html
-Guide:     https://github.com/alpha-chain-project/alpha-blockchain
+WINDOWS
+  1. Unzip this folder
+  2. Double-click START-NODE-MAINNET.bat
+  3. Leave that window open
+     Do not click inside it
+
+The first start downloads a chain snapshot, then the node
+keeps syncing. Closing the window stops the node.
+
+Mine:     use the miner bundle instead
+Validate: use the validator bundle, after you have 105 ALPHA
+Wallet:   https://alphacoin.network/wallet.html

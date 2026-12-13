@@ -720,6 +720,56 @@ class TestRewardSplit(unittest.TestCase):
         return sum(o.value for o in block.txs[0].vout
                    if o.script_pubkey == self.POOL_SPK)
 
+    def test_split_is_95_5_subsidy_and_80_20_fees(self):
+        """Miner keeps 95% of subsidy and 80% of fees; pool takes the rest."""
+        from alpha.pos import pool_share
+        subsidy = 10 * constants.COIN
+        fees = 10_000
+        pool = pool_share(self.params, subsidy, fees, height=1)
+        self.assertEqual(pool, subsidy * 500 // 10000
+                         + fees * 2000 // 10000)
+        self.assertEqual(subsidy + fees - pool,
+                         subsidy * 9500 // 10000 + fees * 8000 // 10000)
+
+    def test_mainnet_pool_starts_at_activation_height(self):
+        """Historical mainnet blocks pay the miner 100%. The split
+        starts at pos_pool_activation_height and not before."""
+        from alpha.pos import pool_share
+        p = constants.MAINNET
+        act = p.pos_pool_activation_height
+        self.assertEqual(act, 210240)
+        self.assertIsNotNone(p.validator_pool_spk)
+        subsidy = 10 * constants.COIN
+        self.assertEqual(pool_share(p, subsidy, 5000, act - 1), 0)
+        self.assertEqual(pool_share(p, subsidy, 5000, None), 0)
+        self.assertEqual(
+            pool_share(p, subsidy, 5000, act),
+            subsidy * 500 // 10000 + 5000 * 2000 // 10000)
+
+    def test_activation_height_gates_coinbase(self):
+        params = replace(constants.REGTEST, pos_pool_activation_height=3)
+        chain = Blockchain(params)
+        key = WalletKey(9)
+        for _ in range(2):
+            mine_block(chain, key)
+        # heights 1 and 2: no pool output required
+        for h in (1, 2):
+            block = chain.get_block(chain.get_block_index(h).hash)
+            self.assertEqual(
+                sum(o.value for o in block.txs[0].vout
+                    if o.script_pubkey == params.validator_pool_spk), 0)
+        b = miner.create_block_template(chain, None, key.script_p2pkh)
+        paid = sum(o.value for o in b.txs[0].vout
+                   if o.script_pubkey == params.validator_pool_spk)
+        self.assertEqual(paid, chain.subsidy(3) * 500 // 10000)
+        # stripping the pool output at the activation height is invalid
+        b.txs[0].vout = [o for o in b.txs[0].vout
+                         if o.script_pubkey != params.validator_pool_spk]
+        b.compute_merkle()
+        assert miner.mine_block(b, params.pow_limit_bits)
+        with self.assertRaises(ChainError):
+            chain.add_block(b)
+
     def test_coinbase_pays_pool_share(self):
         tip = self.chain.blocks[self.chain.tip.hash]
         subsidy = self.chain.subsidy(self.chain.height)

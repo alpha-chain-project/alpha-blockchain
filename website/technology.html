@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Technology — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.">
-<link rel="canonical" href="/technology.html">
+<link rel="canonical" href="https://alphacoin.network/technology.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Technology — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.">
-<meta property="og:image" content="/assets/logo-mark.svg">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Technology — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2, UTXO model, SegWit/Taproot script."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta property="og:url" content="https://alphacoin.network/technology.html">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Technology — Alpha Blockchain", "url": "https://alphacoin.network/technology.html", "description": "Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>Technology</h2>
+<h1>Technology</h1>
 <p class="sub">Alpha is a UTXO blockchain derived from Bitcoin's proven security model,
 extended with a Proof-of-Stake finality layer and a post-quantum signature
 stack — live on public mainnet.</p>
@@ -38,7 +41,7 @@ stack — live on public mainnet.</p>
       <li><b>PQ spend type</b> — witness program v1, versioned algorithm IDs</li>
       <li><b>PQ validator votes</b> — OP_REGISTER_PQ binding + hybrid attestations;
         <b>mandatory on mainnet</b> (<code>pos_require_pq</code>) — classical-only votes are rejected</li>
-      <li><b>Wallet KDF</b> — Argon2id (node) / PBKDF2-310k (browser) + AES-256-GCM</li>
+      <li><b>Wallet KDF</b> — node: Argon2id + AES-256-CBC. Browser: PBKDF2-310k + AES-256-GCM</li>
       <li><b>Crypto-agility</b> — algorithm IDs allow future PQ upgrades without a hard fork</li>
     </ul></div>
   <div class="card"><h3>L2 — PoS finality (mainnet)</h3>
@@ -48,7 +51,7 @@ stack — live on public mainnet.</p>
       <li>In-block attestations, 2/3 quorum checkpoints, finality</li>
       <li>Slashing for provable equivocation — evidence-based only</li>
       <li>Delegation, unbonding delay, inactivity handling, key rotation (OP_ROTATE)</li>
-      <li>Reward accounting with OP_CLAIM payouts; validator pool split on mainnet</li>
+      <li>Reward accounting with OP_CLAIM. A pool split pays out only after a pool address is set; mainnet does not have one yet</li>
       <li><b>Status:</b> live on mainnet; external audit coverage ongoing</li>
     </ul></div>
   <div class="card"><h3>L0 — Networking</h3>

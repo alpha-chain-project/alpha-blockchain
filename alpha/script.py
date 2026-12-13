@@ -885,9 +885,12 @@ def _check_signature(sig: bytes, pubkey: bytes, script_code: bytes,
             return False
         ext = (ctx.tapleaf_hash + b"\x00"
                + struct.pack("<I", ctx.tapleaf_codesep_pos))
-        sighash = ctx.tx.signature_hash_v1(
-            ctx.n_in, ctx.all_prevouts["amounts"],
-            ctx.all_prevouts["spks"], hash_type, ext=ext)
+        try:
+            sighash = ctx.tx.signature_hash_v1(
+                ctx.n_in, ctx.all_prevouts["amounts"],
+                ctx.all_prevouts["spks"], hash_type, ext=ext)
+        except (IndexError, ValueError):
+            return False
         return _schnorr.schnorr_verify(sighash, pubkey, sig[:64])
     hash_type = sig[-1]
     try:
@@ -1137,9 +1140,12 @@ def eval_witness_program(witver: int, witprog: bytes, witness: list,
             if hash_type not in (0x00, 0x01, 0x02, 0x03,
                                  0x81, 0x82, 0x83):
                 raise ScriptError("bad taproot sighash")
-            sighash = ctx.tx.signature_hash_v1(
-                ctx.n_in, prevouts["amounts"], prevouts["spks"],
-                hash_type)
+            try:
+                sighash = ctx.tx.signature_hash_v1(
+                    ctx.n_in, prevouts["amounts"], prevouts["spks"],
+                    hash_type)
+            except (IndexError, ValueError):
+                raise ScriptError("taproot sighash failed")
             if not _schnorr.schnorr_verify(sighash, witprog, sig[:64]):
                 raise ScriptError("taproot signature failed")
             return
@@ -1155,7 +1161,15 @@ def eval_witness_program(witver: int, witprog: bytes, witness: list,
             ctx.sigversion = SIGVERSION_TAPSCRIPT
             ctx.tapleaf_hash = _schnorr.tapleaf_hash(tapscript)
             ctx.tapleaf_codesep_pos = 0xFFFFFFFF
-            eval_script(list(args), tapscript, ctx)
+            stack = list(args)
+            eval_script(stack, tapscript, ctx)
+            # BIP342: execution that leaves an empty or false stack
+            # must fail. Without this, `<pk> OP_CHECKSIG` with an empty
+            # signature (NULLFAIL allows empty) spends the output.
+            if not stack or not cast_to_bool(stack[-1]):
+                raise ScriptError("tapscript failed")
+            if any(len(i) > MAX_SCRIPT_ELEMENT_SIZE for i in stack):
+                raise ScriptError("witness item too large")
             return
         raise ScriptError("bad taproot witness")
     if witver == 2 and len(witprog) == 32:

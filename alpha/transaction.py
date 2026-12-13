@@ -311,15 +311,15 @@ class Transaction:
         base = hash_type & 0x03
         anyone = bool(hash_type & SIGHASH_ANYONECANPAY)
 
+        # BIP341 (not BIP143): sha_sequences is omitted ONLY for
+        # ANYONECANPAY. SIGHASH_NONE / SINGLE still commit to every
+        # input's nSequence. sha_outputs is omitted for NONE and SINGLE;
+        # SINGLE appends its one output later, in the per-input section.
         sha_prevouts = b"" if anyone else sha(ser_outpoints())
         sha_amounts = b"" if anyone else sha(ser_amounts())
         sha_spks = b"" if anyone else sha(ser_spks())
-        sha_seqs = (b"" if anyone or base in (0x02, 0x03)
-                    else sha(ser_sequences()))
-        if base == 0x03:  # SINGLE
-            sha_outs = b"" if n_in >= len(self.vout) else sha(
-                self.vout[n_in].serialize())
-        elif base == 0x02:  # NONE
+        sha_seqs = b"" if anyone else sha(ser_sequences())
+        if base in (0x02, 0x03):  # NONE, SINGLE
             sha_outs = b""
         else:
             sha_outs = sha(ser_outputs())
@@ -339,7 +339,9 @@ class Transaction:
             m += struct.pack("<I", n_in)
         if annex is not None:
             m += sha(ser_varstr(annex))
-        if base == 0x03 and n_in < len(self.vout):
+        if base == 0x03:  # SINGLE — one output, after the input section
+            if n_in >= len(self.vout):
+                raise ValueError("SIGHASH_SINGLE input has no output")
             m += sha(self.vout[n_in].serialize())
         m += ext                     # BIP342: tapleaf_hash||key_version||codesep
         return hashlib_tagged("TapSighash", b"\x00" + m)

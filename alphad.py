@@ -181,13 +181,17 @@ def main() -> int:
         reconnect_every = 0
         while not node.stopped:
             time.sleep(1)
-            # if we lost all peers, retry seed nodes every ~60s
+            # Drop sockets that never finished the handshake, then
+            # redial seeds if no real peer remains. 30s is inside the
+            # public page's 100s freshness window.
             reconnect_every += 1
-            if reconnect_every >= 60:
+            if reconnect_every >= 30:
                 reconnect_every = 0
-                if not node.peers:
+                node.sweep_stale_handshakes()
+                if node.handshaken_count() == 0:
                     for s in params.seed_nodes:
-                        node.connect(s, params.default_port)
+                        if not node.has_live_peer(s):
+                            node.connect(s, params.default_port)
             if args.prune:
                 prune_every += 1
                 if prune_every >= 60:

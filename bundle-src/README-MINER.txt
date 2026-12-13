@@ -1,14 +1,19 @@
-ALPHA MINER BUNDLE
-==================
-Everything included - node, solo miner, launcher.
+ALPHA MINER
+===========
+Download, extract, double-click. No Python install.
 
-HOW TO MINE (no commands needed)
-  1. Extract this archive anywhere
-  2. Get a payout address: https://68.178.163.58.sslip.io/wallet.html
-  3. Run START-MINING (Windows: .bat / Mac+Linux: .sh or .command)
-  4. Paste your alpha1... address when asked - mining starts
-  5. Keep both windows open
+WINDOWS
+  1. Unzip this folder
+  2. Double-click START-MINING.bat
+  3. Paste your alpha1 address
+     (create one at https://alphacoin.network/wallet.html)
+  4. Type how many CPU threads to use
+     Press Enter to use half of your processors
+  5. Leave both windows open
 
-CPU control: edit the start script, change --threads 0 to e.g. 4.
-Solo mining pays 100% of block rewards. Mined coins need 100
-confirmations before spending.
+LINUX
+  Same steps with START-MINING.sh
+
+More threads hash faster and heat the PC more.
+Mined coins need 100 confirmations before they can be spent.
+The node window must stay open while you mine.

@@ -3,83 +3,125 @@ title Alpha Validator Setup - MAINNET
 cd /d "%~dp0"
 setlocal EnableDelayedExpansion
 set "CLI=alpha_cli.exe --chain main --datadir data-mainnet"
+set "ADDRFILE=%~dp0validator-address.txt"
 echo ============================================================
 echo   ALPHA VALIDATOR SETUP - MAINNET
-echo   Easy mode - just follow the prompts, no typing commands
 echo ============================================================
 echo.
-echo This wizard will:
-echo   1. Check your node is running
-echo   2. Create your validator address
-echo   3. Bond 100 ALPHA (after you send the coins)
-echo   4. Bind your post-quantum key (required on mainnet)
+echo WHAT A VALIDATOR IS
+echo   The validator is this PC's node, not a website account.
+echo   START-NODE-MAINNET.bat must stay open. That window is the
+echo   validator process. This wizard only bonds from that node.
 echo.
-pause
+echo WHERE THE KEY IS
+echo   The address below already has its private key inside
+echo   this folder: data-mainnet\wallet.json
+echo   There is no separate seed phrase unless you created one.
+echo   Back up that wallet.json file, and write down the key once:
+echo     alpha_cli.exe dumpprivkey YOUR_ADDRESS --chain main --datadir data-mainnet
+echo   Anyone with that key or that file controls the stake.
+echo.
+echo COINS
+echo   Only coins inside THIS node wallet can be bonded.
+echo   Coins in the website wallet, or on another address, stay
+echo   there until you send at least 105 ALPHA to the address below.
+echo   You do have to transfer. The node cannot see coins it does
+echo   not hold.
+echo.
+echo UNSTAKE LATER
+echo   The bond locks for 1000 blocks after it confirms.
+echo   After that height, on this same PC, with this same wallet:
+echo     alpha_cli.exe poswithdraw "YOUR_ADDRESS" --chain main --datadir data-mainnet
+echo   The coins come back to this address. Without wallet.json
+echo   or the private key, you cannot withdraw.
+echo.
+echo This window stays open. Bonding starts by itself after
+echo 105 ALPHA on the address below has 100 confirmations.
+echo.
 echo [1/5] Checking your node...
-%CLI% getblockcount >nul 2>&1
+%CLI% getblockcount > "%TEMP%\alpha_height.txt" 2>"%TEMP%\alpha_cli_err.txt"
 if errorlevel 1 (
   echo.
   echo [X] Node not reachable.
-  echo     Run START-NODE-MAINNET.bat first, wait until it
-  echo     finishes syncing, then run this wizard again.
+  type "%TEMP%\alpha_cli_err.txt"
+  echo.
+  echo Start START-NODE-MAINNET.bat in this same folder and leave
+  echo that window open. Do not click inside it or press keys there.
+  echo A click freezes the node. A second node window will exit.
   pause
   exit /b 1
 )
-echo     [OK] Node is online.
+set /p HEIGHT=<"%TEMP%\alpha_height.txt"
+echo     [OK] Node is online. Height !HEIGHT!
+echo     Leave the node window open until the height matches the
+echo     block count on https://alphacoin.network/
 echo.
-echo [2/5] Creating your validator address...
-set "VALADDR="
-for /f "usebackq delims=" %%A in (`%CLI% getnewaddress 2^>nul`) do set "VALADDR=%%A"
-if "%VALADDR%"=="" (
-  echo [X] Could not create an address - is the node fully synced?
-  pause
-  exit /b 1
+echo [2/5] Validator address...
+if exist "%ADDRFILE%" (
+  set /p VALADDR=<"%ADDRFILE%"
+) else (
+  %CLI% getnewaddress > "%ADDRFILE%" 2>"%TEMP%\alpha_cli_err.txt"
+  if errorlevel 1 (
+    echo [X] Could not create an address.
+    type "%TEMP%\alpha_cli_err.txt"
+    pause
+    exit /b 1
+  )
+  set /p VALADDR=<"%ADDRFILE%"
 )
 echo.
 echo     ==================================================
 echo       YOUR VALIDATOR ADDRESS:
-echo       %VALADDR%
+echo       !VALADDR!
 echo     ==================================================
 echo.
-echo >>> ACTION NEEDED <<<
-echo   1. Open https://68.178.163.58.sslip.io/wallet.html
-echo   2. Unlock your wallet
-echo   3. SEND at least 105 ALPHA to the address above
-echo   4. Wait ~10-20 minutes for ~100 confirmations
+echo Send at least 105 ALPHA to that address from your wallet:
+echo   https://alphacoin.network/wallet.html
 echo.
-pause
-echo [3/5] Bonding 100 ALPHA - locks your stake, registers you...
-%CLI% posbond 100 "%VALADDR%" 1000
+echo Waiting for 100 confirmations. This window checks every 30s.
+echo Do not press a key. Ctrl+C stops the wizard only.
+echo.
+:waitbal
+for /f "delims=" %%H in ('%CLI% getblockcount 2^>nul') do set "HEIGHT=%%H"
+for /f "delims=" %%B in ('%CLI% getbalance 100 2^>nul') do set "BAL=%%B"
+if "!BAL!"=="" set "BAL=0"
+echo     height !HEIGHT!    confirmed balance !BAL! ALPHA    need 105
+powershell -NoProfile -Command "try { if ([double]'!BAL!' -ge 105) { exit 0 } else { exit 1 } } catch { exit 1 }"
 if errorlevel 1 (
-  echo.
-  echo [X] Bond failed - most likely your coins have not reached
-  echo     100 confirmations yet. Wait a bit and run this wizard again.
-  pause
-  exit /b 1
+  timeout /t 30 /nobreak >nul
+  goto waitbal
 )
-echo     [OK] Bond transaction sent. Waiting for confirmation...
+echo.
+echo [3/5] Bonding 100 ALPHA...
+%CLI% posbond 100 "!VALADDR!" 1000
+if errorlevel 1 (
+  echo [X] Bond was rejected. Waiting, then trying again.
+  timeout /t 60 /nobreak >nul
+  goto waitbal
+)
+echo     [OK] Bond sent. Waiting until the node sees your validator...
 echo.
 :waitbond
 timeout /t 30 /nobreak >nul
 %CLI% posinfo > "%TEMP%\alpha_posinfo.json" 2>nul
-findstr /c:"\"validators\": 1" "%TEMP%\alpha_posinfo.json" >nul
-if errorlevel 1 (
-  echo     still confirming - waiting another 30s...
+findstr /c:"\"validators\": 0" "%TEMP%\alpha_posinfo.json" >nul
+if not errorlevel 1 (
+  echo     still confirming...
   goto waitbond
 )
-echo     [OK] You are now a registered validator!
+echo     [OK] Validator is registered.
 echo.
-echo [4/5] Binding your post-quantum key (REQUIRED on mainnet)...
-%CLI% posregisterpq "%VALADDR%"
-echo     [OK] PQ key bound - your votes will be quantum-secure.
+echo [4/5] Binding your post-quantum key...
+%CLI% posregisterpq "!VALADDR!"
+if errorlevel 1 (
+  echo [X] PQ bind failed. Run this wizard again after the bond confirms.
+  pause
+  exit /b 1
+)
+echo     [OK] PQ key bound.
 echo.
-echo [5/5] Setup complete!
-echo.
-echo NEXT STEPS:
-echo   - Keep START-NODE-MAINNET.bat running 24/7 to earn rewards
-echo   - Attest every ~720 blocks to earn your full share
-echo   - Technical voting guide: https://68.178.163.58.sslip.io/validators.html
-echo   - Check status anytime:
-echo       alpha_cli.exe posinfo --chain main --datadir data-mainnet
+echo [5/5] Setup complete.
+echo Keep START-NODE-MAINNET.bat open. Do not click inside that window.
+echo Attest about every 720 blocks. Status: alpha_cli.exe posinfo --chain main --datadir data-mainnet
 echo.
 pause

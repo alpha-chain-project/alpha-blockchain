@@ -206,8 +206,9 @@ crontab -e
   different checkpoints at the same height). Vote honestly.
 - Bond unlocks after the `blocks` parameter — `poswithdraw` returns
   funds to your address once matured.
-- Rewards: with no pool spk configured on mainnet, 100% of subsidy goes
-  to miners; the PoS reward split activates when `validator_pool_spk`
-  is set (post-audit decision). When active, delegated-weight rewards
+- Rewards: mainnet pool script is set (`1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf`).
+  Blocks before height 210240 pay the miner 100%. From 210240 the coinbase
+  pays 5% of subsidy and 20% of fees to the pool. Delegated-weight rewards
   split 80% delegator (OP_CLAIMD) / 20% operator (`pos_delegator_share_bps`).
+  See `docs/MAINNET_POOL.md`.
 - Never paste your WIF anywhere except the VPS `importprivkey` call.

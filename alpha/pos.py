@@ -122,15 +122,21 @@ QUORUM_NUM = 2      # 2/3 of eligible bonded stake
 QUORUM_DEN = 3
 
 
-def pool_share(params, subsidy: int, fees: int) -> int:
+def pool_share(params, subsidy: int, fees: int,
+               height: int | None = None) -> int:
     """Validator pool share of a block reward (sats).
 
     Single source of truth used by BOTH the coinbase builder
     (miner.create_coinbase) and the consensus check
     (Blockchain._connect_block) so the two can never diverge.
-    Returns 0 when no pool script is configured.
+    Returns 0 when no pool script is configured, and also before
+    `pos_pool_activation_height` so a live chain can turn the split
+    on without invalidating blocks that paid the miner 100%.
     """
     if getattr(params, "validator_pool_spk", None) is None:
+        return 0
+    act = int(getattr(params, "pos_pool_activation_height", 0) or 0)
+    if act and (height is None or height < act):
         return 0
     return (subsidy * getattr(params, "pos_subsidy_share_bps", 0) // 10000
             + fees * getattr(params, "pos_fee_share_bps", 0) // 10000)

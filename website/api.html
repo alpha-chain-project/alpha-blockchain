@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>API Reference — Alpha Blockchain</title>
 <meta name="description" content="Alpha Blockchain public API: REST endpoints and JSON-RPC methods for explorer data, mining, DEX market data, payments, identity and wallet — with examples.">
 <link rel="canonical" href="https://alphacoin.network/api.html">
@@ -15,16 +15,19 @@
 <meta name="twitter:description" content="Alpha Blockchain public API reference with examples."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
+<meta name="theme-color" content="#07090f">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "API Reference — Alpha Blockchain", "url": "https://alphacoin.network/api.html", "description": "Alpha Blockchain public API: REST endpoints and JSON-RPC methods for explorer data, mining, DEX market data, payments, identity and wallet — with examples.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h2>API reference</h2>
+<h1>API reference</h1>
 <p class="sub">Alpha exposes two API surfaces:
 <br><b>1. Public REST API</b> — <code>/api/*</code> on the explorer host. No auth,
 rate-limited per IP, read + broadcast only. Safe for wallets, exchanges,
 dashboards and bots.
-<br><b>2. Node JSON-RPC</b> — on <code>alphad</code> (default port 18443), HTTP Basic
-auth via the node's cookie file. Full node + wallet control for operators.</p>
+<br><b>2. Node JSON-RPC</b> — on <code>alphad</code>, bound to <code>127.0.0.1</code>.
+Mainnet port <b>8332</b>, testnet 18332, regtest 18443. HTTP Basic auth uses the
+datadir <code>.cookie</code> file. That port is not a public API.</p>
 
 <h3>Quick start</h3>
 <div class="card"><pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># chain stats
@@ -42,9 +45,10 @@ curl "https://alphacoin.network/api/minework?address=alpha1q…&pool=1"</pre>
 <code>{"error": "…"}</code> with HTTP 4xx/5xx. Rate limits return HTTP 429 —
 back off and retry; limits are per-IP and per-route.</p></div>
 
-<h3 style="margin-top:36px">Explorer &amp; chain data</h3>
+<h3 style="margin-top:16px">Explorer &amp; chain data</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
+<tr><td class="mono-s">GET /api/version</td><td>API version. <code>/api/v1/...</code> is the same surface as <code>/api/...</code>. Breaking changes ship as <code>/api/v2/</code>.</td></tr>
 <tr><td class="mono-s">GET /api/stats</td><td>Chain name, height, supply, difficulty, hashrate, mempool size, peer count</td></tr>
 <tr><td class="mono-s">GET /api/blocks?n=</td><td>Latest N blocks (default 20)</td></tr>
 <tr><td class="mono-s">GET /api/block/&lt;hash&gt;</td><td>Block header + full transaction list</td></tr>
@@ -56,7 +60,7 @@ back off and retry; limits are per-IP and per-route.</p></div>
 <tr><td class="mono-s">GET /api/pos</td><td>PoS finality status — validators, bonded stake, quorum, finalized checkpoints</td></tr>
 </table></div>
 
-<h3 style="margin-top:32px">Addresses &amp; balances</h3>
+<h3 style="margin-top:16px">Addresses &amp; balances</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
 <tr><td class="mono-s">GET /api/address/&lt;addr&gt;</td><td>Balance, confirmed/unconfirmed, transaction history, UTXOs</td></tr>
@@ -70,7 +74,7 @@ back off and retry; limits are per-IP and per-route.</p></div>
 outputs are all supported. Post-quantum (ML-DSA) spends use witness program
 v1 outputs — see the <a href="whitepaper.html">whitepaper §3a</a>.</p>
 
-<h3 style="margin-top:32px">Mining</h3>
+<h3 style="margin-top:16px">Mining</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
 <tr><td class="mono-s">GET /api/minework?address=&lt;addr&gt;&amp;pool=0|1</td><td>Block template for external miners. Returns <code>workid, data (76-byte header hex), target, height, reward</code>. Rate-limited: 1 template / 5s per address</td></tr>
@@ -85,7 +89,7 @@ block reward is distributed pro-rata. Reference clients:
 <a href="mining.html">the mining page</a>. All support <code>--threads N</code>
 CPU control.</p>
 
-<h3 style="margin-top:32px">Market data (DEX &amp; AMM)</h3>
+<h3 style="margin-top:16px">Market data (DEX &amp; AMM)</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
 <tr><td class="mono-s">GET /api/markets</td><td>All markets with price, volume, liquidity</td></tr>
@@ -97,7 +101,7 @@ CPU control.</p>
 <tr><td class="mono-s">GET /api/pools</td><td>AMM pool states (reserves, prices)</td></tr>
 </table></div>
 
-<h3 style="margin-top:32px">Payments &amp; merchant tools</h3>
+<h3 style="margin-top:16px">Payments &amp; merchant tools</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
 <tr><td class="mono-s">GET /api/invoices</td><td>List payment invoices</td></tr>
@@ -108,7 +112,7 @@ CPU control.</p>
 <tr><td class="mono-s">POST /api/support</td><td>Submit a support request / contact message</td></tr>
 </table></div>
 
-<h3 style="margin-top:32px">Identity, NFTs &amp; business layer</h3>
+<h3 style="margin-top:16px">Identity, NFTs &amp; business layer</h3>
 <div class="card tablecard"><table>
 <tr><th>Endpoint</th><th>Description</th></tr>
 <tr><td class="mono-s">GET /api/identity/&lt;id&gt; · /api/kyc/&lt;id&gt;</td><td>Identity profile + KYC credential status</td></tr>
@@ -123,7 +127,7 @@ CPU control.</p>
 <tr><td class="mono-s">GET /api/games?game=</td><td>Game achievement records</td></tr>
 </table></div>
 
-<h3 style="margin-top:36px">Node JSON-RPC (operator, auth required)</h3>
+<h3 style="margin-top:16px">Node JSON-RPC (operator, auth required)</h3>
 <p class="sub">HTTP POST to <code>http://&lt;node&gt;:18443/</code> with
 <code>Authorization: Basic &lt;base64(user:pass)&gt;</code> — credentials come from
 the node's <code>.cookie</code> file in its datadir. Example:</p>
@@ -133,7 +137,7 @@ the node's <code>.cookie</code> file in its datadir. Example:</p>
 <p style="margin-top:10px">Or use the CLI: <code>python alpha_cli.py --chain test
 --rpcport 18332 --datadir ./data-testnet &lt;method&gt; [args…]</code></p></div>
 
-<h3 style="margin-top:32px">RPC method groups</h3>
+<h3 style="margin-top:16px">RPC method groups</h3>
 <div class="card tablecard"><table>
 <tr><th>Group</th><th>Methods</th></tr>
 <tr><td><b>Chain</b></td><td class="mono-s">getblockchaininfo getblockcount getbestblockhash getblockhash getblockheader getblock getblockstats getchaintips getblockfilter gettxoutproof verifytxoutproof scantxoutset gettxout estimatesmartfee getmininginfo uptime getnetworkinfo getnetworkhashps getconnectioncount getpeerinfo getbanlist addnode stop</td></tr>
@@ -151,7 +155,7 @@ the node's <code>.cookie</code> file in its datadir. Example:</p>
 <tr><td><b>PoS</b></td><td class="mono-s">posinfo posvalidators posvotes posfinality posevidence posregister posbond posvote poswithdraw</td></tr>
 </table></div>
 
-<h3 style="margin-top:32px">Address &amp; tx formats</h3>
+<h3 style="margin-top:16px">Address &amp; tx formats</h3>
 <div class="card"><ul>
 <li><b>Addresses</b> — bech32-style: HRP <code>alpha</code>/<code>alphat</code>/<code>alphart</code> + witness version + 20-byte hash. Legacy P2PKH uses <code>alphaq…</code>.</li>
 <li><b>Transactions</b> — standard serialization; <code>decoderawtransaction</code> shows vin/vout/scripts. OP_RETURN used for token/DEX/NFT ops.</li>
