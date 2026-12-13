@@ -149,18 +149,20 @@ class ChainParams:
                                     # attestations — validators MUST bind
                                     # an ML-DSA key via OP_REGISTER_PQ and
                                     # vote with hybrid signatures
-    # one-time difficulty resets: tuple of (height, work_divisor) pairs.
-    # At each listed height the next block's required work is divided by
-    # the factor — i.e. the target is MULTIPLIED by it, clamped to
-    # pow_limit_bits (used for planned block-time changes). Historical
-    # entries must remain so old blocks keep validating.
+    # one-time difficulty resets: tuple of (height, target_num,
+    # target_den) triples. At each listed height the next block's target
+    # becomes prev_target * num // den, clamped to the pow_limit in
+    # effect at that height (num>den = easier/fast era, num<den =
+    # harder/slow era). Historical entries must remain so old blocks
+    # keep validating.
     pow_resets: tuple = ()
-    # heights BELOW pow_legacy_until_height validate retargets with
-    # pow_legacy_spacing (the rule they were mined under); heights at or
-    # above it use pow_target_spacing. Needed when block time changes on
-    # a live chain — keeps historical blocks valid.
-    pow_legacy_until_height: int = 0
-    pow_legacy_spacing: int = 0
+    # height-aware retarget-spacing schedule: the FIRST entry whose
+    # below_height exceeds the block height supplies pow_target_spacing
+    # for the retarget interval; if none matches, pow_target_spacing
+    # itself is used. Needed because block time changed on a live chain
+    # — every historical era must validate under the rule it was mined
+    # with. Entries are permanent.
+    pow_spacing_schedule: tuple = ()
     # permanent record of pow_limit_bits changes: ((from_height, bits),
     # ...). The effective limit for a block at height h is the bits of
     # the latest entry with from_height <= h, else pow_limit_bits.
@@ -189,22 +191,29 @@ MAINNET = ChainParams(
     pow_limit_bits=0x1E0FFFFF,                       # CPU-friendly launch diff
                                                    # (~2^20 avg hashes; Bitcoin's
                                                    # own pow limit is 0x1D00FFFF)
-    pow_target_spacing=1,              # TEMPORARY: 1 s blocks to accelerate
-                                    # early issuance; revert to
-                                    # ALPHA_POW_TARGET_SPACING (120) after
-                                    # target supply is reached
-    pow_resets=((5276, 24),          # historical: work ÷24 (target ×24)
-                (5733, 3),            # historical: work ÷3 (target ×3, hit
+    pow_target_spacing=ALPHA_POW_TARGET_SPACING,  # 120 s — fast-issuance
+                                    # era over; retarget normalizes
+                                    # difficulty back automatically
+    pow_resets=((5276, 24, 1),        # historical: target ×24
+                (5733, 3, 1),          # historical: target ×3 (hit
                                     # pow_limit floor)
-                (6200, 4)),           # upcoming: work ÷4 with raised
-                                    # pow_limit (see schedule below) ->
-                                    # ~1 s blocks
-    pow_limit_schedule=((6200, 0x1E3FFFFC),),  # ~4x easier limit from
-                                    # height 6200; PERMANENT record —
-                                    # revert era appends old bits again
-    pow_legacy_until_height=5274,     # blocks <5274 were mined under the
-    pow_legacy_spacing=120,           # 120 s retarget rule — keep them valid
-    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 86400 blocks (~24 h at 1 s)
+                (6200, 4, 1),          # historical: target ×4 with
+                                    # raised pow_limit below
+                (202118, 1, 124),      # REVERT: target ÷124 -> ~120 s
+                                    # blocks on VPS-only hashrate
+                (202120, 8, 1)),       # correction: target ×8 (diff ~4)
+                                    # — ÷124 overshot, observed ~20 min
+                                    # blocks; retarget fine-tunes after
+    pow_limit_schedule=((6200, 0x1E3FFFFC),  # ~4x easier limit during
+                        (202118, 0x1E0FFFFF)),  # restores original limit
+                                    # from revert height onward
+    pow_spacing_schedule=((5274, 120),   # original era: interval 720 —
+                        (202118, 1)),    # 1s era: interval 86400 (the 5s
+                                    # era never reached a retarget, so
+                                    # spacing=1 rule reproduces it);
+                                    # >=202118 uses pow_target_spacing
+                                    # (120 -> interval 720)
+    pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 720 blocks (~24 h at 120 s)
     halving_interval=ALPHA_HALVING_INTERVAL,         # 1,051,200 blocks
     initial_subsidy=ALPHA_INITIAL_SUBSIDY,           # 10 ALPHA
     last_issuance_height=ALPHA_LAST_ISSUANCE_HEIGHT, # exact 21M cap

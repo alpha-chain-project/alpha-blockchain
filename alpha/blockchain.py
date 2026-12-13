@@ -274,24 +274,25 @@ class Blockchain:
         height = prev.height + 1
         limit_bits = self._pow_limit_at(height)
         # one-time planned difficulty resets (e.g. block-time changes):
-        # at each configured height the next block's required work is
-        # divided by the factor — i.e. the target is MULTIPLIED (a
-        # smaller target would mean MORE work), clamped to pow_limit_bits.
-        # Historical resets must stay listed forever so old blocks keep
-        # validating; add new entries for future planned changes.
-        for rheight, rdiv in getattr(self.params, "pow_resets", ()):
-            if rheight == height and rdiv > 1:
+        # at each configured height the next block's target becomes
+        # prev_target * num // den, clamped to the pow_limit in effect
+        # at that height (num>den = easier, num<den = harder). Historical
+        # resets must stay listed forever so old blocks keep validating.
+        for rheight, rnum, rden in getattr(self.params, "pow_resets", ()):
+            if rheight == height and rnum > 0 and rden > 0:
                 new_target = (compact_to_target(prev.header.bits)
-                              * rdiv)
+                              * rnum // rden)
                 limit = compact_to_target(limit_bits)
                 if new_target > limit:
                     new_target = limit
+                if new_target < 1:
+                    new_target = 1
                 return utils.target_to_compact(new_target)
         spacing = self.params.pow_target_spacing
-        if (getattr(self.params, "pow_legacy_until_height", 0)
-                and height < self.params.pow_legacy_until_height):
-            spacing = (getattr(self.params, "pow_legacy_spacing", 0)
-                       or spacing)
+        for below, sp in getattr(self.params, "pow_spacing_schedule", ()):
+            if height < below:
+                spacing = sp
+                break
         interval = self.params.pow_target_timespan // spacing
         if (self.params.pow_no_retargeting
                 or height % interval != 0):
