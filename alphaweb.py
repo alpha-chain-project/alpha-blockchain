@@ -235,9 +235,13 @@ class API:
         return out[:n]
 
     def address(self, addr: str):
-        scan = self.call("scantxoutset", "start")
-        utxos = [u for u in scan["unspents"] if u.get("address") == addr]
-        balance = sum(u["amount"] for u in utxos)
+        # limit caps the serialized UTXO list (huge miner addresses have
+        # 100k+ outputs); "matched" still reports the true count
+        scan = self.call("scantxoutset", "start", addr, 2000)
+        utxos = scan.get("unspents", [])
+        balance = scan.get("total_amount", 0.0) or sum(
+            u["amount"] for u in utxos)
+        utxo_count = scan.get("matched", len(utxos))
         tokbal = []
         try:
             tokbal = self.call("listtokenbalances", addr)
@@ -258,7 +262,7 @@ class API:
         except Exception:
             pass
         return {"address": addr, "balance": balance,
-                "utxo_count": len(utxos), "utxos": utxos[:200],
+                "utxo_count": utxo_count, "utxos": utxos[:200],
                 "tokens": tokbal, "transactions": txs}
 
     def balances(self, addrs_csv: str):
@@ -268,7 +272,9 @@ class API:
         # cap fan-out: every address costs an RPC listtokenbalances call
         addrs = addrs[:100]
         wanted = set(addrs)
-        scan = self.call("scantxoutset", "start")
+        # ask the node to filter server-side — a full 200k+ UTXO scan per
+        # call is what made /api/balances take ~14 s
+        scan = self.call("scantxoutset", "start", addrs_csv)
         out = {a: {"balance": 0.0, "utxo_count": 0, "tokens": []}
                for a in addrs}
         for u in scan.get("unspents", []):
@@ -480,11 +486,10 @@ def make_handler(api: API):
                 elif route.startswith("utxos/"):
                     # unspent outputs for one address (for the web wallet)
                     addr = route[6:]
-                    scan = api.call("scantxoutset", "start")
+                    scan = api.call("scantxoutset", "start", addr)
                     tip = api.call("getblockcount")
                     out = {"address": addr, "height": tip,
-                           "utxos": [u for u in scan.get("unspents", [])
-                                     if u.get("address") == addr]}
+                           "utxos": scan.get("unspents", [])}
                 elif route == "broadcast":
                     out = api.call("sendrawtransaction",
                                    qs.get("hex", [""])[0])

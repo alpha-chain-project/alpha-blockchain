@@ -1808,28 +1808,70 @@ class RPCMethods:
         timespan = max(1, tip.header.timestamp - first.header.timestamp)
         return work / timespan
 
-    def scantxoutset(self, action: str = "start"):
+    def scantxoutset(self, action: str = "start", addrs=None,
+                     limit: int = 0):
         if action != "start":
             return {"success": False}
+        wanted = None
+        wanted_spks = None
+        if addrs:
+            if isinstance(addrs, str):
+                wanted = {a.strip() for a in addrs.split(",") if a.strip()}
+            else:
+                wanted = {str(a).strip() for a in addrs if str(a).strip()}
+            if not wanted:
+                wanted = None
+        if wanted is not None:
+            # fast path: match on scriptPubKey hex directly — no address
+            # decode needed for the ~200k non-matching UTXOs
+            wanted_spks = set()
+            for a in wanted:
+                try:
+                    wanted_spks.add(script.script_for_address(
+                        a, self.node.params).hex())
+                except Exception:
+                    pass
+            if not wanted_spks:
+                wanted = wanted_spks = None
         unspents = []
         total = 0
+        matched = 0
+        # scriptPubKey -> address is deterministic; cache it so repeat
+        # scans don't re-decode scripts. Held on the node so all RPC
+        # connections share it.
+        cache = getattr(self.node, "_spk_addr_cache", None)
+        if cache is None:
+            cache = self.node._spk_addr_cache = {}
         # hold the chain lock while iterating — at ~1s block times a
         # connect can mutate self.utxo mid-scan ("dictionary changed
         # size during iteration")
         with self.node.chain.lock:
             items = list(self.node.chain.utxo.items())
         for (txid, n), c in items:
+            spk = c.txout.script_pubkey.hex()
+            if wanted_spks is not None and spk not in wanted_spks:
+                continue
+            addr = cache.get(spk)
+            if addr is None:
+                addr = script.extract_destination(c.txout.script_pubkey,
+                                                  self.node.params)
+                cache[spk] = addr
+            if wanted is not None and addr not in wanted:
+                continue
+            matched += 1
+            total += c.txout.value
+            if limit and len(unspents) >= limit:
+                continue
             unspents.append({
                 "txid": hash_to_hex(txid), "vout": n,
                 "amount": coins(c.txout.value),
                 "height": c.height,
                 "coinbase": c.is_coinbase,
-                "scriptPubKey": c.txout.script_pubkey.hex(),
-                "address": script.extract_destination(c.txout.script_pubkey,
-                                                      self.node.params),
+                "scriptPubKey": spk,
+                "address": addr,
             })
-            total += c.txout.value
         return {"success": True, "unspents": unspents,
+                "matched": matched,
                 "total_amount": coins(total)}
 
     def addresshistory(self, addr: str):
