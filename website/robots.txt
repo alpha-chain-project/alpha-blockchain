@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Sitemap: https://68.178.163.58.sslip.io/sitemap.xml
+Sitemap: https://alphacoin.network/sitemap.xml
