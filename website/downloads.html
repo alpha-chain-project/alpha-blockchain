@@ -83,9 +83,11 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
       <a class="btn btn-primary btn-sm" href="/downloads/alpha-android.apk">⬇ Alpha for Android</a>
       <a class="btn btn-ghost btn-sm" href="mining.html#android-app">Full guide</a>
     </p></div>
-  <div class="card"><span class="tag dev">In development</span><h3>⛏ Mining software</h3>
-    <p><code>mine_alpha.py</code>, <code>pool_miner.py</code>, <code>stratum_miner.py</code>
-    ship with the node. GUI miners planned.</p></div>
+  <div class="card"><h3>⛏ Mining from source</h3>
+    <p>The same miners as the zip, if you already run Python. Each one asks for threads with <code>--threads N</code>. <code>0</code> means about 75% of the CPU.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">python mine_alpha.py --address alpha1… --threads 4
+python pool_miner.py --address alpha1… --threads 4</pre>
+    <p style="font-size:13px;color:var(--ink-faint)">Solo pays this computer when it finds a block. Pool shares are also on <a href="mining.html#browser-miner">browser mining</a> and in the Android app. Full commands: <a href="mining.html">mining guide</a>.</p></div>
 </div>
 <h3 style="margin-top:16px">New here? Follow a guide</h3>
 <div class="grid g3">
@@ -100,5 +102,5 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
 releases begin — unsigned binaries are not endorsed.</div>
 </div></section>
 </main>
-<script src="assets/site.js?v=6"></script><script>nav('dl');footer();</script>
+<script src="assets/site.js?v=7"></script><script>nav('dl');footer();</script>
 </body></html>

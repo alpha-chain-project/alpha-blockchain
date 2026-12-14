@@ -132,24 +132,39 @@ function footer() {
   document.body.appendChild(f);
 }
 
+function paintStats(targetId, s) {
+  const box = el(targetId);
+  if (!box || !s) return;
+  const pos = s.pos_enabled === true ? 'live' :
+              s.pos_enabled === false ? 'off' : '—';
+  box.innerHTML = `
+    <div class="stat"><b>${fmt(s.height)}</b><span>Height</span></div>
+    <div class="stat"><b>${fmt(s.supply)} α</b><span>Supply</span></div>
+    <div class="stat"><b>${fmt(s.difficulty)}</b><span>Difficulty</span></div>
+    <div class="stat"><b>${fmtHash(s.hashrate)}</b><span>Hashrate</span></div>
+    <div class="stat"><b>${fmt(s.mempool)}</b><span>Mempool</span></div>
+    <div class="stat"><b>${fmt(s.connections)}</b><span>Peers</span></div>
+    <div class="stat"><b>${pos}</b><span>PoS</span></div>
+    <div class="stat"><b>${s.chain}</b><span>Network</span></div>`;
+}
+
 async function loadStats(targetId) {
+  const box = el(targetId);
+  if (!box) return;
+  try {
+    const cached = sessionStorage.getItem('alpha_stats');
+    if (cached) paintStats(targetId, JSON.parse(cached));
+  } catch (e) {}
   try {
     const s = await api('stats');
-    const pos = s.pos_enabled === true ? 'live' :
-                s.pos_enabled === false ? 'off' : '—';
-    el(targetId).innerHTML = `
-      <div class="stat"><b>${fmt(s.height)}</b><span>Height</span></div>
-      <div class="stat"><b>${fmt(s.supply)} α</b><span>Supply</span></div>
-      <div class="stat"><b>${fmt(s.difficulty)}</b><span>Difficulty</span></div>
-      <div class="stat"><b>${fmtHash(s.hashrate)}</b><span>Hashrate</span></div>
-      <div class="stat"><b>${fmt(s.mempool)}</b><span>Mempool</span></div>
-      <div class="stat"><b>${fmt(s.connections)}</b><span>Peers</span></div>
-      <div class="stat"><b>${pos}</b><span>PoS</span></div>
-      <div class="stat"><b>${s.chain}</b><span>Network</span></div>`;
-    if (el(targetId)) setTimeout(() => loadStats(targetId), 15000);
+    try { sessionStorage.setItem('alpha_stats', JSON.stringify(s)); } catch (e) {}
+    paintStats(targetId, s);
+    setTimeout(() => loadStats(targetId), 15000);
   } catch (e) {
-    el(targetId).innerHTML = '<div class="note">Network data unavailable — ' +
-      'the node may be restarting. Retrying automatically.</div>';
-    if (el(targetId)) setTimeout(() => loadStats(targetId), 30000);
+    if (!box.querySelector('.stat')) {
+      box.innerHTML = '<div class="note">Network data unavailable — ' +
+        'the node may be restarting. Retrying automatically.</div>';
+    }
+    setTimeout(() => loadStats(targetId), 30000);
   }
 }

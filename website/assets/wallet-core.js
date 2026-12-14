@@ -524,7 +524,7 @@ async function useHD(){
   document.getElementById("setup").classList.add("hidden");
   document.getElementById("wallet").classList.remove("hidden");
   document.getElementById("myaddr").innerHTML=
-    "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b><div style='font-size:11px;color:var(--dim);margin-top:4px'>legacy: "+((HD.keymap[ADDR2]||{}).leg||"")+"</div>";
+    "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
   drawQR(ADDR2);refresh();checkMintParams();pokeIdle();updSecBadge();
   const sb=document.getElementById("seedbtn");if(sb)sb.style.display="";
   const secb=document.getElementById("securebtn");if(secb)secb.style.display=(HD&&!HD.pass)?"":"none";
@@ -548,7 +548,7 @@ function useKey(priv){
   document.getElementById("setup").classList.add("hidden");
   document.getElementById("wallet").classList.remove("hidden");
   document.getElementById("myaddr").innerHTML=
-    "<b style='color:var(--gold)'>"+ADDR2+"</b><br><span style='font-size:11px;color:var(--dim)'>legacy: "+ADDR+"</span>";
+    "<b style='color:var(--gold)'>"+ADDR2+"</b>";
   drawQR(ADDR2);
   refresh();checkMintParams();pokeIdle();updSecBadge();
 }
@@ -588,7 +588,7 @@ async function restoreHD(){
           HD.index=maxU;HD.cur=cands[maxU];
           ADDR=ADDR2=HD.addrs[HD.addrs.length-1];
           document.getElementById("myaddr").innerHTML=
-            "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b><div style='font-size:11px;color:var(--dim);margin-top:4px'>legacy: "+((HD.keymap[ADDR2]||{}).leg||"")+"</div>";
+            "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
           drawQR(ADDR2);hdSave();refresh();
         }
       }catch(e){}
@@ -769,7 +769,7 @@ async function hdSend(o){
       localStorage.setItem(sentKey(),JSON.stringify(log.slice(0,50)));
     }catch(e){}
     ADDR=ADDR2=HD.addrs[HD.addrs.length-1];
-    document.getElementById("myaddr").innerHTML="<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b><div style='font-size:11px;color:var(--dim);margin-top:4px'>legacy: "+((HD.keymap[ADDR2]||{}).leg||"")+"</div>";
+    document.getElementById("myaddr").innerHTML="<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
     drawQR(ADDR2);
     st.innerHTML='<span style="color:var(--green)">✓ sent! txid '+txid.slice(0,24)+"…</span>";
     setTimeout(refresh,3000);

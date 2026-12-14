@@ -181,10 +181,10 @@ TCP port is exposed.</p>
 <div class="card" style="margin:18px 0;border-color:rgba(52,224,161,.4)">
 <h3 style="margin-top:0">⚡ Easiest way — Miner bundle (no commands)</h3>
 <p style="font-size:14px;margin:6px 0">Download <b>one zip</b> — it contains the node,
-the miner and a launcher that asks only for your address:
+the miner and a launcher:
 <strong>extract → double-click <code>START-MINING.bat</code> (Windows) or
-<code>START-MINING.sh</code> (Linux) → paste your <code>alpha1…</code> address → mining starts.</strong>
-Node + miner windows stay open; that's it.</p>
+<code>START-MINING.sh</code> (Linux) → paste your <code>alpha1…</code> address → type how many CPU threads → mining starts.</strong>
+Enter uses half your processors. This launcher is solo: the block reward pays that address. Pool mining is the checkbox at the top of this page, and the Pool mining button in the Android app.</p>
 <p style="margin:8px 0"><a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows bundle</a>
 <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux bundle</a>
 <a class="btn btn-ghost btn-sm" href="downloads.html">all downloads →</a></p>
@@ -283,7 +283,7 @@ post-quantum signatures are consensus rules on mainnet. The external
 audit program continues post-launch. Testnet coins have no value.</div>
 </div></section>
 </main>
-<script src="assets/site.js?v=6"></script><script src="js/miner.js?v=3"></script><script>
+<script src="assets/site.js?v=7"></script><script src="js/miner.js?v=3"></script><script>
 nav('mine');footer();
 AlphaMiner.bind();
 document.getElementById('mine-start').onclick = function () {

@@ -146,46 +146,79 @@ class API:
                         auth=self.auth)
 
     # -- endpoints ------------------------------------------------------------
+    # Home and the nav chip call this on every refresh. The RPC behind it
+    # takes a few seconds, so a fresh copy is served immediately and a
+    # stale copy is served while one background refresh runs.
     _stats_cache = {"t": 0.0, "data": None}
+    _stats_lock = threading.Lock()
+    _stats_busy = False
+
+    def _compute_stats(self):
+        info = self.call("getblockchaininfo")
+        mem = self.call("getmempoolinfo")
+        try:
+            hashps = self.call("getnetworkhashps", 120)
+        except Exception:
+            hashps = 0
+        try:
+            peers = self.call("getconnectioncount")
+        except Exception:
+            peers = 0
+        try:
+            toks = self.call("listtokens")
+        except Exception:
+            toks = []
+        try:
+            pos_enabled = bool(self.call("posinfo").get("enabled"))
+        except Exception:
+            pos_enabled = None
+        data = {
+            "chain": info["chain"], "height": info["blocks"],
+            "bestblockhash": info["bestblockhash"],
+            "difficulty": info["difficulty"],
+            "supply": info["supply"], "chainwork": info["chainwork"],
+            "mediantime": info["mediantime"],
+            "mempool": mem["size"], "hashrate": hashps,
+            "connections": peers, "tokens": len(toks),
+            "pos_enabled": pos_enabled,
+        }
+        with self._stats_lock:
+            self._stats_cache = {"t": time.time(), "data": data}
+        return data
+
+    def _kick_stats(self):
+        with self._stats_lock:
+            if self._stats_busy:
+                return
+            API._stats_busy = True
+
+        def run():
+            try:
+                self._compute_stats()
+            except Exception:
+                pass
+            finally:
+                with self._stats_lock:
+                    API._stats_busy = False
+
+        threading.Thread(target=run, daemon=True).start()
 
     def stats(self):
-        import time as _t
+        now = time.time()
+        with self._stats_lock:
+            cached = self._stats_cache["data"]
+            age = now - self._stats_cache["t"] if cached else 1e9
+        if cached is not None and age < 15:
+            return cached
+        if cached is not None and age < 7200:
+            self._kick_stats()
+            return cached
         try:
-            info = self.call("getblockchaininfo")
-            mem = self.call("getmempoolinfo")
-            try:
-                hashps = self.call("getnetworkhashps", 120)
-            except Exception:
-                hashps = 0
-            try:
-                peers = self.call("getconnectioncount")
-            except Exception:
-                peers = 0
-            try:
-                toks = self.call("listtokens")
-            except Exception:
-                toks = []
-            try:
-                pos_enabled = bool(self.call("posinfo").get("enabled"))
-            except Exception:
-                pos_enabled = None
-            data = {
-                "chain": info["chain"], "height": info["blocks"],
-                "bestblockhash": info["bestblockhash"],
-                "difficulty": info["difficulty"],
-                "supply": info["supply"], "chainwork": info["chainwork"],
-                "mediantime": info["mediantime"],
-                "mempool": mem["size"], "hashrate": hashps,
-                "connections": peers, "tokens": len(toks),
-                "pos_enabled": pos_enabled,
-            }
-            self._stats_cache = {"t": _t.time(), "data": data}
-            return data
+            return self._compute_stats()
         except Exception:
-            # node restarting/replaying — serve last-known stats so the
-            # public site doesn't break during rolling deploys
-            c = self._stats_cache
-            if c["data"] is not None and _t.time() - c["t"] < 7200:
+            with self._stats_lock:
+                c = self._stats_cache
+            if c["data"] is not None and time.time() - c["t"] < 7200:
                 out = dict(c["data"])
                 out["syncing"] = True
                 return out
