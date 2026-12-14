@@ -2,7 +2,7 @@ import "react-native-get-random-values";
 import React, { useEffect, useState } from "react";
 import {
   SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView,
-  StyleSheet, Alert, StatusBar, Share, ActivityIndicator, Switch,
+  StyleSheet, Alert, StatusBar, Share, ActivityIndicator,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
@@ -255,16 +255,7 @@ function MineScreen({ key_, onNeedWallet }) {
     return () => clearInterval(id);
   }, []);
 
-  if (!key_) {
-    return (
-      <View style={s.hero}>
-        <Text style={s.kicker}>MINING</Text>
-        <Text style={s.h1}>A wallet comes first</Text>
-        <Text style={s.dim}>Coins are paid to the same alpha1 address as the website wallet.</Text>
-        <Btn label="Open wallet" onPress={onNeedWallet} />
-      </View>
-    );
-  }
+  const pool = !mine || mine.pool !== false;
 
   const running = !!(mine && mine.running);
   const until = mine ? mine.until : 0;
@@ -280,10 +271,25 @@ function MineScreen({ key_, onNeedWallet }) {
     setBusy(false);
   };
 
+  if (!key_) {
+    return (
+      <View>
+        <ModePicker pool={pool} />
+        <View style={s.hero}>
+          <Text style={s.kicker}>MINING</Text>
+          <Text style={s.h1}>A wallet comes first</Text>
+          <Text style={s.dim}>Coins are paid to the same alpha1 address as the website wallet. Pool mining is the way a phone earns.</Text>
+          <Btn label="Open wallet" onPress={onNeedWallet} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View>
+      <ModePicker pool={pool} />
       <View style={s.hero}>
-        <Text style={s.kicker}>POOL MINING</Text>
+        <Text style={s.kicker}>{pool ? "POOL MINING" : "SOLO"}</Text>
         <Text style={s.h1}>{running ? rateText(mine.rate) : "Ready"}</Text>
         <Text style={s.dim}>
           {running
@@ -295,7 +301,6 @@ function MineScreen({ key_, onNeedWallet }) {
         <Btn label={busy ? "Starting…" : primary} onPress={press} danger={running} disabled={busy} />
       </View>
       <ThreadCard mine={mine} />
-      <PoolCard mine={mine} />
       <View style={s.meters}>
         <Meter k="Hashrate" v={mine ? rateText(mine.rate) : "—"} />
         <Meter k="Hashes" v={mine ? Number(mine.hashes).toLocaleString() : "0"} />
@@ -315,7 +320,7 @@ function MineScreen({ key_, onNeedWallet }) {
       <View style={s.card}>
         <Text style={s.h}>On this phone</Text>
         <Step n="1" t="Create the wallet, or open it with the same 12 words as the website. Write them down." />
-        <Step n="2" t="Set threads, then tap Start. 1 thread stays cool. More threads use more of the phone." />
+        <Step n="2" t="Leave Pool mining selected. Set threads, then tap Start." />
         <Step n="3" t="The screen can turn off. Leave that notification. Swiping the app away stops mining." />
         <Step n="4" t="After 24 hours, open the app and tap again." />
       </View>
@@ -323,26 +328,18 @@ function MineScreen({ key_, onNeedWallet }) {
   );
 }
 
-function PoolCard({ mine }) {
-  const on = !mine || mine.pool !== false;
+function ModePicker({ pool }) {
   return (
     <View style={s.card}>
-      <View style={s.poolRow}>
-        <View style={{ flex: 1, paddingRight: 12 }}>
-          <Text style={s.h}>Pool shares</Text>
-          <Text style={s.dim}>
-            {on
-              ? "On, same as the website. Shares count toward a pool block. A phone almost never finds a block by itself."
-              : "Off. Only a full block pays this phone. At phone speed that can take a very long time."}
-          </Text>
-        </View>
-        <Switch
-          value={on}
-          onValueChange={(v) => setPool(v)}
-          trackColor={{ false: "#22304a", true: "#1a6a78" }}
-          thumbColor={on ? "#5ee6ff" : "#8b96ab"}
-        />
-      </View>
+      <Text style={s.h}>Choose mining</Text>
+      <TouchableOpacity style={[s.mode, pool && s.modeOn]} onPress={() => setPool(true)} activeOpacity={0.85}>
+        <Text style={s.modeTitle}>{pool ? "● Pool mining" : "Pool mining"}</Text>
+        <Text style={s.dim}>Share with the pool. This is how a phone gets coins. Your own block can take many days.</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[s.mode, !pool && s.modeOn]} onPress={() => setPool(false)} activeOpacity={0.85}>
+        <Text style={s.modeTitle}>{pool ? "Solo" : "● Solo"}</Text>
+        <Text style={s.dim}>No pool. Only a full block pays this phone.</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -478,7 +475,12 @@ const s = StyleSheet.create({
   },
   meterK: { color: "#8b96ab", fontSize: 12, marginTop: 2 },
   pending: { color: "#e8edf7", fontSize: 22, fontWeight: "700" },
-  poolRow: { flexDirection: "row", alignItems: "center" },
+  mode: {
+    marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: "#22304a",
+    backgroundColor: "#07090f", padding: 14,
+  },
+  modeOn: { borderColor: "#5ee6ff", backgroundColor: "#102028" },
+  modeTitle: { color: "#e8edf7", fontSize: 18, fontWeight: "700" },
   threadRow: { flexDirection: "row", alignItems: "center", marginTop: 14 },
   stepBtn: {
     width: 52, height: 52, borderRadius: 14, backgroundColor: "#07090f",
