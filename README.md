@@ -22,7 +22,9 @@ cap are enforced by consensus on every block.
 - **Android app.** [alphacoin.network/downloads/alpha-android.apk](https://alphacoin.network/downloads/alpha-android.apk) — wallet plus 24-hour pool mining. The APK is served by the site, not stored in git.
 - **Do not open pull requests.** This tree is maintained by one editor. Forks are not merged back.
 
-## Run from source
+## Local development
+
+These commands are for the maintainer's own machine. The public network is the live chain above. Other people build applications against the API; they do not run or edit this project.
 
 ```bash
 pip install -r requirements.txt     # cryptography (audited crypto backend)
