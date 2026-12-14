@@ -59,12 +59,12 @@ function nav(active) {
     <div class="wrap">
       <a class="brand" href="index.html"><img src="assets/logo-mark.svg" alt="Alpha Blockchain" width="34" height="34">Alpha</a>
       <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="nl-links">☰</button>
+      <span class="netchip" id="netchip">mainnet</span>
       <div class="nl-links" id="nl-links">
         ${links}
         <details class="navmore${moreActive ? ' hasactive' : ''}"><summary>More</summary><div class="navdrop">${more}</div></details>
         <a class="btn btn-primary btn-sm navcta" href="wallet.html">Open Wallet</a>
       </div>
-      <span class="netchip" id="netchip">…</span>
     </div>`;
   const b = el('burger');
   const close = () => {
@@ -84,7 +84,10 @@ function nav(active) {
   });
   const paintNetchip = s => {
     const c = el('netchip');
-    if (c) c.textContent = `● ${s.chain} · ${fmt(s.height)} blocks`;
+    if (c) {
+      c.textContent = s.chain + " · " + fmt(s.height);
+      c.title = s.chain + " network · block " + fmt(s.height);
+    }
   };
   const pollNetchip = () => api('stats').then(paintNetchip).catch(() => {});
   api('stats').then(s => {

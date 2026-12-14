@@ -10,6 +10,7 @@ import { b2hex, hexToB, hashAsLEint, powDigest } from "./alphacrypto";
 export const SESSION_MS = 24 * 60 * 60 * 1000;
 const UNTIL_KEY = "alpha_mine_until";
 const THREADS_KEY = "alpha_mine_threads";
+const POOL_KEY = "alpha_mine_pool";
 const MAX_THREADS = 8;
 
 const listeners = new Set();
@@ -25,17 +26,35 @@ const state = {
   address: "",
   threads: 1,
   cores: 1,
+  pool: true,
 };
 
 let localRun = false;
 let usingService = false;
 let want = false;
 let threads = 1;
+let poolOn = true;
 
 function clampThreads(n) {
   const v = parseInt(n, 10);
   if (!v || v < 1) return 1;
   return v > MAX_THREADS ? MAX_THREADS : v;
+}
+
+export async function loadPool() {
+  const raw = await AsyncStorage.getItem(POOL_KEY);
+  poolOn = raw == null ? true : raw === "1";
+  state.pool = poolOn;
+  emit();
+  return poolOn;
+}
+
+export async function setPool(on) {
+  poolOn = !!on;
+  state.pool = poolOn;
+  await AsyncStorage.setItem(POOL_KEY, poolOn ? "1" : "0");
+  emit();
+  return poolOn;
 }
 
 export async function loadThreads() {
@@ -152,7 +171,7 @@ async function mineLoop() {
   try {
     while (alive()) {
       if (!w || Date.now() - gotAt > 25000) {
-        w = await api.minework(state.address, true);
+        w = await api.minework(state.address, poolOn);
         gotAt = Date.now();
         if (!w || w.error || !w.data) {
           const msg = (w && (w.error && (w.error.message || w.error))) || "no work";
@@ -166,13 +185,13 @@ async function mineLoop() {
           state.pending = Number(p && p.pending_alpha) || 0;
           emit();
         }).catch(() => {});
-        state.status = "Mining · " + threads + (threads === 1 ? " thread" : " threads") + " · height " + w.height;
+        state.status = (poolOn ? "Pool" : "Solo") + " · " + threads + (threads === 1 ? " thread" : " threads") + " · height " + w.height;
         emit();
       }
       const hdr = hexToB(w.data);
       const batch = [];
       const t0 = Date.now();
-      const found = await grindSlice(hdr, w.target, w.pool_target || "", nonce);
+      const found = await grindSlice(hdr, w.target, poolOn ? (w.pool_target || "") : "", nonce);
       let n = nonce;
       let hps = found.hashes;
       if (found.block >= 0) {

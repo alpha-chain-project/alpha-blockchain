@@ -124,8 +124,11 @@ export function newMnemonic() {
   return words.join(" ");
 }
 
+// Website wallet serializes the child index little-endian. BIP32 writes it
+// big-endian, but the laptop address was created with the website code,
+// so the phone must use the same bytes or the 12 words open a different address.
 function u32(n) {
-  return Uint8Array.from([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+  return Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]);
 }
 function n2b(n, len) {
   const a = new Uint8Array(len);

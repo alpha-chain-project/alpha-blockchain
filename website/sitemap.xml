@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://alphacoin.network/</loc><lastmod>2026-12-13</lastmod><priority>1.0</priority></url>
-  <url><loc>https://alphacoin.network/index.html</loc><lastmod>2026-12-13</lastmod><priority>1.0</priority></url>
+  <url><loc>https://alphacoin.network/</loc><lastmod>2026-12-14</lastmod><priority>1.0</priority></url>
+  <url><loc>https://alphacoin.network/index.html</loc><lastmod>2026-12-14</lastmod><priority>1.0</priority></url>
   <url><loc>https://alphacoin.network/technology.html</loc><priority>0.8</priority></url>
   <url><loc>https://alphacoin.network/architecture.html</loc><priority>0.8</priority></url>
   <url><loc>https://alphacoin.network/coin.html</loc><priority>0.8</priority></url>
   <url><loc>https://alphacoin.network/tokenomics.html</loc><priority>0.8</priority></url>
   <url><loc>https://alphacoin.network/mining.html</loc><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/mine.html</loc><priority>0.6</priority></url>
   <url><loc>https://alphacoin.network/validators.html</loc><priority>0.7</priority></url>
   <url><loc>https://alphacoin.network/explorer.html</loc><priority>0.7</priority></url>
   <url><loc>https://alphacoin.network/wallet.html</loc><priority>0.8</priority></url>

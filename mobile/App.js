@@ -2,7 +2,7 @@ import "react-native-get-random-values";
 import React, { useEffect, useState } from "react";
 import {
   SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView,
-  StyleSheet, Alert, StatusBar, Share, ActivityIndicator,
+  StyleSheet, Alert, StatusBar, Share, ActivityIndicator, Switch,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
@@ -11,7 +11,7 @@ import { saveSeed, loadSeed, clearSeed } from "./src/store";
 import { buildSegwitSend } from "./src/alphacrypto";
 import { newMnemonic, walletFromMnemonic, addrToSpk } from "./src/hd";
 import {
-  subscribe, loadSession, loadThreads, setThreads, startMining, stopMining, formatLeft, rateText,
+  subscribe, loadSession, loadThreads, setThreads, loadPool, setPool, startMining, stopMining, formatLeft, rateText,
 } from "./src/mineService";
 
 export default function App() {
@@ -30,6 +30,7 @@ export default function App() {
     });
     loadSession();
     loadThreads();
+    loadPool();
   }, []);
 
   useEffect(() => {
@@ -294,6 +295,7 @@ function MineScreen({ key_, onNeedWallet }) {
         <Btn label={busy ? "Starting…" : primary} onPress={press} danger={running} disabled={busy} />
       </View>
       <ThreadCard mine={mine} />
+      <PoolCard mine={mine} />
       <View style={s.meters}>
         <Meter k="Hashrate" v={mine ? rateText(mine.rate) : "—"} />
         <Meter k="Hashes" v={mine ? Number(mine.hashes).toLocaleString() : "0"} />
@@ -316,6 +318,30 @@ function MineScreen({ key_, onNeedWallet }) {
         <Step n="2" t="Set threads, then tap Start. 1 thread stays cool. More threads use more of the phone." />
         <Step n="3" t="The screen can turn off. Leave that notification. Swiping the app away stops mining." />
         <Step n="4" t="After 24 hours, open the app and tap again." />
+      </View>
+    </View>
+  );
+}
+
+function PoolCard({ mine }) {
+  const on = !mine || mine.pool !== false;
+  return (
+    <View style={s.card}>
+      <View style={s.poolRow}>
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text style={s.h}>Pool shares</Text>
+          <Text style={s.dim}>
+            {on
+              ? "On, same as the website. Shares count toward a pool block. A phone almost never finds a block by itself."
+              : "Off. Only a full block pays this phone. At phone speed that can take a very long time."}
+          </Text>
+        </View>
+        <Switch
+          value={on}
+          onValueChange={(v) => setPool(v)}
+          trackColor={{ false: "#22304a", true: "#1a6a78" }}
+          thumbColor={on ? "#5ee6ff" : "#8b96ab"}
+        />
       </View>
     </View>
   );
@@ -452,6 +478,7 @@ const s = StyleSheet.create({
   },
   meterK: { color: "#8b96ab", fontSize: 12, marginTop: 2 },
   pending: { color: "#e8edf7", fontSize: 22, fontWeight: "700" },
+  poolRow: { flexDirection: "row", alignItems: "center" },
   threadRow: { flexDirection: "row", alignItems: "center", marginTop: 14 },
   stepBtn: {
     width: 52, height: 52, borderRadius: 14, backgroundColor: "#07090f",
