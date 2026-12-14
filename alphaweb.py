@@ -469,9 +469,13 @@ def make_handler(api: API):
                     if pool:
                         try:
                             out = api.call("getwork", addr, True)
-                        except Exception:
-                            # old node without pool support — degrade to solo
+                        except Exception as exc:
+                            # Node has no pool yet. Return solo work and say
+                            # so — do not pretend pool shares are being credited.
                             out = api.call("getwork", addr)
+                            if isinstance(out, dict):
+                                out["pool"] = False
+                                out["pool_error"] = str(exc)
                     else:
                         out = api.call("getwork", addr)
                 elif route == "submitwork":

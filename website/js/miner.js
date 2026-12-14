@@ -73,16 +73,28 @@
   // ---- miner state ----
   var running = false, work = null, poolMode = false;
   var workers = [], hashes = 0, t0 = 0;
-  var sharesOk = 0, sharesBad = 0, blocksFound = 0;
-  var pendingBlocks = [], shareBatch = [], drainTimer = null;
+  var sharesOk = 0, sharesBad = 0, blocksFound = 0, pendingAlpha = 0;
+  var pendingBlocks = [], shareBatch = [], drainTimer = null, workTimer = null;
+  var wakeLock = null, paused = false;
+  var ADDR_KEY = "alpha-mine-addr";
+
+  function isPhone() {
+    return window.matchMedia("(max-width: 720px), (pointer: coarse)").matches;
+  }
 
   function api(path, cb) {
-    fetch("/api/" + path).then(function (r) { return r.json(); })
-      .then(cb)
-      .catch(function (e) {
-        setStatus("API error: " + e);
-        if (cb) cb({ error: "network/parse failure" });
+    fetch("/api/" + path).then(function (r) {
+      return r.text().then(function (text) {
+        var j;
+        try { j = JSON.parse(text); }
+        catch (e) { throw new Error("bad response (HTTP " + r.status + ")"); }
+        if (!r.ok && j && j.error == null) j = { error: "HTTP " + r.status };
+        return j;
       });
+    }).then(cb).catch(function (e) {
+      setStatus("API error: " + (e && e.message ? e.message : e));
+      if (cb) cb({ error: "network/parse failure" });
+    });
   }
 
   function getWork(pool, cb) {
@@ -92,56 +104,105 @@
         (pool ? "&pool=1" : ""), cb);
   }
 
-  function submitNonces(list, cb) {
-    if (!work || !list.length) { if (cb) cb(null); return; }
-    var wid = work.workid;
+  function submitNonces(list, wid, cb) {
+    if (!wid || !list.length) { if (cb) cb(null); return; }
     var q = "submitwork?workid=" + encodeURIComponent(wid) +
             "&nonces=" + list.join(",");
     api(q, function (r) {
+      if (!r || r.error) {
+        var msg = r && r.error && (r.error.message || r.error);
+        if (msg) setStatus("submit: " + msg);
+        if (cb) cb(r);
+        return;
+      }
       if (r.shares_accepted) sharesOk += r.shares_accepted;
       if (r.shares_rejected) sharesBad += r.shares_rejected;
       if (r.accepted && r.hash) {
         blocksFound++;
         setStatus("BLOCK FOUND! height " + r.height + " " +
                   r.hash.slice(0, 16) + "… reward " + r.reward + " ALPHA");
-        work = null;               // template consumed — fetch a new one
-        refreshWork();
+        work = null;
+        scheduleWork(500);
       } else if (r.stale) {
         work = null;
-        refreshWork();
+        scheduleWork(500);
       }
+      renderStats();
       if (cb) cb(r);
     });
   }
 
+  function flushPending(wid) {
+    if (!wid) return;
+    if (pendingBlocks.length)
+      submitNonces(pendingBlocks.splice(0, 100), wid);
+    if (shareBatch.length)
+      submitNonces(shareBatch.splice(0, 400), wid);
+  }
+
+  function scheduleWork(ms) {
+    if (workTimer) clearTimeout(workTimer);
+    workTimer = setTimeout(refreshWork, ms);
+  }
+
   function refreshWork() {
     if (!running) return;
+    workTimer = null;
     getWork(poolMode, function (w) {
-      if (!w) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
+      if (!running) return;
+      if (!w) { setStatus("getwork failed — retrying"); scheduleWork(5000); return; }
       var msg = w.error && (w.error.message || w.error);
       if (msg) {
         var wait = /rate limited/i.test(String(msg)) ? 11000 : 5000;
-        setStatus("getwork: " + msg + " — retrying in " + (wait/1000) + "s");
-        setTimeout(refreshWork, wait);
+        if (!work) setStatus("getwork: " + msg + " — retrying in " + (wait / 1000) + "s");
+        scheduleWork(wait);
         return;
       }
-      if (!w.workid) { setStatus("getwork failed — retrying"); setTimeout(refreshWork, 5000); return; }
+      if (!w.workid || !w.data || !w.target) {
+        setStatus("getwork failed — retrying");
+        scheduleWork(5000);
+        return;
+      }
+      var prev = work && work.workid;
+      if (prev && prev !== w.workid) flushPending(prev);
       work = w;
-      setStatus("Mining — height " + w.height +
-                (poolMode ? " (pool shares)" : " (solo)") +
-                " — " + workers.length + " thread(s)");
-      broadcastWork();
+      var algo = w.pow || "sha3-256";
+      var pooled = poolMode && !!w.pool_target;
+      var note = "";
+      if (poolMode && !w.pool_target) {
+        note = " Pool is off on this node" +
+          (w.pool_error ? " (" + w.pool_error + ")" : "") +
+          " — solo only, shares are not credited.";
+      }
+      setStatus((paused ? "Paused (tab hidden) — " : "Mining — ") +
+                "height " + w.height + " · " + algo +
+                (pooled ? " · pool" : " · solo") +
+                " · " + workers.length + " thread(s)" + note);
+      broadcastWork(true);
+      scheduleWork(25000);
+      if (poolMode) refreshPool();
     });
   }
 
-  function broadcastWork() {
+  function refreshPool() {
+    var addr = document.getElementById("mine-address");
+    if (!addr || !addr.value.trim()) return;
+    api("poolinfo?address=" + encodeURIComponent(addr.value.trim()), function (p) {
+      if (!p || p.error) return;
+      pendingAlpha = Number(p.pending_alpha || 0);
+      renderStats();
+    });
+  }
+
+  function broadcastWork(andGo) {
     if (!work) return;
+    var chunk = isPhone() ? 800 : 4000;
     workers.forEach(function (wk, i) {
       wk.postMessage({ cmd: "work", data: work.data, target: work.target,
                        poolTarget: work.pool_target || null,
-                       tid: i, stride: workers.length });
+                       tid: i, stride: workers.length, chunk: chunk });
     });
-    workers.forEach(function (wk) { wk.postMessage({ cmd: "go" }); });
+    if (andGo) workers.forEach(function (wk) { wk.postMessage({ cmd: "go" }); });
   }
 
   function onWorkerMsg(m) {
@@ -162,18 +223,21 @@
   function drain() {
     if (!running) return;
     if (work && pendingBlocks.length) {
-      submitNonces(pendingBlocks.splice(0, 100));
+      submitNonces(pendingBlocks.splice(0, 100), work.workid);
     }
-    if (work && shareBatch.length >= 400) {
-      submitNonces(shareBatch.splice(0, 400));
+    if (work && shareBatch.length >= 40) {
+      submitNonces(shareBatch.splice(0, 400), work.workid);
     }
   }
 
   function spawnWorkers(n) {
     killWorkers();
     for (var i = 0; i < n; i++) {
-      var w = new Worker("js/miner-worker.js");
+      var w = new Worker("js/miner-worker.js?v=3");
       w.onmessage = function (e) { onWorkerMsg(e.data); };
+      w.onerror = function (e) {
+        setStatus("Miner thread error: " + (e.message || "could not start worker"));
+      };
       workers.push(w);
     }
   }
@@ -185,10 +249,11 @@
 
   function threadCount() {
     var sel = document.getElementById("mine-threads");
+    var cap = isPhone() ? 2 : 8;
     if (!sel) return 1;
     var v = sel.value;
-    if (v === "all") return Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4)));
-    return parseInt(v, 10) || 1;
+    if (v === "all") return Math.max(1, Math.min(cap, (navigator.hardwareConcurrency || 2)));
+    return Math.max(1, Math.min(cap, parseInt(v, 10) || 1));
   }
 
   function renderStats() {
@@ -203,9 +268,23 @@
     set("m-hashes", hashes.toLocaleString());
     set("m-shares", String(sharesOk));
     set("m-blocks", String(blocksFound));
+    set("m-pending", pendingAlpha ? pendingAlpha.toFixed(8) : "0");
     el.textContent = "threads " + workers.length +
       " · rejected " + sharesBad +
-      (work ? " · height " + work.height : "");
+      (work ? " · height " + work.height + " · " + (work.pow || "sha3-256") : "") +
+      (paused ? " · paused" : "");
+  }
+
+  function holdWake() {
+    if (!navigator.wakeLock || wakeLock) return;
+    navigator.wakeLock.request("screen").then(function (lock) {
+      wakeLock = lock;
+      lock.addEventListener("release", function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+
+  function dropWake() {
+    if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
   }
 
   function setStatus(msg) {
@@ -216,25 +295,62 @@
   window.AlphaMiner = {
     start: function (pool) {
       if (running) return;
+      var addrEl = document.getElementById("mine-address");
+      var addr = addrEl ? addrEl.value.trim() : "";
+      if (!addr) { setStatus("Enter a payout address first."); return; }
+      try { localStorage.setItem(ADDR_KEY, addr); } catch (e) {}
       poolMode = !!pool;
       running = true;
-      hashes = 0; sharesOk = 0; sharesBad = 0; blocksFound = 0;
+      paused = false;
+      hashes = 0; sharesOk = 0; sharesBad = 0; blocksFound = 0; pendingAlpha = 0;
       pendingBlocks = []; shareBatch = [];
       t0 = Date.now();
       spawnWorkers(threadCount());
       drainTimer = setInterval(drain, 2500);
+      holdWake();
       setStatus("Fetching work…");
       refreshWork();
     },
     stop: function () {
       running = false;
+      paused = false;
       if (drainTimer) { clearInterval(drainTimer); drainTimer = null; }
-      if (work && pendingBlocks.length) submitNonces(pendingBlocks.splice(0, 100));
-      if (work && shareBatch.length) submitNonces(shareBatch.splice(0, 400));
+      if (workTimer) { clearTimeout(workTimer); workTimer = null; }
+      if (work) flushPending(work.workid);
       killWorkers();
+      dropWake();
       work = null;
       setStatus("Stopped.");
       renderStats();
+    },
+    bind: function () {
+      var addrEl = document.getElementById("mine-address");
+      if (addrEl) {
+        try {
+          var saved = localStorage.getItem(ADDR_KEY);
+          if (saved && !addrEl.value) addrEl.value = saved;
+        } catch (e) {}
+        addrEl.addEventListener("change", function () {
+          try { localStorage.setItem(ADDR_KEY, addrEl.value.trim()); } catch (e) {}
+        });
+      }
+      var sel = document.getElementById("mine-threads");
+      if (sel && isPhone() && (sel.value === "2" || sel.value === "4")) sel.value = "1";
+      document.addEventListener("visibilitychange", function () {
+        if (!running) return;
+        if (document.hidden) {
+          paused = true;
+          workers.forEach(function (wk) { wk.postMessage({ cmd: "stop" }); });
+          setStatus("Paused — keep this tab open and on screen to mine.");
+        } else {
+          paused = false;
+          holdWake();
+          if (work) {
+            broadcastWork(true);
+            setStatus("Mining resumed.");
+          } else refreshWork();
+        }
+      });
     },
     isRunning: function () { return running; },
     // verify sha256 against FIPS vectors; returns true/false

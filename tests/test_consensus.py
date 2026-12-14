@@ -129,6 +129,8 @@ class TestMiningRPC(unittest.TestCase):
         methods = rpc.RPCMethods(node)
         addr = node.wallet.new_address()
         work = methods.getwork(addr)
+        self.assertEqual(work["pow"], "sha3-256")
+        self.assertGreaterEqual(work["version"], constants.POW_V2_MIN_VERSION)
         self.assertEqual(work["reward_sats"],
                          constants.REGTEST.initial_subsidy)
         self.assertEqual(work["subsidy"], 50.0)

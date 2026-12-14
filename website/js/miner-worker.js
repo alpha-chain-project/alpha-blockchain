@@ -1,7 +1,8 @@
-/* Alpha browser miner worker — SHA-256d grinding on one thread.
-   Receives {cmd:'work', data, target, poolTarget, tid, stride}
-   then {cmd:'go'} / {cmd:'stop'}. Posts {hashes, winners, shares}
-   per chunk. Nonce space is strided across workers so no overlap. */
+/* Alpha browser miner worker — PoW-v2 grinding on one thread.
+   Hash is sha3_256(sha256d(header)) when version >= 0x40000000,
+   otherwise sha256d. Receives {cmd:'work', data, target, poolTarget,
+   tid, stride, chunk} then {cmd:'go'} / {cmd:'stop'}. */
+importScripts("pow.js?v=3");
 (function () {
   "use strict";
 
@@ -80,12 +81,15 @@
     return true;
   }
 
-  var midstate = null, block2 = null;
+  var midstate = null, block2 = null, useV2 = false;
   var targetBytes = null, poolTargetBytes = null;
-  var nonce = 0, stride = 1, active = false, CHUNK = 150000;
+  var nonce = 0, stride = 1, active = false, generation = 0, CHUNK = 4000;
+  var queued = null;
 
   function setupWork(m) {
     var hdr = hexToBytes(m.data);              // 76 bytes
+    var version = (hdr[0] | (hdr[1] << 8) | (hdr[2] << 16) | (hdr[3] << 24)) >>> 0;
+    useV2 = version >= AlphaPow.V2;
     midstate = H0.slice();
     compress(midstate, hdr, 0);
     block2 = new Uint8Array(64);
@@ -94,8 +98,9 @@
     block2[62] = 0x02; block2[63] = 0x80;      // 640-bit message
     targetBytes = hexToBytes(m.target);
     poolTargetBytes = m.poolTarget ? hexToBytes(m.poolTarget) : null;
-    nonce = m.tid;
-    stride = m.stride;
+    nonce = m.tid >>> 0;
+    stride = m.stride || 1;
+    if (m.chunk) CHUNK = m.chunk;
   }
 
   function hashNonce(n) {
@@ -105,33 +110,54 @@
     compress(st, block2, 0);
     var h1 = stateToBytes(st);
     var h2 = sha256_32(h1);
+    if (useV2) h2 = AlphaPow.sha3_256(h2);
     var disp = new Uint8Array(32);
     for (var i = 0; i < 32; i++) disp[i] = h2[31 - i];
     return disp;
   }
 
-  function loop() {
-    if (!active || !midstate) return;
-    var winners = [], shares = [];
+  function loop(gen) {
+    if (queued) { setupWork(queued); queued = null; }
+    if (!active || gen !== generation || !midstate) return;
+    var winners = [], shares = [], counted = 0;
     for (var k = 0; k < CHUNK; k++) {
+      if (!active || gen !== generation) break;
       var n = nonce >>> 0;
-      nonce += stride;
+      nonce = (nonce + stride) >>> 0;
+      counted++;
       var d = hashNonce(n);
       if (cmpLE(d, targetBytes)) {
-        if (winners.length < 300) winners.push(n);
+        if (winners.length < 8) winners.push(n);
       } else if (poolTargetBytes && cmpLE(d, poolTargetBytes)) {
-        if (shares.length < 450) shares.push(n);
+        if (shares.length < 40) shares.push(n);
       }
+      if (winners.length >= 8 || shares.length >= 40) break;
     }
-    postMessage({ hashes: CHUNK, winners: winners, shares: shares });
-    setTimeout(loop, 0);
+    postMessage({ hashes: counted, winners: winners, shares: shares,
+                  pow: useV2 ? "sha3-256" : "sha256d" });
+    if (active && gen === generation) setTimeout(function () { loop(gen); }, 0);
   }
 
   onmessage = function (e) {
     var m = e.data || {};
-    if (m.cmd === "work") { setupWork(m); }
+    if (m.cmd === "work") {
+      queued = m;
+      if (!active) setupWork(m);
+    }
     else if (m.cmd === "go") {
-      if (!active) { active = true; loop(); }
-    } else if (m.cmd === "stop") { active = false; }
+      generation++;
+      var gen = generation;
+      active = true;
+      setTimeout(function () { loop(gen); }, 0);
+    } else if (m.cmd === "stop") {
+      active = false;
+      generation++;
+    } else if (m.cmd === "check") {
+      setupWork({ data: m.data, target: "ff".repeat(32), tid: 0, stride: 1 });
+      var d = hashNonce(m.nonce >>> 0);
+      var hex = "";
+      for (var i = 0; i < 32; i++) hex += ("0" + d[i].toString(16)).slice(-2);
+      postMessage({ hex: hex, powOk: AlphaPow.selfTest(), v2: useV2 });
+    }
   };
 })();

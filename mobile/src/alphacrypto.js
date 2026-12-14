@@ -4,7 +4,7 @@
 // once at app start so crypto.getRandomValues exists.
 
 /* ---------- sha256 ---------- */
-const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
 const H0=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
 const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
 export function sha256(bytes){
@@ -249,3 +249,76 @@ export function buildUnstakeTx(stakeUtxo,key,unlock,destPkh,feeSats=1000){
 
 /* ---------- mining helper ---------- */
 export const hashAsLEint=h=>b2n(new Uint8Array([...h].reverse()));
+
+/* PoW-v2: sha3_256(sha256d(header)) when version >= 0x40000000.
+   Same FIPS 202 padding and Keccak-f[1600] as website/js/pow.js. */
+const KMASK=(1n<<64n)-1n;
+const KRC=[
+  0x0000000000000001n,0x0000000000008082n,0x800000000000808an,
+  0x8000000080008000n,0x000000000000808bn,0x0000000080000001n,
+  0x8000000080008081n,0x8000000000008009n,0x000000000000008an,
+  0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
+  0x000000008000808bn,0x800000000000008bn,0x8000000000008089n,
+  0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,
+  0x000000000000800an,0x800000008000000an,0x8000000080008081n,
+  0x8000000000008080n,0x0000000080000001n,0x8000000080008008n
+];
+const KROT=[1,3,6,10,15,21,28,36,45,55,2,14,27,41,56,8,25,43,62,18,39,61,20,44];
+const rotl64=(x,n)=>((x<<BigInt(n))|(x>>BigInt(64-n)))&KMASK;
+function keccakF(s){
+  for(let round=0;round<24;round++){
+    const C0=s[0]^s[5]^s[10]^s[15]^s[20];
+    const C1=s[1]^s[6]^s[11]^s[16]^s[21];
+    const C2=s[2]^s[7]^s[12]^s[17]^s[22];
+    const C3=s[3]^s[8]^s[13]^s[18]^s[23];
+    const C4=s[4]^s[9]^s[14]^s[19]^s[24];
+    const D0=C4^rotl64(C1,1), D1=C0^rotl64(C2,1), D2=C1^rotl64(C3,1);
+    const D3=C2^rotl64(C4,1), D4=C3^rotl64(C0,1);
+    s[0]^=D0;s[5]^=D0;s[10]^=D0;s[15]^=D0;s[20]^=D0;
+    s[1]^=D1;s[6]^=D1;s[11]^=D1;s[16]^=D1;s[21]^=D1;
+    s[2]^=D2;s[7]^=D2;s[12]^=D2;s[17]^=D2;s[22]^=D2;
+    s[3]^=D3;s[8]^=D3;s[13]^=D3;s[18]^=D3;s[23]^=D3;
+    s[4]^=D4;s[9]^=D4;s[14]^=D4;s[19]^=D4;s[24]^=D4;
+    let x=1,y=0,current=s[1];
+    for(let t=0;t<24;t++){
+      const X=y, Y=(2*x+3*y)%5, idx=X+5*Y, tmp=s[idx];
+      s[idx]=rotl64(current, KROT[t]);
+      current=tmp; x=X; y=Y;
+    }
+    for(let yy=0;yy<5;yy++){
+      const b=yy*5;
+      const r0=s[b],r1=s[b+1],r2=s[b+2],r3=s[b+3],r4=s[b+4];
+      s[b]=(r0^((~r1)&r2))&KMASK;
+      s[b+1]=(r1^((~r2)&r3))&KMASK;
+      s[b+2]=(r2^((~r3)&r4))&KMASK;
+      s[b+3]=(r3^((~r4)&r0))&KMASK;
+      s[b+4]=(r4^((~r0)&r1))&KMASK;
+    }
+    s[0]=(s[0]^KRC[round])&KMASK;
+  }
+}
+function xorRate(s, bytes, off){
+  const dv=new DataView(bytes.buffer, bytes.byteOffset+off, 136);
+  for(let i=0;i<17;i++) s[i]^=dv.getBigUint64(i*8, true);
+}
+export function sha3_256(input){
+  const rate=136;
+  const s=new Array(25).fill(0n);
+  let off=0;
+  while(off+rate<=input.length){ xorRate(s, input, off); keccakF(s); off+=rate; }
+  const block=new Uint8Array(rate);
+  if(off<input.length) block.set(input.subarray(off));
+  block[input.length-off]^=0x06;
+  block[rate-1]^=0x80;
+  xorRate(s, block, 0);
+  keccakF(s);
+  const out=new Uint8Array(32);
+  const ov=new DataView(out.buffer);
+  for(let i=0;i<4;i++) ov.setBigUint64(i*8, s[i], true);
+  return out;
+}
+export function powDigest(header){
+  const version=(header[0]|(header[1]<<8)|(header[2]<<16)|(header[3]<<24))>>>0;
+  const d=sha256d(header);
+  return version>=0x40000000 ? sha3_256(d) : d;
+}

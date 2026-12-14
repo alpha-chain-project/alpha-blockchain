@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Browser mining — Alpha Blockchain</title>
+<meta name="description" content="Mine ALPHA in the browser. Paste an address, tap Start, leave the tab open. Real PoW-v2, pool shares, no install.">
+<link rel="canonical" href="https://alphacoin.network/mine.html">
+<meta property="og:title" content="Browser mining — Alpha Blockchain">
+<meta property="og:description" content="Mine ALPHA in the browser. No install.">
+<meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+<meta name="theme-color" content="#07090f">
+</head>
+<body>
+<nav></nav>
+<main>
+<section><div class="wrap mine-app">
+  <h1>Browser mining</h1>
+  <p class="sub">Paste the address that should get the coins. Tap Start. Keep this tab on screen — the display stays awake while it is open, and mining pauses if you switch away.</p>
+  <div class="card" id="browser-miner">
+    <div class="miner-desk">
+      <div class="miner-row">
+        <input id="mine-address" type="text" inputmode="text" placeholder="alpha1… payout address" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <div class="mine-opt">
+          <label style="font-size:14px;color:var(--ink-dim)">Threads
+            <select id="mine-threads">
+              <option value="1" selected>1</option>
+              <option value="2">2</option>
+            </select>
+          </label>
+          <label style="font-size:14px;color:var(--ink-dim)"><input type="checkbox" id="mine-pool" checked> pool shares</label>
+        </div>
+        <button id="mine-start" class="btn btn-primary" type="button">Start mining</button>
+        <button id="mine-stop" class="btn btn-ghost" type="button">Stop</button>
+      </div>
+      <div class="miner-meters" aria-live="polite">
+        <div><b id="m-rate">—</b><span>hashrate</span></div>
+        <div><b id="m-hashes">0</b><span>hashes</span></div>
+        <div><b id="m-shares">0</b><span>shares ok</span></div>
+        <div><b id="m-blocks">0</b><span>blocks</span></div>
+        <div><b id="m-pending">0</b><span>pool pending</span></div>
+      </div>
+      <div id="mine-stats" class="mono" style="margin-top:8px;font-size:12px;color:var(--ink-faint)"></div>
+      <div id="mine-status" style="margin-top:12px;font-size:15px;color:var(--accent-1)">Idle. Paste an address and tap Start.</div>
+    </div>
+  </div>
+  <p class="sub" style="margin-top:16px">This is the same miner as <a href="mining.html#browser-miner">Browser mining</a> on the mining page. Pool shares are the easy target, so a phone can still earn a fraction when the pool finds a block. Desktop commands are in the <a href="mining.html">mining guide</a>.</p>
+</div></section>
+</main>
+<script src="assets/site.js?v=4"></script>
+<script src="js/miner.js?v=3"></script>
+<script>
+nav('mmine');footer();
+AlphaMiner.bind();
+document.getElementById('mine-start').onclick = function () {
+  AlphaMiner.start(document.getElementById('mine-pool').checked);
+};
+document.getElementById('mine-stop').onclick = function () { AlphaMiner.stop(); };
+</script>
+</body>
+</html>

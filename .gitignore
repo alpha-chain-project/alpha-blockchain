@@ -48,3 +48,12 @@ node_modules/
 local-node.bat
 local-mining.bat
 local-*.bat
+mobile/*.keystore
+mobile/signing.properties
+mobile/.expo/
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/local.properties
+mobile/android/app/debug.keystore
+website/downloads/*.apk

@@ -78,10 +78,23 @@ class Pool:
     # -- payout address --------------------------------------------------------
     def payout_address(self) -> str:
         """The address pool coinbase rewards pay to. Lazily created from the
-        node wallet on first use; operator can override via set_payout."""
+        node wallet on first use; operator can override via set_payout.
+
+        A locked wallet cannot mint a new key. Use an address it already
+        owns so browser/phone pool shares can still be credited. Spending
+        those coins later still needs the wallet unlocked.
+        """
         if self.payout:
             return self.payout
-        addr = self.node.wallet.new_address("bech32")
+        wallet = self.node.wallet
+        try:
+            addr = wallet.new_address("bech32")
+        except Exception:
+            hrp = self.node.params.bech32_hrp + "1"
+            owned = [a for a in wallet.addresses() if a.startswith(hrp)]
+            if not owned:
+                raise
+            addr = owned[0]
         self.payout = addr
         self.save()
         return addr

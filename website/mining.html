@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mining Guide — Alpha Blockchain</title>
+<title>Browser mining — Alpha Blockchain</title>
 <meta name="description" content="Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.">
 <link rel="canonical" href="https://alphacoin.network/mining.html">
 <meta property="og:type" content="website">
@@ -20,7 +20,50 @@
 </head>
 <body><nav></nav><main>
 <section><div class="wrap">
-<h1>Mining ALPHA — complete guide</h1>
+<h1 id="browser-miner">Browser mining</h1>
+<p class="sub">No install. Paste your <code>alpha1…</code> address, tap Start, and leave this tab open. Phone and computer browsers hash real PoW-v2 (SHA3-256 of SHA-256d) and send pool shares to that address. Switching apps pauses mining.</p>
+<div class="card">
+  <div class="miner-desk">
+    <div class="miner-row">
+      <input id="mine-address" type="text" inputmode="text" placeholder="alpha1… payout address" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <label style="font-size:14px;color:var(--ink-dim)">Threads
+        <select id="mine-threads">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="4">4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+          <option value="all">All cores</option>
+        </select>
+      </label>
+      <label style="font-size:14px;color:var(--ink-dim)"><input type="checkbox" id="mine-pool" checked> pool shares</label>
+      <button id="mine-start" class="btn btn-primary" type="button">Start mining</button>
+      <button id="mine-stop" class="btn btn-ghost" type="button">Stop</button>
+    </div>
+    <div class="miner-meters" aria-live="polite">
+      <div><b id="m-rate">—</b><span>hashrate</span></div>
+      <div><b id="m-hashes">0</b><span>hashes</span></div>
+      <div><b id="m-shares">0</b><span>shares ok</span></div>
+      <div><b id="m-blocks">0</b><span>blocks</span></div>
+      <div><b id="m-pending">0</b><span>pool pending</span></div>
+    </div>
+    <div id="mine-stats" class="mono" style="margin-top:8px;font-size:12px;color:var(--ink-faint)"></div>
+    <div id="mine-status" style="margin-top:12px;font-size:15px;color:var(--accent-1)">Idle. Paste an address and tap Start.</div>
+  </div>
+</div>
+<p class="sub" style="margin-top:14px">On a phone browser, 1 thread is enough. Pool shares stay on so a small hashrate still counts. Android can also install the app below. A full desktop miner is further down this page.</p>
+
+<h2 id="android-app" style="margin-top:28px">Android app</h2>
+<p class="sub">The app holds a wallet and mines in the background for 24 hours after one tap. When those 24 hours end, open the app and tap again. iPhone stays on <a href="#browser-miner">browser mining</a> — this file is Android only. The screen can turn off while the Alpha notification is showing. Swiping the app away stops it.</p>
+<div class="steps">
+  <div class="step"><b>1</b><span>On the Android phone, open <a href="downloads.html">Downloads</a> in Chrome and tap <b>Alpha for Android</b>.</span></div>
+  <div class="step"><b>2</b><span>If Android asks, allow installs from the browser, then open the downloaded file.</span></div>
+  <div class="step"><b>3</b><span>In the app, open <b>Wallet</b> and tap <b>Create wallet</b>. Write the backup key on paper before you continue.</span></div>
+  <div class="step"><b>4</b><span>Open <b>Mining</b> and tap <b>Start 24-hour mining</b>. Leave the notification. Hashrate, shares, blocks, and pool pending stay on that screen.</span></div>
+  <div class="step"><b>5</b><span>Shares are tickets. Coins show as pool pending after the pool finds a block, then in the wallet balance. After 24 hours, tap once more.</span></div>
+</div>
+<p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android.apk">Download Alpha for Android</a></p>
+<h2 style="margin-top:28px">Mining guide</h2>
 <p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
 can never claim more than the protocol allows. CPU-only PoW; every miner below is a
 small Python script, no compile step.</p>
@@ -29,9 +72,14 @@ small Python script, no compile step.</p>
 <h3 style="margin-top:0">What do you want to do?</h3>
 <div class="grid g3" style="gap:12px">
   <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
-    <b style="color:var(--accent-1)">⛏ I want to mine</b>
-    <p style="font-size:13px;margin:6px 0 8px">CPU mining — solo or pooled. You need the node software + a payout address.</p>
-    <a class="btn btn-primary btn-sm" href="#method-a">Start mining ↓</a>
+    <b style="color:var(--accent-1)">⛏ Browser mining</b>
+    <p style="font-size:13px;margin:6px 0 8px">No install. Paste an address in the miner at the top of this page.</p>
+    <a class="btn btn-primary btn-sm" href="#browser-miner">Open miner ↑</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:var(--accent-1)">📱 Android app</b>
+    <p style="font-size:13px;margin:6px 0 8px">Install the APK. One tap mines for 24 hours with the screen off.</p>
+    <a class="btn btn-ghost btn-sm" href="#android-app">App guide →</a>
   </div>
   <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
     <b style="color:var(--accent-2)">🖥 I want to run a node</b>
@@ -185,40 +233,15 @@ credentials at all.</p>
 <p><b>Public testnet stratum (paused):</b> <code>68.178.163.58:18335</code> — testnet is
 currently offline while mainnet is the focus; it will return for testing.</p>
 
-<h3 style="margin-top:26px">Method D — Browser mining</h3>
-<div class="card" id="browser-miner">
-  <p class="sub" style="margin-top:0">Runs in this tab. The page asks the public node for work, your CPU hashes it, and a real solution is submitted back. No install. Browser speed is thousands of hashes per second, so a mainnet block is unlikely — the pipeline is real, the odds are small. For a serious attempt use the Windows miner bundle.</p>
+<h3 style="margin-top:26px" id="method-d">Method D — Browser mining</h3>
+<div class="card">
+  <p class="sub" style="margin-top:0">The miner is at the <a href="#browser-miner">top of this page</a> — heading <b>Browser mining</b>. Same form works in a phone browser and on a computer. One thread on a phone; 2–4 on a laptop. Leave the tab in front. Pool shares are on so small hashrate still counts.</p>
   <div class="steps">
-    <div class="step"><b>1</b><span>Paste the ALPHA address that should receive a block.</span></div>
-    <div class="step"><b>2</b><span>Pick threads. 4 is a safe start. All cores will heat a laptop.</span></div>
-    <div class="step"><b>3</b><span>Start. Leave the tab open. Stop when you are done.</span></div>
+    <div class="step"><b>1</b><span>Paste the ALPHA address that should receive shares.</span></div>
+    <div class="step"><b>2</b><span>Phone: 1 thread. Laptop: 2 or 4. All cores will heat the device.</span></div>
+    <div class="step"><b>3</b><span>Start. Keep the tab open. Stop when you are done.</span></div>
   </div>
-  <div class="miner-desk">
-    <div class="miner-row">
-      <input id="mine-address" type="text" placeholder="alpha1… payout address" autocomplete="off" spellcheck="false">
-      <label style="font-size:13px;color:var(--ink-dim)">Threads
-        <select id="mine-threads">
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="4" selected>4</option>
-          <option value="6">6</option>
-          <option value="8">8</option>
-          <option value="all">All cores</option>
-        </select>
-      </label>
-      <label style="font-size:13px;color:var(--ink-dim)"><input type="checkbox" id="mine-pool"> pool shares</label>
-      <button id="mine-start" class="btn btn-primary" type="button">Start mining</button>
-      <button id="mine-stop" class="btn btn-ghost" type="button">Stop</button>
-    </div>
-    <div class="miner-meters" aria-live="polite">
-      <div><b id="m-rate">—</b><span>hashrate</span></div>
-      <div><b id="m-hashes">0</b><span>hashes</span></div>
-      <div><b id="m-shares">0</b><span>shares ok</span></div>
-      <div><b id="m-blocks">0</b><span>blocks</span></div>
-    </div>
-    <div id="mine-stats" class="mono" style="margin-top:8px;font-size:12px;color:var(--ink-faint)"></div>
-    <div id="mine-status" style="margin-top:12px;font-size:14px;color:var(--accent-1)">Idle. Paste an address and start.</div>
-  </div>
+  <p style="margin:8px 0 0"><a class="btn btn-primary btn-sm" href="#browser-miner">Browser mining ↑</a></p>
 </div>
 
 <div class="grid g2" style="margin-top:16px">
@@ -238,8 +261,8 @@ currently offline while mainnet is the focus; it will return for testing.</p>
       <li>Share submissions are rate-limited; getwork is rate-limited per address</li>
     </ul></div>
 </div>
-<div class="note"><b>Choosing threads:</b> every miner defaults to ~75% of your
-CPU cores (browser miner defaults to 4 threads, adjustable 1–8/all). Mining is
+<div class="note"><b>Choosing threads:</b> the miner at the top of this page defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). Other CPU miners default to ~75% of your
+cores. Mining is
 CPU-only proof-of-work — more threads = more hashes/sec linearly until you
 saturate cores. Leave headroom if you use the machine for other work; on a
 dedicated box you can use all cores. GPU mining is not used — the PoW is
@@ -250,8 +273,9 @@ post-quantum signatures are consensus rules on mainnet. The external
 audit program continues post-launch. Testnet coins have no value.</div>
 </div></section>
 </main>
-<script src="assets/site.js"></script><script src="js/miner.js"></script><script>
+<script src="assets/site.js?v=4"></script><script src="js/miner.js?v=3"></script><script>
 nav('mine');footer();
+AlphaMiner.bind();
 document.getElementById('mine-start').onclick = function () {
   AlphaMiner.start(document.getElementById('mine-pool').checked);
 };

@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Downloads — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status.">
+<meta name="description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet.">
 <link rel="canonical" href="https://alphacoin.network/downloads.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Downloads — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status.">
+<meta property="og:description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet.">
 <meta property="og:image" content="https://alphacoin.network/assets/logo-mark.svg">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Downloads — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain downloads: node software, web wallet, mobile app status."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet."><meta name="robots" content="index, follow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 <meta property="og:url" content="https://alphacoin.network/downloads.html">
@@ -61,17 +61,26 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
   <div class="card"><h3>◈ Web wallet</h3>
     <p>Self-custody browser wallet — no install needed.</p>
     <a class="btn btn-primary btn-sm" href="wallet.html">Open web wallet →</a></div>
-  <div class="card"><span class="tag dev">In development</span><h3>📱 Mobile wallet</h3>
-    <p>Expo/React Native wallet exists in the repo (<code>mobile/</code>) — not yet
-    released; security review pending (Phase 9).</p></div>
+  <div class="card"><span class="tag live">Android</span><h3>📱 Alpha for Android</h3>
+    <p>Wallet and pool mining in one app. Create a wallet on the phone, then tap once. That tap mines for 24 hours, including with the screen off, while the Alpha notification stays up. Tap again the next day. iPhone uses browser mining.</p>
+    <div class="steps" style="margin-top:10px">
+      <div class="step"><b>1</b><span>Download the APK in Chrome on the phone.</span></div>
+      <div class="step"><b>2</b><span>Allow the browser to install apps if Android asks, then open the file.</span></div>
+      <div class="step"><b>3</b><span>Wallet → Create wallet. Write down the backup key.</span></div>
+      <div class="step"><b>4</b><span>Mining → Start 24-hour mining. Leave the notification.</span></div>
+    </div>
+    <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-android.apk">⬇ Alpha for Android</a>
+      <a class="btn btn-ghost btn-sm" href="mining.html#android-app">Full guide</a>
+    </p></div>
   <div class="card"><span class="tag dev">In development</span><h3>⛏ Mining software</h3>
     <p><code>mine_alpha.py</code>, <code>pool_miner.py</code>, <code>stratum_miner.py</code>
     ship with the node. GUI miners planned.</p></div>
 </div>
 <h3 style="margin-top:16px">New here? Follow a guide</h3>
 <div class="grid g3">
-  <div class="card"><h3>⛏ <a href="mining.html">Mine ALPHA</a></h3>
-    <p style="font-size:13.5px">Step-by-step: install → run node → get address → start mining. Solo, pool &amp; stratum methods with exact commands.</p></div>
+  <div class="card"><h3>⛏ <a href="mining.html#browser-miner">Browser mining</a></h3>
+    <p style="font-size:13.5px">No install: paste an address and start in the browser. The same page has the full guide — solo, pool, and stratum commands.</p></div>
   <div class="card"><h3>🖥 <a href="mining.html#run-a-node">Run a node</a></h3>
     <p style="font-size:13.5px">Download a bundle (no install) or build from source. First run syncs the chain automatically — keep it online 24/7.</p></div>
   <div class="card"><h3>✓ <a href="validators.html">Become a validator</a></h3>
@@ -81,5 +90,5 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
 releases begin — unsigned binaries are not endorsed.</div>
 </div></section>
 </main>
-<script src="assets/site.js"></script><script>nav('dl');footer();</script>
+<script src="assets/site.js?v=4"></script><script>nav('dl');footer();</script>
 </body></html>

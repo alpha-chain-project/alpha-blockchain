@@ -2384,10 +2384,16 @@ class RPCMethods:
         height = self.node.chain.height + 1
         subsidy_sats = self.node.chain.subsidy(height)
         reward_sats = block.txs[0].total_output_value()
+        version = block.header.version
         resp = {
             "workid": wid,
             "data": hdr[:-4].hex(),                    # first 76 bytes
             "target": "%064x" % compact_to_target(block.header.bits),
+            "version": version,
+            # browsers must hash sha3_256(sha256d(header)) on v2 work;
+            # sha256d alone never meets check_pow
+            "pow": ("sha3-256" if version >= constants.POW_V2_MIN_VERSION
+                    else "sha256d"),
             "height": height,
             "subsidy": coins(subsidy_sats),
             "fees": coins(max(0, reward_sats - subsidy_sats)),

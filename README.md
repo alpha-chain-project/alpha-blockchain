@@ -8,10 +8,19 @@ wallet, REST + JSON-RPC APIs).
 **Exactly 21,000,000 ALPHA — ever.** Emission, subsidy, halving and the supply
 cap are enforced by consensus on every block.
 
-> **Status: pre-launch.** Mainnet is not live yet — it launches only after the
-> independent security audit (Phase 15). Test networks (testnet/regtest) are
-> public for development. See `DEVELOPMENT_ROADMAP.md` for honest per-phase
-> status.
+> **Status: mainnet is live** at [alphacoin.network](https://alphacoin.network).
+> The public chain is what you use. This repository is the published source.
+> Code changes to this repository are made only by the maintainer. Anyone can
+> read the code and build their own software against the live chain, the same
+> way applications use Bitcoin. The public API is
+> `https://alphacoin.network/api` (guide: `website/api.html`).
+
+## Use the live chain
+
+- **API.** `https://alphacoin.network/api` — chain data, addresses, and mining work. No repository write access is required.
+- **Wallet and browser mining.** [alphacoin.network/wallet.html](https://alphacoin.network/wallet.html) and [alphacoin.network/mining.html](https://alphacoin.network/mining.html).
+- **Android app.** [alphacoin.network/downloads/alpha-android.apk](https://alphacoin.network/downloads/alpha-android.apk) — wallet plus 24-hour pool mining. The APK is served by the site, not stored in git.
+- **Do not open pull requests.** This tree is maintained by one editor. Forks are not merged back.
 
 ## Run from source
 

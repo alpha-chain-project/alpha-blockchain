@@ -13,17 +13,15 @@ Usage:
 """
 import argparse
 import base64
-import hashlib
 import json
 import os
+import struct
 import sys
 import threading
 import time
 import urllib.request
 
-
-def dsha(b: bytes) -> bytes:
-    return hashlib.sha256(hashlib.sha256(b).digest()).digest()
+from alpha.block import pow_digest
 
 
 def rpc_call(host, port, method, params, cookie, timeout=60):
@@ -94,8 +92,10 @@ class PoolMiner:
                     break
                 nonce = (nonce + self.args.threads) & 0xFFFFFFFF
                 hdr[76:80] = nonce.to_bytes(4, "little")
-                # reversed digest — same convention as submitwork's check
-                digest = dsha(bytes(hdr))[::-1]
+                # PoW-v2: sha3_256(sha256d(header)), display order matches
+                # submitwork (digest reversed, compared to big-endian target)
+                version = struct.unpack_from("<i", hdr, 0)[0]
+                digest = pow_digest(bytes(hdr), version)[::-1]
                 with self.stats_lock:
                     self.stats["hashes"] += 1
                 if digest <= pool_tb:

@@ -9,9 +9,10 @@ both platforms. Three features:
 - **◇ Stake** — real CLTV time-locks built + signed on-device and
   broadcast (`stakeopen` / `unstake` equivalents). Positions tracked via
   `/api/stakes`.
-- **⛏ Mine** — real SHA256d proof-of-work via `/api/minework` +
-  `/api/submitwork`. Honest note: phones are slow — this is for
-  learning/network support, not profit.
+- **⛏ Mine** — real PoW-v2 (`SHA3-256(SHA-256d)`) via `/api/minework` +
+  `/api/submitwork`, pool shares on by default. Paste any `alpha1…`
+  address or use the wallet on the device. Keep the app in the
+  foreground. Phones are slow — shares count, a block is rare.
 
 ## Run (dev)
 

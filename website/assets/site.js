@@ -23,13 +23,14 @@ const NAV = [
   ['coin.html','ALPHA Coin','coin'],
   ['explorer.html','Explorer','expl'],
   ['wallet.html','Wallet','wallet'],
+  ['mining.html','Mining','mine'],
   ['developers.html','Developers','dev'],
   ['roadmap.html','Roadmap','rm'],
 ];
 const MORE = [
   ['architecture.html','Architecture','arch'],
   ['tokenomics.html','Tokenomics','tok'],
-  ['mining.html','Mining','mine'],
+  ['mining.html#browser-miner','Browser mining','mmine'],
   ['validators.html','Validators','val'],
   ['api.html','API','api'],
   ['whitepaper.html','Whitepaper','wp'],
@@ -112,7 +113,7 @@ function footer() {
     <div class="wrap">
       <div class="fl">
         <a href="index.html">Home</a><a href="technology.html">Technology</a>
-        <a href="tokenomics.html">Tokenomics</a><a href="mining.html">Mining</a>
+        <a href="tokenomics.html">Tokenomics</a><a href="mining.html#browser-miner">Browser mining</a>
         <a href="validators.html">Validators</a><a href="explorer.html">Explorer</a>
         <a href="wallet.html">Wallet</a><a href="developers.html">Developers</a>
         <a href="api.html">API</a><a href="whitepaper.html">Whitepaper</a>
