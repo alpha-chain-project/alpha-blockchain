@@ -4,14 +4,20 @@ const src = fs.readFileSync("D:/test ok/blockchain/website/assets/logo-mark.svg"
 
 function render(size, pad, out) {
   const p = Math.round(512 * pad);
-  const vb = [-p, -p, 512 + 2 * p, 512 + 2 * p].join(" ");
+  // Hex face center is near y=298. Move the window so that point is centered,
+  // and paint the background across the whole window.
+  const lift = 72;
+  const x0 = -p;
+  const y0 = -p + lift;
+  const side = 512 + 2 * p;
+  const vb = [x0, y0, side, side].join(" ");
   let s = src.replace(
     'viewBox="0 0 512 512" width="512" height="512"',
     'width="' + size + '" height="' + size + '" viewBox="' + vb + '"'
   );
   s = s.replace(
     "<defs>",
-    '<rect x="' + (-p) + '" y="' + (-p) + '" width="' + (512 + 2 * p) + '" height="' + (512 + 2 * p) + '" fill="#07090f"/><defs>'
+    '<rect x="' + x0 + '" y="' + y0 + '" width="' + side + '" height="' + side + '" fill="#07090f"/><defs>'
   );
   const png = new Resvg(s, { fitTo: { mode: "width", value: size } }).render().asPng();
   fs.writeFileSync(out, png);

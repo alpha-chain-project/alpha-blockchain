@@ -1,14 +1,16 @@
 // 24-hour pool mining session. A foreground notification keeps the
 // phone hashing after the screen turns off. The session ends by itself;
 // the user taps again to start the next day.
-import { PermissionsAndroid, Platform } from "react-native";
+import { NativeModules, PermissionsAndroid, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import BackgroundService from "react-native-background-actions";
 import { api } from "./api";
-import { hexToB, hashAsLEint, powDigest } from "./alphacrypto";
+import { b2hex, hexToB, hashAsLEint, powDigest } from "./alphacrypto";
 
 export const SESSION_MS = 24 * 60 * 60 * 1000;
 const UNTIL_KEY = "alpha_mine_until";
+const THREADS_KEY = "alpha_mine_threads";
+const MAX_THREADS = 8;
 
 const listeners = new Set();
 const state = {
@@ -21,11 +23,40 @@ const state = {
   status: "Tap once to mine for 24 hours.",
   until: 0,
   address: "",
+  threads: 1,
+  cores: 1,
 };
 
 let localRun = false;
 let usingService = false;
 let want = false;
+let threads = 1;
+
+function clampThreads(n) {
+  const v = parseInt(n, 10);
+  if (!v || v < 1) return 1;
+  return v > MAX_THREADS ? MAX_THREADS : v;
+}
+
+export async function loadThreads() {
+  const raw = await AsyncStorage.getItem(THREADS_KEY);
+  threads = clampThreads(raw || 1);
+  state.threads = threads;
+  const native = NativeModules.AlphaMiner;
+  if (native && native.cores) {
+    try { state.cores = await native.cores(); } catch (e) { state.cores = 1; }
+  }
+  emit();
+  return threads;
+}
+
+export async function setThreads(n) {
+  threads = clampThreads(n);
+  state.threads = threads;
+  await AsyncStorage.setItem(THREADS_KEY, String(threads));
+  emit();
+  return threads;
+}
 
 function emit() {
   const snap = { ...state };
@@ -70,6 +101,46 @@ async function notify(desc) {
   } catch (e) { /* notification text is optional */ }
 }
 
+async function grindSlice(hdr, targetHex, poolHex, nonce) {
+  const native = NativeModules.AlphaMiner;
+  if (native && native.grind) {
+    try {
+      const r = await native.grind(b2hex(hdr.subarray(0, 76)), targetHex, poolHex || "", threads, 500, nonce);
+      const shares = [];
+      const raw = r.shares || [];
+      for (let i = 0; i < raw.length; i++) shares.push(raw[i] >>> 0);
+      return {
+        hashes: Number(r.hashes) || 0,
+        shares,
+        block: r.block == null || r.block < 0 ? -1 : (r.block >>> 0),
+        nextNonce: r.nextNonce >>> 0,
+      };
+    } catch (e) { /* one JavaScript thread if the native miner is missing */ }
+  }
+  const target = BigInt("0x" + targetHex);
+  const ptarget = poolHex ? BigInt("0x" + poolHex) : null;
+  const full = new Uint8Array(80);
+  full.set(hdr.subarray(0, 76));
+  const t0 = Date.now();
+  let n = nonce >>> 0;
+  let hps = 0;
+  const shares = [];
+  let block = -1;
+  while (alive() && Date.now() - t0 < 280) {
+    full[76] = n & 255;
+    full[77] = (n >>> 8) & 255;
+    full[78] = (n >>> 16) & 255;
+    full[79] = (n >>> 24) & 255;
+    const hv = hashAsLEint(powDigest(full));
+    if (hv <= target) { block = n; n = (n + 1) >>> 0; hps++; break; }
+    if (ptarget && hv <= ptarget) shares.push(n);
+    n = (n + 1) >>> 0;
+    hps++;
+    if (shares.length >= 20) break;
+  }
+  return { hashes: hps, shares, block, nextNonce: n };
+}
+
 async function mineLoop() {
   let w = null;
   let gotAt = 0;
@@ -95,49 +166,40 @@ async function mineLoop() {
           state.pending = Number(p && p.pending_alpha) || 0;
           emit();
         }).catch(() => {});
-        state.status = "Mining · height " + w.height;
+        state.status = "Mining · " + threads + (threads === 1 ? " thread" : " threads") + " · height " + w.height;
         emit();
       }
       const hdr = hexToB(w.data);
-      const target = BigInt("0x" + w.target);
-      const ptarget = w.pool_target ? BigInt("0x" + w.pool_target) : null;
       const batch = [];
-      const full = new Uint8Array(80);
-      full.set(hdr);
       const t0 = Date.now();
+      const found = await grindSlice(hdr, w.target, w.pool_target || "", nonce);
       let n = nonce;
-      let hps = 0;
-      while (alive() && Date.now() - t0 < 280 && n < 0xffffffff) {
-        full[76] = n & 255;
-        full[77] = (n >> 8) & 255;
-        full[78] = (n >> 16) & 255;
-        full[79] = (n >> 24) & 255;
-        const hv = hashAsLEint(powDigest(full));
-        if (hv <= target) {
-          if (batch.length) await credit(w.workid, batch.splice(0));
-          const r = await api.submitwork(w.workid, n);
-          if (r && !r.error && !r.stale) {
-            state.blocks += 1;
-            state.status = "Block found";
-          }
-          w = null;
-          nonce = 0;
-          emit();
-          break;
-        } else if (ptarget && hv <= ptarget) {
-          batch.push(n);
+      let hps = found.hashes;
+      if (found.block >= 0) {
+        if (found.shares.length) await credit(w.workid, found.shares);
+        const r = await api.submitwork(w.workid, found.block);
+        if (r && !r.error && !r.stale) {
+          state.blocks += 1;
+          state.status = "Block found";
+        }
+        w = null;
+        nonce = 0;
+        emit();
+      } else {
+        for (const sn of found.shares) {
+          batch.push(sn);
           if (batch.length >= 20) await credit(w.workid, batch.splice(0));
         }
-        n++;
-        hps++;
+        if (w && batch.length) await credit(w.workid, batch.splice(0));
+        n = found.nextNonce >>> 0;
+        if (n < nonce) { w = null; nonce = 0; }
+        else nonce = n;
       }
-      if (w && batch.length) await credit(w.workid, batch.splice(0));
-      if (n >= 0xffffffff) { w = null; nonce = 0; }
-      else nonce = n;
       state.hashes += hps;
       const elapsed = (Date.now() - t0) / 1000 || 0.28;
       const inst = hps / elapsed;
       state.rate = Math.round(state.rate ? state.rate * 0.7 + inst * 0.3 : inst);
+      state.threads = threads;
       emit();
       if (Date.now() - lastNote > 8000) {
         lastNote = Date.now();

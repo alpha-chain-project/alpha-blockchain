@@ -11,7 +11,7 @@ import { saveSeed, loadSeed, clearSeed } from "./src/store";
 import { buildSegwitSend } from "./src/alphacrypto";
 import { newMnemonic, walletFromMnemonic, addrToSpk } from "./src/hd";
 import {
-  subscribe, loadSession, startMining, stopMining, formatLeft, rateText,
+  subscribe, loadSession, loadThreads, setThreads, startMining, stopMining, formatLeft, rateText,
 } from "./src/mineService";
 
 export default function App() {
@@ -29,6 +29,7 @@ export default function App() {
       setReady(true);
     });
     loadSession();
+    loadThreads();
   }, []);
 
   useEffect(() => {
@@ -292,6 +293,7 @@ function MineScreen({ key_, onNeedWallet }) {
         </Text>
         <Btn label={busy ? "Starting…" : primary} onPress={press} danger={running} disabled={busy} />
       </View>
+      <ThreadCard mine={mine} />
       <View style={s.meters}>
         <Meter k="Hashrate" v={mine ? rateText(mine.rate) : "—"} />
         <Meter k="Hashes" v={mine ? Number(mine.hashes).toLocaleString() : "0"} />
@@ -311,9 +313,41 @@ function MineScreen({ key_, onNeedWallet }) {
       <View style={s.card}>
         <Text style={s.h}>On this phone</Text>
         <Step n="1" t="Create the wallet, or open it with the same 12 words as the website. Write them down." />
-        <Step n="2" t="Tap Start. Android shows an Alpha mining notification." />
+        <Step n="2" t="Set threads, then tap Start. 1 thread stays cool. More threads use more of the phone." />
         <Step n="3" t="The screen can turn off. Leave that notification. Swiping the app away stops mining." />
         <Step n="4" t="After 24 hours, open the app and tap again." />
+      </View>
+    </View>
+  );
+}
+
+function ThreadCard({ mine }) {
+  const threads = mine && mine.threads ? mine.threads : 1;
+  const cores = mine && mine.cores ? mine.cores : 1;
+  const [draft, setDraft] = useState(String(threads));
+  useEffect(() => { setDraft(String(threads)); }, [threads]);
+  return (
+    <View style={s.card}>
+      <Text style={s.h}>Threads</Text>
+      <Text style={s.dim}>
+        How hard this phone should mine. It has {cores} {cores === 1 ? "core" : "cores"}. 1 stays cool. {cores > 1 ? "Up to " + Math.min(cores, 8) + " uses more of the phone." : ""}
+      </Text>
+      <View style={s.threadRow}>
+        <TouchableOpacity style={s.stepBtn} onPress={() => setThreads(threads - 1)} activeOpacity={0.8}>
+          <Text style={s.stepBtnTxt}>−</Text>
+        </TouchableOpacity>
+        <TextInput
+          style={s.threadIn}
+          value={draft}
+          onChangeText={setDraft}
+          onEndEditing={() => setThreads(draft)}
+          keyboardType="number-pad"
+          maxLength={1}
+          selectTextOnFocus
+        />
+        <TouchableOpacity style={s.stepBtn} onPress={() => setThreads(threads + 1)} activeOpacity={0.8}>
+          <Text style={s.stepBtnTxt}>+</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -418,6 +452,17 @@ const s = StyleSheet.create({
   },
   meterK: { color: "#8b96ab", fontSize: 12, marginTop: 2 },
   pending: { color: "#e8edf7", fontSize: 22, fontWeight: "700" },
+  threadRow: { flexDirection: "row", alignItems: "center", marginTop: 14 },
+  stepBtn: {
+    width: 52, height: 52, borderRadius: 14, backgroundColor: "#07090f",
+    borderWidth: 1, borderColor: "#22304a", alignItems: "center", justifyContent: "center",
+  },
+  stepBtnTxt: { color: "#5ee6ff", fontSize: 28, fontWeight: "600", lineHeight: 32 },
+  threadIn: {
+    flex: 1, marginHorizontal: 10, height: 52, borderRadius: 14,
+    backgroundColor: "#07090f", borderWidth: 1, borderColor: "#22304a",
+    color: "#e8edf7", fontSize: 22, fontWeight: "700", textAlign: "center",
+  },
   step: { flexDirection: "row", marginTop: 10, alignItems: "flex-start" },
   stepN: {
     width: 22, height: 22, borderRadius: 11, backgroundColor: "#1a2334", color: "#5ee6ff",
