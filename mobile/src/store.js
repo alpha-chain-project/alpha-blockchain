@@ -1,19 +1,37 @@
-// store.js — key persistence. SecureStore (hardware keystore) where
-// available, AsyncStorage fallback. WIF is stored — never uploaded.
+// 12-word seed stays on the phone. Never uploaded.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 let SecureStore = null;
 try { SecureStore = require("expo-secure-store"); } catch (e) { /* fallback */ }
 
-export async function saveWif(wif) {
-  if (SecureStore) await SecureStore.setItemAsync("alpha_wif", wif);
-  else await AsyncStorage.setItem("alpha_wif", wif);
+const KEY = "alpha_seed";
+
+async function put(value) {
+  if (SecureStore) await SecureStore.setItemAsync(KEY, value);
+  else await AsyncStorage.setItem(KEY, value);
 }
-export async function loadWif() {
-  if (SecureStore) return await SecureStore.getItemAsync("alpha_wif");
-  return await AsyncStorage.getItem("alpha_wif");
+async function get() {
+  if (SecureStore) return await SecureStore.getItemAsync(KEY);
+  return await AsyncStorage.getItem(KEY);
 }
-export async function clearWif() {
-  if (SecureStore) await SecureStore.deleteItemAsync("alpha_wif");
-  else await AsyncStorage.removeItem("alpha_wif");
+
+export async function saveSeed(mnemonic, passphrase) {
+  await put(JSON.stringify({ mnemonic, pass: passphrase || "" }));
+  try {
+    if (SecureStore) await SecureStore.deleteItemAsync("alpha_wif");
+    else await AsyncStorage.removeItem("alpha_wif");
+  } catch (e) {}
+}
+export async function loadSeed() {
+  const raw = await get();
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw);
+    if (!d || !d.mnemonic) return null;
+    return { mnemonic: d.mnemonic, pass: d.pass || "" };
+  } catch (e) { return null; }
+}
+export async function clearSeed() {
+  if (SecureStore) await SecureStore.deleteItemAsync(KEY);
+  else await AsyncStorage.removeItem(KEY);
 }

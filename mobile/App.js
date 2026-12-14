@@ -7,32 +7,24 @@ import {
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 import { api } from "./src/api";
-import { saveWif, loadWif, clearWif } from "./src/store";
-import {
-  randomPriv, privToPub, hash160, addrFromPub, wifEncode, wifDecode,
-  addrToPkh, b2hex, buildSendTx, spkP2pkh,
-} from "./src/alphacrypto";
+import { saveSeed, loadSeed, clearSeed } from "./src/store";
+import { buildSegwitSend } from "./src/alphacrypto";
+import { newMnemonic, walletFromMnemonic, addrToSpk } from "./src/hd";
 import {
   subscribe, loadSession, startMining, stopMining, formatLeft, rateText,
 } from "./src/mineService";
-
-const keyFromWif = (wif) => {
-  const priv = wifDecode(wif);
-  const pub = privToPub(priv);
-  return { priv, pub, pkh: hash160(pub), addr: addrFromPub(pub), wif };
-};
 
 export default function App() {
   const [tab, setTab] = useState("wallet");
   const [key, setKey] = useState(null);
   const [ready, setReady] = useState(false);
   const [height, setHeight] = useState(null);
-  const [freshKey, setFreshKey] = useState(null);
+  const [freshWords, setFreshWords] = useState(null);
 
   useEffect(() => {
-    loadWif().then((w) => {
-      if (w) {
-        try { setKey(keyFromWif(w)); } catch (e) {}
+    loadSeed().then((saved) => {
+      if (saved) {
+        try { setKey(walletFromMnemonic(saved.mnemonic, saved.pass)); } catch (e) {}
       }
       setReady(true);
     });
@@ -50,10 +42,11 @@ export default function App() {
   }, []);
 
   const create = async () => {
-    const k = keyFromWif(wifEncode(randomPriv()));
-    await saveWif(k.wif);
+    const phrase = newMnemonic();
+    const k = walletFromMnemonic(phrase, "");
+    await saveSeed(k.mnemonic, "");
     setKey(k);
-    setFreshKey(k.wif);
+    setFreshWords(k.mnemonic);
   };
 
   return (
@@ -82,14 +75,14 @@ export default function App() {
         <Tab id="wallet" label="Wallet" on={tab === "wallet"} press={() => setTab("wallet")} />
         <Tab id="mine" label="Mining" on={tab === "mine"} press={() => setTab("mine")} />
       </View>
-      {!!freshKey && (
+      {!!freshWords && (
         <View style={s.modalWrap}>
           <View style={s.modal}>
-            <Text style={s.h}>Save this backup key</Text>
-            <Text style={s.dim}>This is the only way back into the wallet. Write it down. Anyone with this key can spend the coins.</Text>
-            <Text style={s.wif} selectable>{freshKey}</Text>
-            <Btn label="Copy key" onPress={() => Clipboard.setStringAsync(freshKey)} ghost />
-            <Btn label="I have saved it" onPress={() => setFreshKey(null)} />
+            <Text style={s.h}>Write down these 12 words</Text>
+            <Text style={s.dim}>This is the same seed as the website wallet. Write it on paper. Anyone with these words can spend the coins.</Text>
+            <Text style={s.wif} selectable>{freshWords}</Text>
+            <Btn label="Copy words" onPress={() => Clipboard.setStringAsync(freshWords)} ghost />
+            <Btn label="I have written them down" onPress={() => setFreshWords(null)} />
           </View>
         </View>
       )}
@@ -106,10 +99,11 @@ function Tab({ label, on, press }) {
 }
 
 function WalletScreen({ key_, setKey, onCreate }) {
-  const [wifIn, setWifIn] = useState("");
+  const [wordsIn, setWordsIn] = useState("");
+  const [passIn, setPassIn] = useState("");
   const [showImport, setShowImport] = useState(false);
   const [bal, setBal] = useState(null);
-  const [showKey, setShowKey] = useState(false);
+  const [showSeed, setShowSeed] = useState(false);
   const [to, setTo] = useState("");
   const [amt, setAmt] = useState("");
   const [sendOpen, setSendOpen] = useState(false);
@@ -118,22 +112,22 @@ function WalletScreen({ key_, setKey, onCreate }) {
   const refresh = async () => {
     if (!key_) return;
     try {
-      const u = await api.utxos(key_.addr);
-      const myspk = b2hex(spkP2pkh(key_.pkh));
-      const mine = (u.utxos || []).filter((x) => x.scriptPubKey === myspk);
-      setBal(mine.reduce((a, x) => a + x.amount, 0));
+      const b = await api.balances(key_.addr);
+      const row = b[key_.addr] || b[key_.addr.toLowerCase()] || {};
+      setBal(Number(row.balance || 0));
     } catch (e) { setBal(null); }
   };
   useEffect(() => { refresh(); }, [key_]);
 
-  const importKey = async () => {
+  const importSeed = async () => {
     try {
-      const k = keyFromWif(wifIn.trim());
-      await saveWif(k.wif);
+      const k = walletFromMnemonic(wordsIn, passIn);
+      await saveSeed(k.mnemonic, passIn.trim());
       setKey(k);
-      setWifIn("");
+      setWordsIn("");
+      setPassIn("");
       setShowImport(false);
-    } catch (e) { Alert.alert("That key could not be read", e.message); }
+    } catch (e) { Alert.alert("Those words could not be read", e.message); }
   };
 
   const copyAddr = async () => {
@@ -146,11 +140,11 @@ function WalletScreen({ key_, setKey, onCreate }) {
     try {
       const sats = Math.round(parseFloat(amt) * 1e8);
       if (!sats || sats <= 0) throw new Error("Enter an amount");
-      const dest = addrToPkh(to.trim());
+      const dest = addrToSpk(to.trim());
       const u = await api.utxos(key_.addr);
-      const raw = buildSendTx(u.utxos || [], key_, dest, sats);
+      const raw = buildSegwitSend(u.utxos || [], key_, dest, sats, u.height || 0);
       const r = await api.broadcast(raw);
-      if (r.error) throw new Error(r.error.message || r.error);
+      if (r.error) throw new Error(typeof r.error === "string" ? r.error : (r.error.message || "send failed"));
       setStatus("Sent");
       setAmt("");
       setTimeout(refresh, 4000);
@@ -159,10 +153,10 @@ function WalletScreen({ key_, setKey, onCreate }) {
 
   const wipe = () => Alert.alert(
     "Remove this wallet from the phone?",
-    "Mining stops using this address. The backup key is the only way to restore it.",
+    "The 12 words are the only way to open it again, including on the website.",
     [{ text: "Cancel", style: "cancel" }, {
       text: "Remove", style: "destructive",
-      onPress: async () => { await clearWif(); setKey(null); setBal(null); setShowKey(false); },
+      onPress: async () => { await clearSeed(); setKey(null); setBal(null); setShowSeed(false); },
     }]
   );
 
@@ -172,22 +166,32 @@ function WalletScreen({ key_, setKey, onCreate }) {
         <View style={s.hero}>
           <Text style={s.kicker}>ON THIS PHONE</Text>
           <Text style={s.h1}>Create a wallet</Text>
-          <Text style={s.dim}>The key is made here and stays here. Mining pays this address.</Text>
+          <Text style={s.dim}>Twelve words, the same wallet as the website. Mining pays that alpha1 address, so the coins show on the laptop too.</Text>
           <Btn label="Create wallet" onPress={onCreate} />
-          <Btn label={showImport ? "Hide import" : "I already have a key"} ghost onPress={() => setShowImport((v) => !v)} />
+          <Btn label={showImport ? "Hide restore" : "I already have 12 words"} ghost onPress={() => setShowImport((v) => !v)} />
           {showImport && (
             <View>
               <TextInput
-                style={s.in}
-                placeholder="Backup key"
+                style={[s.in, { minHeight: 88 }]}
+                placeholder="twelve words from the website wallet"
                 placeholderTextColor="#5a6478"
-                value={wifIn}
-                onChangeText={setWifIn}
+                value={wordsIn}
+                onChangeText={setWordsIn}
+                autoCapitalize="none"
+                autoCorrect={false}
+                multiline
+              />
+              <TextInput
+                style={s.in}
+                placeholder="Passphrase, if you set one (usually blank)"
+                placeholderTextColor="#5a6478"
+                value={passIn}
+                onChangeText={setPassIn}
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
               />
-              <Btn label="Import wallet" onPress={importKey} />
+              <Btn label="Open wallet" onPress={importSeed} />
             </View>
           )}
         </View>
@@ -227,9 +231,9 @@ function WalletScreen({ key_, setKey, onCreate }) {
       </View>
       <View style={s.card}>
         <Text style={s.h}>Backup</Text>
-        <Text style={s.dim}>Keep the key offline. The phone can be lost.</Text>
-        {showKey ? <Text style={s.wif} selectable>{key_.wif}</Text> : null}
-        <Btn label={showKey ? "Hide backup key" : "Show backup key"} ghost onPress={() => setShowKey((v) => !v)} />
+        <Text style={s.dim}>These 12 words open the same wallet on the website. Keep them offline.</Text>
+        {showSeed ? <Text style={s.wif} selectable>{key_.mnemonic}</Text> : null}
+        <Btn label={showSeed ? "Hide 12 words" : "Show 12 words"} ghost onPress={() => setShowSeed((v) => !v)} />
         <TouchableOpacity onPress={wipe} style={s.textBtn}>
           <Text style={s.dangerTxt}>Remove wallet from this phone</Text>
         </TouchableOpacity>
@@ -254,7 +258,7 @@ function MineScreen({ key_, onNeedWallet }) {
       <View style={s.hero}>
         <Text style={s.kicker}>MINING</Text>
         <Text style={s.h1}>A wallet comes first</Text>
-        <Text style={s.dim}>Shares and coins are credited to the address this phone creates.</Text>
+        <Text style={s.dim}>Coins are paid to the same alpha1 address as the website wallet.</Text>
         <Btn label="Open wallet" onPress={onNeedWallet} />
       </View>
     );
@@ -306,7 +310,7 @@ function MineScreen({ key_, onNeedWallet }) {
       </View>
       <View style={s.card}>
         <Text style={s.h}>On this phone</Text>
-        <Step n="1" t="Create the wallet and save the backup key." />
+        <Step n="1" t="Create the wallet, or open it with the same 12 words as the website. Write them down." />
         <Step n="2" t="Tap Start. Android shows an Alpha mining notification." />
         <Step n="3" t="The screen can turn off. Leave that notification. Swiping the app away stops mining." />
         <Step n="4" t="After 24 hours, open the app and tap again." />

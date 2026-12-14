@@ -35,4 +35,5 @@ export const api = {
   submitshares:(wid, nonces)=> get(`submitwork?workid=${enc(wid)}&nonces=${nonces.join(",")}`),
   poolinfo:   (addr)      => get("poolinfo?address=" + enc(addr)),
   broadcast:  (hex)       => get("broadcast?hex=" + hex),
+  balances:   (addr)      => get("balances?addrs=" + enc(addr)),
 };

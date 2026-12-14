@@ -41,10 +41,10 @@ const rr=[5,14,7,0,9,2,11,4,13,6,15,8,1,10,3,12,
 8,6,4,1,3,11,15,0,5,12,2,13,9,7,10,14,
 12,15,10,4,1,5,8,7,6,2,13,14,0,3,9,11];
 const sl=[11,14,15,12,5,8,7,9,11,13,14,15,6,7,9,8,
-12,13,11,15,12,9,9,11,12,11,9,8,9,9,14,11,
-9,12,11,12,9,13,15,12,11,13,11,12,7,13,9,9,
-7,12,8,9,11,7,12,8,11,9,7,12,11,8,8,12,7,
-13,11,9,13,15,14,8,13,6,15,14,11,11,11,12,9];
+7,6,8,13,11,9,7,15,7,12,15,9,11,7,13,12,
+11,13,6,7,14,9,13,15,14,8,13,6,5,12,7,5,
+11,12,14,15,14,15,9,8,9,14,5,6,8,6,5,12,
+9,15,5,11,6,8,13,12,5,12,13,14,11,8,5,6];
 const sr=[8,9,9,11,13,15,15,5,7,7,8,11,14,14,12,6,
 9,13,15,7,12,8,9,11,7,7,12,7,6,15,13,11,
 9,7,15,11,8,6,6,14,12,13,5,14,13,13,7,5,
@@ -211,6 +211,69 @@ export function buildSendTx(utxos,key,destPkh,sats,feeSats=1000){
   const change=sum-sats-feeSats;
   if(change>0)outs.push({value:change,spk:spkP2pkh(key.pkh)});
   return signAll(ins,outs,key,()=>spkP2pkh(key.pkh));
+}
+
+function u32le(n){return Uint8Array.from([n&255,(n>>8)&255,(n>>16)&255,(n>>24)&255]);}
+function catBytes(parts){
+  let n=0; for(const p of parts) n+=p.length;
+  const o=new Uint8Array(n); let i=0;
+  for(const p of parts){o.set(p,i); i+=p.length;}
+  return o;
+}
+function outPointSer(x){return catBytes([x.txid.slice().reverse(), u32le(x.vout)]);}
+function outSer(o){
+  const v=BigInt(Math.round(o.value));
+  const b=new Uint8Array(8);
+  for(let i=0;i<8;i++) b[i]=Number((v>>BigInt(8*i))&255n);
+  return catBytes([b, Uint8Array.from(varint(o.spk.length)), o.spk]);
+}
+function bip143Preimage(ins,outs,idx){
+  const x=ins[idx];
+  const hp=sha256d(catBytes(ins.map(outPointSer)));
+  const hs=sha256d(catBytes(ins.map(()=>u32le(0xfffffffd))));
+  const ho=sha256d(catBytes(outs.map(outSer)));
+  const sc=catBytes([Uint8Array.from(varint(x.sc.length)), x.sc]);
+  const amt=new Uint8Array(8);
+  let av=BigInt(x.amount);
+  for(let i=0;i<8;i++) amt[i]=Number((av>>BigInt(8*i))&255n);
+  return catBytes([Uint8Array.from([2,0,0,0]), hp, hs, outPointSer(x), sc, amt, u32le(0xfffffffd), ho, Uint8Array.from([0,0,0,0,1,0,0,0])]);
+}
+function serTxWit(txins,outs){
+  const b=[2,0,0,0,0,1,...varint(txins.length)];
+  for(const x of txins){
+    b.push(...x.txid.slice().reverse(), ...u32le(x.vout), 0, ...u32le(0xfffffffd));
+  }
+  b.push(...varint(outs.length));
+  for(const o of outs) b.push(...outSer(o));
+  for(const x of txins) b.push(2, ...push(x.witSig), ...push(x.witPub));
+  b.push(0,0,0,0);
+  return new Uint8Array(b);
+}
+export function buildSegwitSend(utxos, key, destSpk, sats, tip, feeSats=1000){
+  const pkh=hash160(key.pub);
+  const spk=Uint8Array.from([0x00,0x14,...pkh]);
+  const segHex=b2hex(spk);
+  const sc=spkP2pkh(pkh);
+  const mine=(utxos||[]).filter(u=>u.scriptPubKey===segHex && !(u.coinbase && (tip-u.height)<100));
+  mine.sort((a,b)=>b.amount-a.amount);
+  const picked=[]; let sum=0;
+  for(const u of mine){
+    picked.push(u);
+    sum+=Math.round(u.amount*1e8);
+    if(sum>=sats+feeSats) break;
+  }
+  if(sum<sats+feeSats) throw new Error("insufficient mature funds");
+  let change=sum-sats-feeSats;
+  if(change>0 && change<546) change=0;
+  const outs=[{value:sats, spk:destSpk}];
+  if(change>0) outs.push({value:change, spk});
+  const txins=picked.map(u=>({txid:hexToB(u.txid), vout:u.vout, sc, amount:Math.round(u.amount*1e8)}));
+  for(let i=0;i<txins.length;i++){
+    const sig=Uint8Array.from([...ecdsaSign(sha256d(bip143Preimage(txins,outs,i)), key.priv), 1]);
+    txins[i].witSig=sig;
+    txins[i].witPub=key.pub;
+  }
+  return b2hex(serTxWit(txins,outs));
 }
 
 /* ---------- staking (STK + CLTV lock) ---------- */
