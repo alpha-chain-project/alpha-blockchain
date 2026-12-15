@@ -45,6 +45,9 @@ class StratumMiner:
         self.blocks_found = 0
         self.shares_found = 0
         self.share_diff = 0.0        # from mining.set_difficulty
+        self.hash_count = 0          # total hashes tried (all workers)
+        self._hash_lock = threading.Lock()
+        self.worker_errors = []      # recent worker exceptions
 
     # -- wire ------------------------------------------------------------
     def connect(self):
@@ -158,6 +161,22 @@ class StratumMiner:
         jid = None
         eno2 = 0
         n = tid
+        local_hashes = 0
+        try:
+            self._worker_loop(tid, target, share_target, prefix, jid,
+                              eno2, n, local_hashes)
+        except Exception as e:
+            # a dead worker must never be silent — log it and let the
+            # supervisor see the process is no longer mining
+            msg = f"worker-{tid} died: {e!r}"
+            print(msg, flush=True)
+            with self._hash_lock:
+                self.worker_errors.append(msg)
+                del self.worker_errors[:-10]
+            self.stop.set()
+
+    def _worker_loop(self, tid, target, share_target, prefix, jid,
+                     eno2, n, local_hashes):
         while not self.stop.is_set():
             with self.lock:
                 job = self.job
@@ -189,6 +208,11 @@ class StratumMiner:
                     if self.shares_found % 50 == 0:
                         print(f"shares: {self.shares_found}")
                 n += self.nthreads
+                local_hashes += 1
+                if local_hashes >= 65536:
+                    with self._hash_lock:
+                        self.hash_count += local_hashes
+                    local_hashes = 0
             if n >= 0x100000000:
                 # nonce space exhausted — bump extranonce2 for fresh work
                 # instead of re-grinding identical hashes forever
@@ -221,9 +245,27 @@ class StratumMiner:
                    for i in range(self.nthreads)]
         for t in threads:
             t.start()
+        last = time.time()
+        last_hashes = 0
         try:
             while not self.stop.is_set():
                 time.sleep(1)
+                now = time.time()
+                if now - last < 30:
+                    continue
+                with self._hash_lock:
+                    hc = self.hash_count
+                    errs = self.worker_errors[-1:] if self.worker_errors else []
+                rate = (hc - last_hashes) / (now - last)
+                alive = sum(1 for t in threads if t.is_alive())
+                print(f"[miner] {rate/1e6:.2f} MH/s | workers {alive}/{len(threads)}"
+                      f" | blocks {self.blocks_found} | shares {self.shares_found}"
+                      + (f" | last error: {errs[0]}" if errs else ""),
+                      flush=True)
+                last, last_hashes = now, hc
+                if self.job is not None and alive == 0:
+                    print("[miner] all workers dead — exiting", flush=True)
+                    break
         except KeyboardInterrupt:
             pass
         finally:
@@ -256,16 +298,25 @@ def main():
         # each child gets a distinct extranonce2 bias so workers never
         # grind identical (coinbase, nonce) pairs
         step = 0x100000000 // a.threads
-        procs = [mp.Process(
-            target=_miner_process,
-            args=(a.host, a.port, a.address, a.password, a.pool,
-                  i * step),
-            daemon=True) for i in range(a.threads)]
+        configs = [(a.host, a.port, a.address, a.password, a.pool,
+                    i * step) for i in range(a.threads)]
+        procs = [mp.Process(target=_miner_process, args=cfg, daemon=True)
+                 for cfg in configs]
         for p in procs:
             p.start()
         try:
-            while any(p.is_alive() for p in procs):
-                time.sleep(1)
+            while True:
+                dead = [i for i, p in enumerate(procs) if not p.is_alive()]
+                if not dead:
+                    time.sleep(2)
+                    continue
+                for i in dead:
+                    print(f"[miner] worker process {i} exited — restarting",
+                          flush=True)
+                    procs[i] = mp.Process(target=_miner_process,
+                                          args=configs[i], daemon=True)
+                    procs[i].start()
+                time.sleep(2)
         except KeyboardInterrupt:
             pass
         for p in procs:
