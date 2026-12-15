@@ -60,12 +60,7 @@ jobs:
           # macos-latest is arm64; the code needs Python 3.10+ (| unions)
           # so we can't use the 3.9 system python. Fetch a standalone
           # x86_64 CPython build instead — no admin installer needed.
-          URL=$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest \
-            | python3 -c "import json,sys; d=json.load(sys.stdin); \
-names=[a['browser_download_url'] for a in d['assets'] \
-if a['name'].endswith('x86_64-apple-darwin-install_only.tar.gz') \
-and 'cpython-3.12' in a['name']]; \
-print(sorted(names)[-1])")
+          URL=$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest | python3 -c "import json,sys; d=json.load(sys.stdin); names=[a['browser_download_url'] for a in d['assets'] if a['name'].endswith('x86_64-apple-darwin-install_only.tar.gz') and 'cpython-3.12' in a['name']]; print(sorted(names)[-1])")
           mkdir -p /tmp/pyx86 && curl -fsSL "$URL" | tar xz -C /tmp/pyx86
           PYX=$(find /tmp/pyx86 -name python3 -type f | head -1)
           echo "PYX=$PYX" >> "$GITHUB_ENV"
