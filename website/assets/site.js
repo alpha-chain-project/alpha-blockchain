@@ -1,5 +1,8 @@
 /* Alpha Blockchain — shared site helpers + nav (new design system) */
-const api = p => fetch('/api/' + p).then(r => r.json());
+const api = p => fetch('/api/' + p, {cache: 'no-store'}).then(r => {
+  if (!r.ok) throw new Error('api ' + r.status);
+  return r.json();
+});
 const el = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -153,7 +156,12 @@ async function loadStats(targetId) {
   if (!box) return;
   try {
     const cached = sessionStorage.getItem('alpha_stats');
-    if (cached) paintStats(targetId, JSON.parse(cached));
+    if (cached) {
+      const s = JSON.parse(cached);
+      // A stored 0 is usually a reconnect gap. Don't paint it — the
+      // next response below is the live count.
+      if (s && s.connections) paintStats(targetId, s);
+    }
   } catch (e) {}
   try {
     const s = await api('stats');

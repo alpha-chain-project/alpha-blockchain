@@ -151,5 +151,40 @@ class TestLearnAddr(unittest.TestCase):
             node_mod.net.connect_peer = orig
 
 
+class TestSeedDial(unittest.TestCase):
+    """The other seed is dialed even when some other peer is up, and a
+    dead half-open socket does not count as a connection."""
+
+    def test_targets_skip_self_and_live_peer(self):
+        with tempfile.TemporaryDirectory() as td:
+            node = Node(constants.REGTEST, os.path.join(td, "n"),
+                        port=0, listen=False)
+            node._resolved_seeds = lambda: [
+                ("self.example", "10.0.0.1", 8333),
+                ("seed2.example", "10.0.0.2", 8333),
+            ]
+            node._own_ips = lambda: {"10.0.0.1"}
+
+            class P:
+                def __init__(self, ip, hs, age):
+                    self.alive = True
+                    self.addr = (ip, 8333)
+                    self.handshake_done = hs
+                    self.connected_at = __import__("time").time() - age
+
+            node.peers.append(P("10.0.0.2", True, 500))
+            self.assertEqual(node.seed_dial_targets(), [])
+            node.peers.clear()
+            node.peers.append(P("10.0.0.2", False, 5))
+            self.assertEqual(node.seed_dial_targets(), [])
+            node.peers.clear()
+            node.peers.append(P("10.0.0.2", False, 30))
+            self.assertEqual(
+                node.seed_dial_targets(),
+                [("seed2.example", "10.0.0.2", 8333)])
+            node.peers.clear()
+            node.stop()
+
+
 if __name__ == "__main__":
     unittest.main()

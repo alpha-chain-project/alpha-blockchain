@@ -2320,6 +2320,16 @@ class RPCMethods:
             spk = script.script_for_address(address, self.node.params)
         except ValueError:
             raise RPCError(RPC_INVALID_ADDRESS_OR_KEY, "invalid address")
+        peer_h = 0
+        for p in self.node.peer_snapshot():
+            if getattr(p, "handshake_done", False):
+                peer_h = max(peer_h, int(getattr(p, "best_height", 0) or 0))
+        our_h = self.node.chain.height
+        if peer_h > our_h + 6:
+            raise RPCError(
+                RPC_MISC_ERROR,
+                f"still syncing — this node is at {our_h}, a peer has "
+                f"{peer_h}. Mining now would build a side chain.")
         hashes = []
         for _ in range(nblocks):
             block = self.node.generate_block(

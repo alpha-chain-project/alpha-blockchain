@@ -21,7 +21,12 @@ from alpha.node import Node
 sys.setrecursionlimit(10000)  # deep catch-up orphan chains / nested parses
 
 
-BOOTSTRAP_URL = "http://68.178.163.58:8080/bootstrap.tar.gz"
+# The public site listens on 8090. Port 8080 never answered, so a new
+# PC node timed out and started at height 0.
+BOOTSTRAP_URLS = (
+    "https://alphacoin.network/bootstrap.tar.gz",
+    "http://68.178.163.58:8090/bootstrap.tar.gz",
+)
 
 
 def _install_signal_handlers() -> None:
@@ -49,8 +54,17 @@ def _maybe_bootstrap(datadir: str) -> None:
         return  # already has chain data — normal sync
     try:
         print("downloading chain bootstrap snapshot…")
-        with urllib.request.urlopen(BOOTSTRAP_URL, timeout=60) as r:
-            blob = r.read()
+        blob = None
+        last_err = None
+        for url in BOOTSTRAP_URLS:
+            try:
+                with urllib.request.urlopen(url, timeout=60) as r:
+                    blob = r.read()
+                break
+            except Exception as e:
+                last_err = e
+        if blob is None:
+            raise last_err if last_err else OSError("no bootstrap url")
         os.makedirs(chain_dir, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
             # snapshot contains <dir>/chain/blocks.dat (+ txindex.db)
@@ -150,15 +164,18 @@ def main() -> int:
     # any explicit --connect peers
     # LAN auto-discovery — find & connect local nodes even with no internet
     node.start_lan_discovery()
-    targets = list(args.connect) + [s for s in params.seed_nodes
-                                  if s not in args.connect]
-    for target in targets:
+    for target in args.connect:
         if ":" in target:
             ip, prt = target.rsplit(":", 1)
-            ok = node.connect(ip, int(prt))
+            host, port = ip, int(prt)
         else:
-            ok = node.connect(target, params.default_port)
+            host, port = target, params.default_port
+        node.add_persistent_peer(host, port)
+        ok = node.connect(host, port)
         print(f"connect {target}: {'ok' if ok else 'failed'}")
+    # Public seeds are dialed here and again from the keepalive thread,
+    # including after a drop. A restart must not sit at 0 peers.
+    node.ensure_seed_connections()
 
     if args.stratum:
         from alpha import stratum
@@ -178,20 +195,9 @@ def main() -> int:
 
     try:
         prune_every = 0
-        reconnect_every = 0
         while not node.stopped:
             time.sleep(1)
-            # Drop sockets that never finished the handshake, then
-            # redial seeds if no real peer remains. 30s is inside the
-            # public page's 100s freshness window.
-            reconnect_every += 1
-            if reconnect_every >= 30:
-                reconnect_every = 0
-                node.sweep_stale_handshakes()
-                if node.handshaken_count() == 0:
-                    for s in params.seed_nodes:
-                        if not node.has_live_peer(s):
-                            node.connect(s, params.default_port)
+            # Seed pings and redials run on the node keepalive thread.
             if args.prune:
                 prune_every += 1
                 if prune_every >= 60:

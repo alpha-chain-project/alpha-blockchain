@@ -442,8 +442,13 @@ class Peer(threading.Thread):
         # bulk chain-data responses are exempt — during IBD a peer
         # legitimately streams hundreds of block/tx messages per second;
         # rate-limiting them disconnects honest syncers mid-download
+        # Catch-up and keepalive traffic. Counting getdata/inv here is
+        # what banned the other seed mid-sync and dropped the peer
+        # count for 10 minutes.
         self._rl_exempt = {"block", "tx", "headers", "merkleblock",
-                           "notfound"}
+                           "notfound", "getdata", "getheaders", "inv",
+                           "ping", "pong", "verack", "version",
+                           "sendheaders", "sendcmpct"}
 
     # -- sending ----------------------------------------------------------
     def send(self, command: str, payload: bytes = b"") -> None:
@@ -492,17 +497,31 @@ class Peer(threading.Thread):
                     self._rl_bytes += HEADER_LEN + len(payload or b"")
                 if (self._rl_msgs > self.MAX_MSGS_PER_SEC
                         or self._rl_bytes > self.MAX_BYTES_PER_SEC):
-                    self.node.peer_violation(self, "rate limit exceeded")
+                    # Banning our own outbound seed for a sync burst kept
+                    # it out for 10 minutes. Drop the socket and redial.
+                    if self.inbound:
+                        self.node.peer_violation(self, "rate limit exceeded")
+                    else:
+                        print(f"outbound peer over rate limit: {self.addr}",
+                              flush=True)
+                        self.close()
                     break
                 self.node.on_message(self, command, payload)
         except socket.timeout:
             pass                        # idle peer — normal disconnect
         except NetError as e:
-            # Malformed framing only. A TCP reset used to count as a
-            # strike, so a restart banned the other seed for 10 minutes
-            # and the public peer count stayed at 0.
-            print(f"peer protocol error ({command}): {e}", flush=True)
-            self.node.peer_violation(self, "protocol error")
+            # A peer closing mid-message (handshake sweep, restart) is a
+            # short read, not an attack. Counting it as a strike banned
+            # 127.0.0.1 and the other seed for 10 minutes, and the public
+            # peer count fell to 1. Outbound links are our own dials —
+            # disconnect and redial, never ban them.
+            text = str(e)
+            if text == "truncated payload" or not self.inbound:
+                if not self.inbound:
+                    print(f"outbound peer closed: {text}", flush=True)
+            else:
+                print(f"peer protocol error ({command}): {e}", flush=True)
+                self.node.peer_violation(self, "protocol error")
         except (OSError, ValueError) as e:
             if not self.inbound:
                 print(f"outbound peer closed: {type(e).__name__}: {e}",

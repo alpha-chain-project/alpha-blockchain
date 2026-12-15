@@ -115,6 +115,8 @@ class Node:
         self.banned: dict = {}               # ip -> ban-until epoch
         self._violations: dict = {}          # ip -> strike count
         self.p2p_nonce = int.from_bytes(os.urandom(8), "little")
+        self._self_ips: set = set()      # addresses that answered with our nonce
+        self._persistent: list = []      # explicit --connect peers to keep up
         self._pending_compact: dict = {}
         self.stopped = False
         self.server = None
@@ -125,24 +127,16 @@ class Node:
         threading.Thread(target=self._addr_maintainer, daemon=True).start()
         threading.Thread(target=self._feeler_loop, daemon=True).start()
         threading.Thread(target=self._pool_maintainer, daemon=True).start()
-        # seed the addr pool with public seeds so the maintainer has targets
-        try:
-            import socket as _s
-            default_port = getattr(self.params, "port", 8333) or 8333
-            for s in getattr(self.params, "seed_nodes", ()):
-                parts = s.split(":")
-                host = parts[0]
-                sp = int(parts[1]) if len(parts) > 1 else default_port
-                try:
-                    ip = _s.gethostbyname(host)
-                    self.addr_pool.add(ip, sp)
-                    # same-host nodes: also try loopback (hairpin-safe)
-                    if ip != "127.0.0.1":
-                        self.addr_pool.add("127.0.0.1", sp)
-                except Exception:
-                    pass
-        except Exception:
-            pass
+        threading.Thread(target=self._keepalive_loop, daemon=True).start()
+        # seed the addr pool with the other public seeds. This node's own
+        # address is not a peer.
+        seeds = self._resolved_seeds()
+        if seeds:
+            own = self._own_ips()
+            for host, ip, sp in seeds:
+                if ip in own or host in own:
+                    continue
+                self.addr_pool.add(ip, sp)
 
     def _pool_maintainer(self):
         """Periodically pay out matured pool mining credits."""
@@ -187,7 +181,7 @@ class Node:
                 now_t = time.time()
                 banned = {ip for ip, until in self.banned.items()
                           if until > now_t}
-                exclude = connected | banned
+                exclude = connected | banned | self._self_ips
                 for ip, port in self.addr_pool.select(want, exclude):
                     try:
                         self.connect(ip, port)
@@ -264,6 +258,132 @@ class Node:
         return any(p.alive and p.addr and p.addr[0] == host
                    for p in self.peer_snapshot())
 
+    def _resolved_seeds(self):
+        """(hostname, ip, port) for each configured seed that resolves."""
+        default_port = getattr(self.params, "default_port", None) or 8333
+        out = []
+        for s in getattr(self.params, "seed_nodes", ()) or ():
+            parts = str(s).rsplit(":", 1)
+            host = parts[0]
+            try:
+                port = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else default_port
+            except ValueError:
+                port = default_port
+            try:
+                ip = socket.gethostbyname(host)
+            except OSError:
+                continue
+            out.append((host, ip, port))
+        return out
+
+    def _own_ips(self) -> set:
+        """Addresses that are this machine, so we don't dial ourselves."""
+        ips = {"127.0.0.1", "::1", "0.0.0.0"}
+        ips.update(self._self_ips)
+        try:
+            for info in socket.getaddrinfo(socket.gethostname(), None):
+                if info[4]:
+                    ips.add(info[4][0])
+        except OSError:
+            pass
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(0.4)
+            s.connect(("8.8.8.8", 80))
+            ips.add(s.getsockname()[0])
+            s.close()
+        except OSError:
+            pass
+        return ips
+
+    def seed_dial_targets(self, now: float | None = None):
+        """Seeds that need a new outbound connection.
+
+        A finished handshake counts. A socket opened in the last 20s
+        counts, so we don't stampede. Anything older that never finished
+        version/verack does not — that dead socket used to block the
+        redial and the public peer count stayed at 0.
+        """
+        now = time.time() if now is None else now
+        own = self._own_ips()
+        targets = []
+        peers = self.peer_snapshot()
+        for host, ip, port in self._resolved_seeds():
+            if ip in own or host in own:
+                continue
+            if self.is_banned(ip):
+                continue
+            matched = [p for p in peers
+                       if p.alive and p.addr and p.addr[0] in (host, ip)
+                       and p.addr[1] == port]
+            if any(p.handshake_done or now - p.connected_at < 20
+                   for p in matched):
+                continue
+            targets.append((host, ip, port))
+        return targets
+
+    def add_persistent_peer(self, host: str, port: int) -> None:
+        """Remember an explicit --connect target so a dropped link is redialed."""
+        try:
+            ip = socket.gethostbyname(host)
+        except OSError:
+            ip = host
+        entry = (host, ip, int(port))
+        if entry not in self._persistent:
+            self._persistent.append(entry)
+
+    def ensure_seed_connections(self) -> None:
+        """Keep a live connection to every other public seed.
+
+        Redial used to run only when this node had zero finished peers.
+        One stray inbound socket was enough to leave the other seed
+        disconnected, and the homepage then showed 0.
+        """
+        if self.stopped:
+            return
+        targets = list(self.seed_dial_targets())
+        # Explicit --connect peers (the validator on this machine, for
+        # example) are not seeds, so the seed loop never brought them back
+        # after the main node restarted.
+        now = time.time()
+        peers = self.peer_snapshot()
+        for host, ip, port in self._persistent:
+            matched = [p for p in peers
+                       if p.alive and p.addr and p.addr[0] in (host, ip)
+                       and p.addr[1] == port]
+            if any(p.handshake_done or now - p.connected_at < 20
+                   for p in matched):
+                continue
+            if (host, ip, port) not in targets and (ip, ip, port) not in targets:
+                targets.append((host, ip, port))
+        for host, ip, port in targets:
+            for p in self.peer_snapshot():
+                if (p.alive and p.addr and p.addr[0] in (host, ip)
+                        and p.addr[1] == port and not p.handshake_done):
+                    p.close()
+            ok = self.connect(ip, port)
+            print(f"connect {host} ({ip}:{port}): "
+                  f"{'ok' if ok else 'failed'}", flush=True)
+
+    def _keepalive_loop(self) -> None:
+        """Ping finished peers and redial any seed that has dropped.
+
+        The receive timeout is 10 minutes. Without a ping, a quiet link
+        between the two seeds dies and the public counter falls to 0
+        until the next handshake.
+        """
+        time.sleep(15)
+        while not self.stopped:
+            try:
+                self.sweep_stale_handshakes()
+                for p in self.peer_snapshot():
+                    if p.alive and p.handshake_done:
+                        p.send("ping", os.urandom(8))
+                self.ensure_seed_connections()
+            except Exception:
+                pass
+            time.sleep(20)
+
     def sweep_stale_handshakes(self, timeout: float = 60.0) -> None:
         """Drop sockets that never finished version/verack.
 
@@ -308,9 +428,8 @@ class Node:
         peer.close()
 
     def broadcast_peers(self, command: str, payload: bytes) -> None:
-        with self.peers_lock:
-            for p in self.peers:
-                p.send(command, payload)
+        for p in self.peer_snapshot():
+            p.send(command, payload)
 
     # ------------------------------------------------------------------
     # LAN peer discovery — nodes on the same local network find each
@@ -411,6 +530,8 @@ class Node:
         # self-connection: remote nonce equal to ours means we dialed
         # ourselves (or a reflection) — drop it
         if peer.peer_version.get("nonce") == peer.nonce:
+            if peer.addr:
+                self._self_ips.add(peer.addr[0])
             peer.close()
             return
         if self._same_node_already(peer):
@@ -714,10 +835,9 @@ class Node:
                                                     locator))
 
     def broadcast_inv(self, items, exclude=None) -> None:
-        with self.peers_lock:
-            for p in self.peers:
-                if p is not exclude and p.handshake_done:
-                    p.send_inv(items)
+        for p in self.peer_snapshot():
+            if p is not exclude and p.handshake_done:
+                p.send_inv(items)
 
     def relay_tx(self, tx: Transaction, exclude=None) -> None:
         self.broadcast_inv([(net.MSG_TX, tx.txid())], exclude=exclude)

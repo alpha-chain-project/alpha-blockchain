@@ -163,7 +163,11 @@ class API:
         try:
             peers = self.call("getconnectioncount")
         except Exception:
-            peers = 0
+            # A failed call must not publish 0. That 0 was cached and
+            # the homepage kept showing it after the peers were back.
+            with self._stats_lock:
+                prev = self._stats_cache.get("data") or {}
+            peers = prev.get("connections", 0)
         try:
             toks = self.call("listtokens")
         except Exception:
@@ -203,25 +207,50 @@ class API:
 
         threading.Thread(target=run, daemon=True).start()
 
+    def _with_live_peers(self, data):
+        """Peer count is one cheap RPC. Don't serve a cached 0 from a
+        hashrate refresh that sampled the node mid-reconnect."""
+        if not data:
+            return data
+        try:
+            live = self.call("getconnectioncount")
+        except Exception:
+            return data
+        try:
+            live = int(live)
+        except (TypeError, ValueError):
+            return data
+        if data.get("connections") == live:
+            return data
+        out = dict(data)
+        out["connections"] = live
+        with self._stats_lock:
+            cur = self._stats_cache.get("data")
+            if cur is not None:
+                merged = dict(cur)
+                merged["connections"] = live
+                self._stats_cache["data"] = merged
+        return out
+
     def stats(self):
         now = time.time()
         with self._stats_lock:
             cached = self._stats_cache["data"]
             age = now - self._stats_cache["t"] if cached else 1e9
         if cached is not None and age < 15:
-            return cached
+            return self._with_live_peers(cached)
         if cached is not None and age < 7200:
             self._kick_stats()
-            return cached
+            return self._with_live_peers(cached)
         try:
-            return self._compute_stats()
+            return self._with_live_peers(self._compute_stats())
         except Exception:
             with self._stats_lock:
                 c = self._stats_cache
             if c["data"] is not None and time.time() - c["t"] < 7200:
                 out = dict(c["data"])
                 out["syncing"] = True
-                return out
+                return self._with_live_peers(out)
             raise
 
     def blocks(self, n: int = 20):
@@ -680,7 +709,7 @@ def make_handler(api: API):
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", ctype)
-            if ctype.startswith("text/html"):
+            if ctype.startswith("text/html") or ctype == "application/javascript":
                 self.send_header("Cache-Control", "no-cache, must-revalidate")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -690,6 +719,7 @@ def make_handler(api: API):
             data = json.dumps(obj).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
