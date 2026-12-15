@@ -101,4 +101,16 @@ PoS finality/slashing tests, and a deterministic fuzz harness
 
 ## License
 
-See `LICENSE`.
+This project uses multiple open-source licenses:
+
+- **Source code** (`alpha/`, `alphad.py`, `alphaweb.py`, `stratum_miner.py`,
+  `pool_miner.py`, `mine_alpha.py`, tools and scripts): dual-licensed under
+  **MIT** (`LICENSE`) **or** **Apache License 2.0** (`LICENSE-APACHE`) —
+  you may choose either license.
+- **Documentation and website content** (`README.md`, `website/`,
+  `docs/`, whitepaper and other `.md`/`.html` prose): **CC0 1.0 Universal**
+  (`LICENSE-CC0`) — public domain dedication.
+
+You may copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the software under the terms of either the MIT or Apache-2.0
+license, at your option.
