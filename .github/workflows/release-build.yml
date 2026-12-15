@@ -33,16 +33,17 @@ jobs:
             name: linux
             archive: tar.gz
             kind: unix
-          - os: macos-14          # Apple Silicon runner
+          - os: macos-latest      # Apple Silicon runner (macos-14 label retired)
             name: macos-arm64
             archive: tar.gz
             kind: unix
             macos: "1"
-          - os: macos-13          # Intel runner
+          - os: macos-latest      # same runner; x86_64 slice built via Rosetta
             name: macos-x86_64
             archive: tar.gz
             kind: unix
             macos: "1"
+            rosetta: "1"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -51,14 +52,49 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Rosetta + x86_64 Python (cross-build)
+        if: matrix.rosetta == '1'
+        shell: bash
+        run: |
+          sudo softwareupdate --install-rosetta --agree-to-license || true
+          # macos-latest is arm64; the code needs Python 3.10+ (| unions)
+          # so we can't use the 3.9 system python. Fetch a standalone
+          # x86_64 CPython build instead — no admin installer needed.
+          URL=$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); \
+names=[a['browser_download_url'] for a in d['assets'] \
+if a['name'].endswith('x86_64-apple-darwin-install_only.tar.gz') \
+and 'cpython-3.12' in a['name']]; \
+print(sorted(names)[-1])")
+          mkdir -p /tmp/pyx86 && curl -fsSL "$URL" | tar xz -C /tmp/pyx86
+          PYX=$(find /tmp/pyx86 -name python3 -type f | head -1)
+          echo "PYX=$PYX" >> "$GITHUB_ENV"
+          arch -x86_64 "$PYX" --version
+
       - name: Install dependencies
-        run: pip install pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
+        shell: bash
+        env:
+          ROS: ${{ matrix.rosetta }}
+        run: |
+          if [ "$ROS" = "1" ]; then
+            arch -x86_64 "$PYX" -m pip install --user \
+              pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
+          else
+            pip install pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
+          fi
 
       - name: Build binaries
         shell: bash
+        env:
+          ROS: ${{ matrix.rosetta }}
         run: |
+          if [ "$ROS" = "1" ]; then
+            PYI="arch -x86_64 $PYX -m PyInstaller"
+          else
+            PYI="pyinstaller"
+          fi
           for t in alphad alpha_cli mine_alpha stratum_miner; do
-            pyinstaller --onefile --name $t --console --clean --noconfirm $t.py
+            $PYI --onefile --name $t --console --clean --noconfirm $t.py
           done
           ls -la dist/
 
