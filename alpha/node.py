@@ -28,6 +28,7 @@ from .staking import StakeDB
 from .pos import PosDB
 from .market import TradeLog
 from .addrman import AddrManager, is_public_ip
+from .utils import mask_endpoint
 from .transaction import Transaction
 from .wallet import Wallet
 
@@ -362,7 +363,8 @@ class Node:
                         and p.addr[1] == port and not p.handshake_done):
                     p.close()
             ok = self.connect(ip, port)
-            print(f"connect {host} ({ip}:{port}): "
+            print(f"connect {mask_endpoint(host)} "
+                  f"({mask_endpoint(ip)}:{port}): "
                   f"{'ok' if ok else 'failed'}", flush=True)
 
     def _keepalive_loop(self) -> None:

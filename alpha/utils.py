@@ -308,3 +308,23 @@ def encode_script_num(v: int) -> bytes:
     elif neg:
         out[-1] |= 0x80
     return bytes(out)
+
+
+def mask_endpoint(endpoint: str) -> str:
+    """Mask IP literals in host:port strings for console display.
+
+    Hostnames (seed names, DNS) stay readable; IPv4/IPv6 literals are
+    replaced so node logs don't publish operator/server addresses.
+    """
+    host, sep, port = endpoint.rpartition(":")
+    if not sep:
+        host, port = endpoint, ""
+    h = host.strip("[]")
+    is_ip = False
+    if h.count(".") == 3 and all(p.isdigit() and 0 <= int(p) <= 255
+                                for p in h.split(".")):
+        is_ip = True
+    elif ":" in h:
+        is_ip = True  # IPv6 literal
+    masked = "***" if is_ip else host
+    return f"{masked}:{port}" if port else masked

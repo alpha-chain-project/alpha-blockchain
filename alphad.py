@@ -17,6 +17,7 @@ import urllib.request
 
 from alpha import constants, rpc
 from alpha.node import Node
+from alpha.utils import mask_endpoint
 
 sys.setrecursionlimit(10000)  # deep catch-up orphan chains / nested parses
 
@@ -172,7 +173,8 @@ def main() -> int:
             host, port = target, params.default_port
         node.add_persistent_peer(host, port)
         ok = node.connect(host, port)
-        print(f"connect {target}: {'ok' if ok else 'failed'}")
+        print(f"connect {mask_endpoint(target)}: "
+              f"{'ok' if ok else 'failed'}")
     # Public seeds are dialed here and again from the keepalive thread,
     # including after a drop. A restart must not sit at 0 peers.
     node.ensure_seed_connections()
