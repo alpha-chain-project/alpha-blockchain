@@ -79,8 +79,10 @@ jobs:
           ROS: ${{ matrix.rosetta }}
         run: |
           if [ "$ROS" = "1" ]; then
+            # cryptography >=49 ships arm64-only macOS wheels, so the
+            # x86_64 cross-build must take 48.0.1 (last universal2 wheel)
             arch -x86_64 "$PYX" -m pip install --user \
-              pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
+              pyinstaller cryptography==48.0.1 pqcrypto argon2-cffi
           else
             pip install pyinstaller cryptography==50.0.2 pqcrypto argon2-cffi
           fi
