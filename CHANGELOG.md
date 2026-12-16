@@ -6,6 +6,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Universal Node Agent + device monitoring
+- `agent/` — desktop control panel (tkinter) managing Node / Miner /
+  Validator / Web independently: per-module start/stop/restart, Start All /
+  Stop All, live metrics, real logs. Two modes: `remote` (systemd-over-SSH
+  for the VPS) and `local` (spawn `alphad.py`, `stratum_miner.py`, validator,
+  `alphaweb.py` as local processes with auto-restart).
+- `agent_api.py` — token-authenticated HTTP API on `:8787` exposing live
+  module status and control to paired devices; bearer token generated per
+  install, stored in `config.json`.
+- `mobile/` — new **Devices** tab in the Android app: pair an agent by
+  URL + token, live status for all modules, per-module start/stop.
+  Version bumped to 1.2.0 (versionCode 9). Old APK untouched until the new
+  build is tested.
+- `docs/audit/` — nine-document read-only mainnet audit (project,
+  architecture, consensus, mining, wallet, API, infrastructure, roadmap,
+  risk register).
+- `website/downloads.html` — Node Agent card added; README updated.
+
 ### Mainnet validator pool, height-gated
 - `MAINNET.validator_pool_spk` is the P2PKH for
   `1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf`. The spend key stays in

@@ -19,7 +19,8 @@ cap are enforced by consensus on every block.
 
 - **API.** `https://alphacoin.network/api` — chain data, addresses, and mining work. No repository write access is required.
 - **Wallet and browser mining.** [alphacoin.network/wallet.html](https://alphacoin.network/wallet.html) and [alphacoin.network/mining.html](https://alphacoin.network/mining.html).
-- **Android app.** [alphacoin.network/downloads/alpha-android.apk](https://alphacoin.network/downloads/alpha-android.apk) — wallet plus 24-hour pool mining. The APK is served by the site, not stored in git.
+- **Android app.** [alphacoin.network/downloads/alpha-android.apk](https://alphacoin.network/downloads/alpha-android.apk) — wallet, pool mining, and a Devices tab for monitoring paired Node Agents.
+- **Node Agent.** `agent/` — desktop control panel (Windows/macOS/Linux) that runs and monitors the node, miner, validator and web service independently, with a token-authenticated device API the Android app pairs with.
 - **Do not open pull requests.** This tree is maintained by one editor. Forks are not merged back.
 
 ## Local development
@@ -47,6 +48,26 @@ Networks: `--chain main` (mainnet params — do not use pre-launch),
 `--chain test` (public testnet), `--chain regtest` (instant-difficulty local
 chain). RPC uses bitcoind-style `.cookie` auth and fails closed.
 
+## Node Agent
+
+`agent/` is the Universal Node Agent — one desktop window that manages the
+Full Node, Mining Engine, Validator and Website/API modules independently
+(start/stop/restart, live metrics, real logs) in two modes:
+
+- **remote** — drives the production VPS systemd services over SSH
+- **local** — spawns `alphad.py` / `stratum_miner.py` / validator / `alphaweb.py`
+  as local processes with auto-restart
+
+It also serves a token-authenticated HTTP API (`:8787`) that the Android
+app's **Devices** tab pairs with to monitor and control the same modules
+from a phone. Validator keys always stay on the server.
+
+```bash
+cd agent
+pip install -r requirements.txt
+python alpha_agent.py
+```
+
 ## Mining
 
 ```bash
@@ -70,10 +91,12 @@ alphad.py         daemon entry point
 alpha_cli.py      CLI client
 alphaweb.py       website + explorer + public REST API
 website/          23-page site: explorer, wallet, mining, API docs, …
-tests/            162 tests incl. Bitcoin known-answer vectors + fuzz harness
+tests/            212 tests incl. Bitcoin known-answer vectors + fuzz harness
 tools/            benchmarks, fuzzing, emission sim, wallet vectors
-mobile/           Expo wallet app
+mobile/           Expo wallet app (wallet, mining, device tracker)
+agent/            Universal Node Agent: desktop control panel + device API
 docs/             integration guides, use cases, wallet vectors
+docs/audit/       read-only mainnet audit reports (9 documents)
 brand/            SVG logo system, tokens, renders
 pkg/              node+miner bundles for end users
 ```
