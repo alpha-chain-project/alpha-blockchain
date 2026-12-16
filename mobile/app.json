@@ -10,7 +10,6 @@
     "backgroundColor": "#0d1117",
     "description": "ALPHA wallet and phone mining. Keys stay on the device. One tap mines for 24 hours.",
     "android": {
-      "usesCleartextTraffic": true,
       "package": "network.alphacoin.wallet",
       "versionCode": 10,
       "permissions": [
