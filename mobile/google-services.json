@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "946377283107",
+    "project_id": "alphablockchain",
+    "storage_bucket": "alphablockchain.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:946377283107:android:68f9a730b4aab7176a4396",
+        "android_client_info": {
+          "package_name": "network.alphacoin.wallet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAO8tIsMfILpt4pRvpUW2NL4ASidKEHXhE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
