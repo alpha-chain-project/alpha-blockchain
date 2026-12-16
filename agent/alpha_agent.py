@@ -17,6 +17,7 @@ from agent_core import (AgentBackend, MODULES, MODULE_TITLES,
                         PairedAgentClient)
 from agent_api import AgentAPI
 import agent_relay as relay
+from charts import MetricsGrid, MultiChartPanel
 
 # ---- theme -------------------------------------------------------------
 BG = "#0d1117"
@@ -167,6 +168,26 @@ class AgentApp(tk.Tk):
             v = ttk.Label(c, text="—", style="Metric.TLabel")
             v.pack(anchor="w", pady=(4, 0))
             self.dash_cards[key] = v
+
+        # system metrics charts
+        ttk.Label(p, text="System Metrics", style="Card.TLabel").pack(
+            anchor="w", padx=22, pady=(14, 4))
+        self.sys_metrics = MetricsGrid(p, [
+            ("cpu", "CPU", "%"),
+            ("ram", "RAM", "%"),
+            ("disk", "Disk", "%"),
+            ("network", "Network", "KB/s"),
+        ])
+        self.sys_metrics.pack(fill="x", padx=18, pady=(0, 12))
+
+        ttk.Label(p, text="Charts (Live)", style="Card.TLabel").pack(
+            anchor="w", padx=22, pady=(8, 4))
+        self.charts_panel = MultiChartPanel(p, [
+            ("Hashrate (kH/s)", "hashrate", 60),
+            ("CPU %", "cpu", 60),
+            ("RAM %", "ram", 60),
+        ])
+        self.charts_panel.pack(fill="x", padx=18, pady=(0, 12))
 
         # module status table
         ttk.Label(p, text="Modules", style="Card.TLabel").pack(
@@ -955,6 +976,13 @@ class AgentApp(tk.Tk):
         self.dash_mode.config(text=mode)
         self.mode_lbl.config(text=f"{self.cfg.get('mode','?').upper()} MODE")
 
+        # Update charts with hashrate
+        try:
+            hashrate_kh = (s.get("hashrate", 0) / 1000) if s.get("hashrate") else 0
+            self.charts_panel.update_chart(0, hashrate_kh)
+        except Exception:
+            pass
+
     def _update_metrics(self, m, met):
         specs = self._metric_labels.get(m, [])
         cells = self.m_metrics.get(m, {})
@@ -1000,6 +1028,21 @@ class AgentApp(tk.Tk):
                 txt = f"{v:.0f}{unit}"
             else:
                 txt = f"{v:,.1f} {unit}"
+
+        # Update system metrics grid and charts
+        try:
+            cpu = h.get("local_cpu") or h.get("cpu_pct") or 0
+            ram = h.get("local_ram_pct") or 0
+            disk = h.get("local_disk_pct") or 0
+            net = (h.get("net_sent_bytes", 0) + h.get("net_recv_bytes", 0)) / 1024
+            self.sys_metrics.update_metric("cpu", f"{cpu:.0f}")
+            self.sys_metrics.update_metric("ram", f"{ram:.0f}")
+            self.sys_metrics.update_metric("disk", f"{disk:.0f}")
+            self.sys_metrics.update_metric("network", f"{net:.0f}")
+            self.charts_panel.update_chart(1, cpu)
+            self.charts_panel.update_chart(2, ram)
+        except Exception:
+            pass
             lblw.config(text=txt)
 
     def _update_peers(self, pdata):

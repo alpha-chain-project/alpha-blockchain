@@ -14,13 +14,20 @@ import {
   subscribe, loadSession, loadThreads, setThreads, loadPool, setPool, startMining, stopMining, formatLeft, rateText,
 } from "./src/mineService";
 import { loadAgents, addAgent, removeAgent, agentApi } from "./src/devices";
+import { subscribeToTopics } from "./src/notifications";
+import { authenticate, requestBiometric } from "./src/biometric";
+import PortfolioScreen from "./src/portfolio";
+import HistoryScreen from "./src/history";
+import NodeMonitorScreen from "./src/nodeMonitor";
+import MiningDashboardScreen from "./src/miningDashboard";
 
 export default function App() {
-  const [tab, setTab] = useState("wallet");
+  const [tab, setTab] = useState("portfolio");
   const [key, setKey] = useState(null);
   const [ready, setReady] = useState(false);
   const [height, setHeight] = useState(null);
   const [freshWords, setFreshWords] = useState(null);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
 
   useEffect(() => {
     loadSeed().then((saved) => {
@@ -32,6 +39,8 @@ export default function App() {
     loadSession();
     loadThreads();
     loadPool();
+    // Setup notifications
+    subscribeToTopics().catch(console.error);
   }, []);
 
   useEffect(() => {
@@ -52,13 +61,21 @@ export default function App() {
     setFreshWords(k.mnemonic);
   };
 
+  const handleBiometric = async () => {
+    const ok = await requestBiometric();
+    if (ok) {
+      setBiometricEnabled(true);
+      Alert.alert("Biometric enabled", "You can now use fingerprint or face to unlock the wallet.");
+    }
+  };
+
   return (
     <SafeAreaView style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor="#07090f" />
       <View style={s.header}>
         <View>
           <Text style={s.brand}>Alpha</Text>
-          <Text style={s.brandSub}>Wallet and mining</Text>
+          <Text style={s.brandSub}>Blockchain Ecosystem</Text>
         </View>
         <View style={s.pill}>
           <View style={s.dot} />
@@ -69,17 +86,23 @@ export default function App() {
         <View style={s.center}><ActivityIndicator color="#5ee6ff" /></View>
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          {tab === "wallet"
-            ? <WalletScreen key_={key} setKey={setKey} onCreate={create} />
-            : tab === "devices"
-              ? <DevicesScreen />
-              : <MineScreen key_={key} onNeedWallet={() => setTab("wallet")} />}
+          {tab === "portfolio" && <PortfolioScreen key_={key} />}
+          {tab === "wallet" && <WalletScreen key_={key} setKey={setKey} onCreate={create} />}
+          {tab === "mining" && <MiningDashboardScreen key_={key} />}
+          {tab === "devices" && <DevicesScreen />}
+          {tab === "node" && <NodeMonitorScreen />}
+          {tab === "history" && <HistoryScreen key_={key} />}
+          {tab === "settings" && <SettingsScreen biometricEnabled={biometricEnabled} onBiometric={handleBiometric} />}
         </ScrollView>
       )}
       <View style={s.tabs}>
+        <Tab id="portfolio" label="Portfolio" on={tab === "portfolio"} press={() => setTab("portfolio")} />
         <Tab id="wallet" label="Wallet" on={tab === "wallet"} press={() => setTab("wallet")} />
-        <Tab id="mine" label="Mining" on={tab === "mine"} press={() => setTab("mine")} />
+        <Tab id="mining" label="Mining" on={tab === "mining"} press={() => setTab("mining")} />
         <Tab id="devices" label="Devices" on={tab === "devices"} press={() => setTab("devices")} />
+        <Tab id="node" label="Node" on={tab === "node"} press={() => setTab("node")} />
+        <Tab id="history" label="History" on={tab === "history"} press={() => setTab("history")} />
+        <Tab id="settings" label="Settings" on={tab === "settings"} press={() => setTab("settings")} />
       </View>
       {!!freshWords && (
         <View style={s.modalWrap}>
@@ -248,95 +271,9 @@ function WalletScreen({ key_, setKey, onCreate }) {
   );
 }
 
-function MineScreen({ key_, onNeedWallet }) {
-  const [mine, setMine] = useState(null);
-  const [now, setNow] = useState(Date.now());
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => subscribe(setMine), []);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const pool = !mine || mine.pool !== false;
-
-  const running = !!(mine && mine.running);
-  const until = mine ? mine.until : 0;
-  const left = until > now ? until - now : 0;
-  const sessionOpen = until > now;
-  const primary = running ? "Stop mining" : (sessionOpen ? "Resume mining" : "Start 24-hour mining");
-
-  const press = async () => {
-    if (running) { await stopMining(); return; }
-    setBusy(true);
-    try { await startMining(key_.addr); }
-    catch (e) { Alert.alert("Mining did not start", e.message); }
-    setBusy(false);
-  };
-
-  if (!key_) {
-    return (
-      <View>
-        <ModePicker pool={pool} />
-        <View style={s.hero}>
-          <Text style={s.kicker}>MINING</Text>
-          <Text style={s.h1}>A wallet comes first</Text>
-          <Text style={s.dim}>Coins are paid to the same alpha1 address as the website wallet. Pool mining is the way a phone earns.</Text>
-          <Btn label="Open wallet" onPress={onNeedWallet} />
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View>
-      <ModePicker pool={pool} />
-      <View style={s.hero}>
-        <Text style={s.kicker}>{pool ? "POOL MINING" : "SOLO"}</Text>
-        <Text style={s.h1}>{running ? rateText(mine.rate) : "Ready"}</Text>
-        <Text style={s.dim}>
-          {running
-            ? "This session ends in " + formatLeft(left) + ". One tap each day keeps it going."
-            : sessionOpen
-              ? "This session is still open for " + formatLeft(left) + "."
-              : "One tap runs the phone for 24 hours. When that ends, tap again."}
-        </Text>
-        <Btn label={busy ? "Starting…" : primary} onPress={press} danger={running} disabled={busy} />
-      </View>
-      <ThreadCard mine={mine} />
-      <View style={s.meters}>
-        <Meter k="Hashrate" v={mine ? rateText(mine.rate) : "—"} />
-        <Meter k="Hashes" v={mine ? Number(mine.hashes).toLocaleString() : "0"} />
-        <Meter k="Shares ok" v={mine ? String(mine.shares) : "0"} />
-        <Meter k="Blocks" v={mine ? String(mine.blocks) : "0"} />
-      </View>
-      <View style={s.card}>
-        <Text style={s.h}>Pool pending</Text>
-        <Text style={s.pending}>{(mine && mine.pending ? mine.pending : 0).toFixed(8)} ALPHA</Text>
-        <Text style={s.dim}>Shares are tickets for this round. Coins appear here after the pool finds a block, then on the wallet once they are paid.</Text>
-        <Text style={s.status}>{mine ? mine.status : ""}</Text>
-      </View>
-      <View style={s.card}>
-        <Text style={s.h}>Paying</Text>
-        <Text style={s.addr} selectable>{key_.addr}</Text>
-      </View>
-      <View style={s.card}>
-        <Text style={s.h}>On this phone</Text>
-        <Step n="1" t="Create the wallet, or open it with the same 12 words as the website. Write them down." />
-        <Step n="2" t="Leave Pool mining selected. Set threads, then tap Start." />
-        <Step n="3" t="The screen can turn off. Leave that notification. Swiping the app away stops mining." />
-        <Step n="4" t="After 24 hours, open the app and tap again." />
-      </View>
-    </View>
-  );
-}
-
-const MODULE_LABELS = { node: "Node", miner: "Miner", validator: "Validator", web: "Website" };
-
 function DevicesScreen() {
   const [agents, setAgents] = useState([]);
-  const [status, setStatus] = useState({});   // agentId -> status payload | {error}
+  const [status, setStatus] = useState({});
   const [busy, setBusy] = useState({});
   const [showAdd, setShowAdd] = useState(false);
   const [nameIn, setNameIn] = useState("");
@@ -469,73 +406,30 @@ function DevicesScreen() {
   );
 }
 
-function ModePicker({ pool }) {
+function SettingsScreen({ biometricEnabled, onBiometric }) {
   return (
-    <View style={s.card}>
-      <Text style={s.h}>Choose mining</Text>
-      <TouchableOpacity style={[s.mode, pool && s.modeOn]} onPress={() => setPool(true)} activeOpacity={0.85}>
-        <Text style={s.modeTitle}>{pool ? "● Pool mining" : "Pool mining"}</Text>
-        <Text style={s.dim}>Share with the pool. This is how a phone gets coins. Your own block can take many days.</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={[s.mode, !pool && s.modeOn]} onPress={() => setPool(false)} activeOpacity={0.85}>
-        <Text style={s.modeTitle}>{pool ? "Solo" : "● Solo"}</Text>
-        <Text style={s.dim}>No pool. Only a full block pays this phone.</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-function ThreadCard({ mine }) {
-  const threads = mine && mine.threads ? mine.threads : 1;
-  const cores = mine && mine.cores ? mine.cores : 1;
-  const [draft, setDraft] = useState(String(threads));
-  useEffect(() => { setDraft(String(threads)); }, [threads]);
-  return (
-    <View style={s.card}>
-      <Text style={s.h}>Threads</Text>
-      <Text style={s.dim}>
-        How hard this phone should mine. It has {cores} {cores === 1 ? "core" : "cores"}. 1 stays cool. {cores > 1 ? "Up to " + Math.min(cores, 8) + " uses more of the phone." : ""}
-      </Text>
-      <View style={s.threadRow}>
-        <TouchableOpacity style={s.stepBtn} onPress={() => setThreads(threads - 1)} activeOpacity={0.8}>
-          <Text style={s.stepBtnTxt}>−</Text>
+    <View>
+      <View style={s.hero}>
+        <Text style={s.kicker}>SETTINGS</Text>
+        <Text style={s.h1}>Preferences</Text>
+      </View>
+      <View style={s.card}>
+        <Text style={s.h}>Security</Text>
+        <TouchableOpacity onPress={onBiometric} style={s.row}>
+          <Text style={s.rowText}>Enable biometric authentication</Text>
+          <Text style={s.rowVal}>{biometricEnabled ? "On" : "Off"}</Text>
         </TouchableOpacity>
-        <TextInput
-          style={s.threadIn}
-          value={draft}
-          onChangeText={setDraft}
-          onEndEditing={() => setThreads(draft)}
-          keyboardType="number-pad"
-          maxLength={1}
-          selectTextOnFocus
-        />
-        <TouchableOpacity style={s.stepBtn} onPress={() => setThreads(threads + 1)} activeOpacity={0.8}>
-          <Text style={s.stepBtnTxt}>+</Text>
-        </TouchableOpacity>
+      </View>
+      <View style={s.card}>
+        <Text style={s.h}>About</Text>
+        <Text style={s.dim}>ALPHA Blockchain — Proof-of-Work + Proof-of-Stake hybrid blockchain with post-quantum signatures, on-chain DEX/AMM, tokens, and device monitoring.</Text>
+        <Text style={s.fine}>Version 1.2.0</Text>
       </View>
     </View>
   );
 }
 
-function Meter({ k, v }) {
-  return (
-    <View style={s.meter}>
-      <View style={s.meterIn}>
-        <Text style={s.meterV}>{v}</Text>
-        <Text style={s.meterK}>{k}</Text>
-      </View>
-    </View>
-  );
-}
-
-function Step({ n, t }) {
-  return (
-    <View style={s.step}>
-      <Text style={s.stepN}>{n}</Text>
-      <Text style={s.stepT}>{t}</Text>
-    </View>
-  );
-}
+const MODULE_LABELS = { node: "Node", miner: "Miner", validator: "Validator", web: "Website" };
 
 function Btn({ label, onPress, ghost, danger, disabled }) {
   return (
@@ -551,7 +445,7 @@ function Btn({ label, onPress, ghost, danger, disabled }) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#07090f" },
+  root: { flex: 1, backgroundColor: "#0d1117" },
   header: {
     flexDirection: "row", justifyContent: "space-between", alignItems: "center",
     paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12,
@@ -605,55 +499,6 @@ const s = StyleSheet.create({
     color: "#e8edf7", fontSize: 13, lineHeight: 20, marginTop: 10,
     backgroundColor: "#07090f", padding: 12, borderRadius: 12,
   },
-  meters: { flexDirection: "row", flexWrap: "wrap", marginTop: 12, marginHorizontal: -4 },
-  meter: { width: "50%", padding: 4 },
-  meterIn: {
-    backgroundColor: "#131a26", borderRadius: 16, padding: 14,
-    borderWidth: 1, borderColor: "#22304a", minHeight: 78, justifyContent: "center",
-  },
-  meterV: {
-    color: "#e8edf7", fontSize: 18, fontWeight: "700",
-  },
-  meterK: { color: "#8b96ab", fontSize: 12, marginTop: 2 },
-  pending: { color: "#e8edf7", fontSize: 22, fontWeight: "700" },
-  mode: {
-    marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: "#22304a",
-    backgroundColor: "#07090f", padding: 14,
-  },
-  modeOn: { borderColor: "#5ee6ff", backgroundColor: "#102028" },
-  modeTitle: { color: "#e8edf7", fontSize: 18, fontWeight: "700" },
-  threadRow: { flexDirection: "row", alignItems: "center", marginTop: 14 },
-  stepBtn: {
-    width: 52, height: 52, borderRadius: 14, backgroundColor: "#07090f",
-    borderWidth: 1, borderColor: "#22304a", alignItems: "center", justifyContent: "center",
-  },
-  stepBtnTxt: { color: "#5ee6ff", fontSize: 28, fontWeight: "600", lineHeight: 32 },
-  threadIn: {
-    flex: 1, marginHorizontal: 10, height: 52, borderRadius: 14,
-    backgroundColor: "#07090f", borderWidth: 1, borderColor: "#22304a",
-    color: "#e8edf7", fontSize: 22, fontWeight: "700", textAlign: "center",
-  },
-  step: { flexDirection: "row", marginTop: 10, alignItems: "flex-start" },
-  stepN: {
-    width: 22, height: 22, borderRadius: 11, backgroundColor: "#1a2334", color: "#5ee6ff",
-    textAlign: "center", lineHeight: 22, fontWeight: "700", fontSize: 12, marginRight: 10,
-  },
-  stepT: { color: "#8b96ab", fontSize: 14, lineHeight: 20, flex: 1 },
-  tabs: {
-    flexDirection: "row", borderTopWidth: 1, borderColor: "#22304a", backgroundColor: "#0d1119",
-    paddingBottom: 4,
-  },
-  tab: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center" },
-  tabOn: { borderTopWidth: 2, borderTopColor: "#5ee6ff" },
-  tabTxt: { color: "#5a6478", fontSize: 15, fontWeight: "700" },
-  tabTxtOn: { color: "#5ee6ff" },
-  modalWrap: {
-    position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
-    backgroundColor: "rgba(7,9,15,0.88)", justifyContent: "center", padding: 20,
-  },
-  modal: {
-    backgroundColor: "#131a26", borderRadius: 20, padding: 20, borderWidth: 1, borderColor: "#5ee6ff",
-  },
   devRow: {
     flexDirection: "row", alignItems: "center", paddingVertical: 9,
     borderBottomWidth: 1, borderBottomColor: "#22304a",
@@ -667,4 +512,29 @@ const s = StyleSheet.create({
   },
   devBtnStop: { backgroundColor: "#8f2d2d" },
   devBtnTxt: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#22304a",
+  },
+  rowText: { color: "#e8edf7", fontSize: 14 },
+  rowVal: { color: "#8b96ab", fontSize: 14 },
+  tabs: {
+    flexDirection: "row", borderTopWidth: 1, borderColor: "#22304a", backgroundColor: "#0d1119",
+    paddingBottom: 4,
+  },
+  tab: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center" },
+  tabOn: { borderTopWidth: 2, borderTopColor: "#5ee6ff" },
+  tabTxt: { color: "#5a6478", fontSize: 11, fontWeight: "700" },
+  tabTxtOn: { color: "#5ee6ff" },
+  modalWrap: {
+    position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
+    backgroundColor: "rgba(7,9,15,0.88)", justifyContent: "center", padding: 20,
+  },
+  modal: {
+    backgroundColor: "#131a26", borderRadius: 20, padding: 20, borderWidth: 1, borderColor: "#5ee6ff",
+  },
 });
