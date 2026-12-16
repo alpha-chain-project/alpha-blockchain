@@ -1,0 +1,30 @@
+{
+  "mode": "remote",
+  "api_base": "https://alphacoin.network",
+  "refresh_ms": 3000,
+  "auto_restart": true,
+  "remote": {
+    "ssh_host": "68.178.163.58",
+    "ssh_port": 22,
+    "ssh_user": "alphabetin",
+    "ssh_key": "",
+    "code_dir": "~/alpha-v2",
+    "services": {
+      "node": "alpha-mainnet.service",
+      "miner": "alpha-mainnet-miner.service",
+      "validator": "alpha-validator.service",
+      "web": "alphaweb-v2.service"
+    },
+    "validator_datadir": "~/alpha-validator-data",
+    "validator_rpcport": 8342
+  },
+  "local": {
+    "repo_dir": "D:\\test ok\\blockchain",
+    "python": "python",
+    "node_args": ["--chain", "main"],
+    "miner_args": ["--threads", "0"],
+    "miner_password_env": "ALPHA_STRATUM_PASSWORD",
+    "validator_port": 8343,
+    "validator_rpcport": 8342
+  }
+}

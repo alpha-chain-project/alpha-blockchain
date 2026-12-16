@@ -13,6 +13,7 @@ import { newMnemonic, walletFromMnemonic, addrToSpk } from "./src/hd";
 import {
   subscribe, loadSession, loadThreads, setThreads, loadPool, setPool, startMining, stopMining, formatLeft, rateText,
 } from "./src/mineService";
+import { loadAgents, addAgent, removeAgent, agentApi } from "./src/devices";
 
 export default function App() {
   const [tab, setTab] = useState("wallet");
@@ -70,12 +71,15 @@ export default function App() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           {tab === "wallet"
             ? <WalletScreen key_={key} setKey={setKey} onCreate={create} />
-            : <MineScreen key_={key} onNeedWallet={() => setTab("wallet")} />}
+            : tab === "devices"
+              ? <DevicesScreen />
+              : <MineScreen key_={key} onNeedWallet={() => setTab("wallet")} />}
         </ScrollView>
       )}
       <View style={s.tabs}>
         <Tab id="wallet" label="Wallet" on={tab === "wallet"} press={() => setTab("wallet")} />
         <Tab id="mine" label="Mining" on={tab === "mine"} press={() => setTab("mine")} />
+        <Tab id="devices" label="Devices" on={tab === "devices"} press={() => setTab("devices")} />
       </View>
       {!!freshWords && (
         <View style={s.modalWrap}>
@@ -328,6 +332,143 @@ function MineScreen({ key_, onNeedWallet }) {
   );
 }
 
+const MODULE_LABELS = { node: "Node", miner: "Miner", validator: "Validator", web: "Website" };
+
+function DevicesScreen() {
+  const [agents, setAgents] = useState([]);
+  const [status, setStatus] = useState({});   // agentId -> status payload | {error}
+  const [busy, setBusy] = useState({});
+  const [showAdd, setShowAdd] = useState(false);
+  const [nameIn, setNameIn] = useState("");
+  const [urlIn, setUrlIn] = useState("");
+  const [tokenIn, setTokenIn] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const refresh = async () => {
+    const list = await loadAgents();
+    setAgents(list);
+    const out = {};
+    await Promise.all(list.map(async (a) => {
+      try { out[a.id] = await agentApi.status(a); }
+      catch (e) { out[a.id] = { error: e.message }; }
+    }));
+    setStatus(out);
+  };
+
+  useEffect(() => {
+    refresh();
+    const id = setInterval(refresh, 8000);
+    return () => clearInterval(id);
+  }, []);
+
+  const pair = async () => {
+    setMsg("Checking agent…");
+    try {
+      const probe = { baseUrl: urlIn.trim().replace(/\/+$/, ""), token: tokenIn.trim() };
+      await agentApi.info(probe);
+      await addAgent(nameIn.trim(), probe.baseUrl, probe.token);
+      setNameIn(""); setUrlIn(""); setTokenIn(""); setShowAdd(false); setMsg("");
+      refresh();
+    } catch (e) { setMsg("Could not reach agent: " + e.message); }
+  };
+
+  const ctl = async (agent, module, action) => {
+    setBusy((b) => ({ ...b, [agent.id + module]: true }));
+    try {
+      const r = await agentApi.control(agent, module, action);
+      setMsg(`${MODULE_LABELS[module]} ${action}: ${r.ok ? "done" : (r.message || "failed")}`);
+      setTimeout(refresh, 1500);
+    } catch (e) { setMsg(e.message); }
+    setBusy((b) => ({ ...b, [agent.id + module]: false }));
+  };
+
+  const unpair = (a) => Alert.alert("Remove device?", a.name, [
+    { text: "Cancel", style: "cancel" },
+    { text: "Remove", style: "destructive", onPress: async () => { await removeAgent(a.id); refresh(); } },
+  ]);
+
+  return (
+    <View>
+      <View style={s.hero}>
+        <Text style={s.kicker}>DEVICE TRACKER</Text>
+        <Text style={s.h1}>Your agents</Text>
+        <Text style={s.dim}>Pair a PC or Mac running the ALPHA Node Agent to see live node, miner and validator status — and start or stop each one.</Text>
+        <Btn label={showAdd ? "Close" : "Pair a device"} ghost={!showAdd} onPress={() => setShowAdd((v) => !v)} />
+        {showAdd && (
+          <View>
+            <TextInput style={s.in} placeholder="Name (e.g. Home PC)" placeholderTextColor="#5a6478"
+              value={nameIn} onChangeText={setNameIn} autoCapitalize="none" />
+            <TextInput style={s.in} placeholder="Agent URL (http://192.168.1.5:8787)" placeholderTextColor="#5a6478"
+              value={urlIn} onChangeText={setUrlIn} autoCapitalize="none" autoCorrect={false} />
+            <TextInput style={s.in} placeholder="Pairing token" placeholderTextColor="#5a6478"
+              value={tokenIn} onChangeText={setTokenIn} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+            <Text style={s.fine}>Find these in the agent app → Settings → Mobile pairing.</Text>
+            <Btn label="Pair" onPress={pair} />
+          </View>
+        )}
+        {!!msg && <Text style={s.status}>{msg}</Text>}
+      </View>
+      {agents.length === 0 && (
+        <View style={s.card}>
+          <Text style={s.h}>No devices paired</Text>
+          <Text style={s.dim}>Install the ALPHA Node Agent on your PC or Mac, then pair it here with the URL and token from its Settings tab.</Text>
+        </View>
+      )}
+      {agents.map((a) => {
+        const st = status[a.id];
+        const err = st && st.error;
+        return (
+          <View key={a.id} style={s.card}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.h}>{a.name}</Text>
+                <Text style={s.fine}>{a.baseUrl}</Text>
+              </View>
+              <TouchableOpacity onPress={() => unpair(a)} style={s.textBtn}>
+                <Text style={s.dangerTxt}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+            {err ? (
+              <Text style={s.dangerTxt}>Offline — {err}</Text>
+            ) : st ? (
+              <View>
+                {Object.keys(MODULE_LABELS).map((m) => {
+                  const mod = st.modules && st.modules[m];
+                  const met = st.metrics && st.metrics[m];
+                  const on = !!(mod && mod.active);
+                  const bkey = a.id + m;
+                  return (
+                    <View key={m} style={s.devRow}>
+                      <View style={[s.devDot, { backgroundColor: on ? "#34e0a1" : "#5a6478" }]} />
+                      <Text style={s.devName}>{MODULE_LABELS[m]}</Text>
+                      <Text style={s.devMeta} numberOfLines={1}>
+                        {m === "node" && met ? `h${met.height} · ${met.connections}p` : ""}
+                        {m === "miner" && met ? `${(met.pending_alpha || 0).toFixed(1)} pend` : ""}
+                        {m === "validator" && met ? `${met.validators ?? "?"} val` : ""}
+                        {m === "web" && met ? `http ${met.http_status}` : ""}
+                      </Text>
+                      <TouchableOpacity
+                        style={[s.devBtn, on && s.devBtnStop]}
+                        disabled={!!busy[bkey]}
+                        onPress={() => ctl(a, m, on ? "stop" : "start")}
+                      >
+                        <Text style={s.devBtnTxt}>{on ? "Stop" : "Start"}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+                {st.network && st.network.height != null && (
+                  <Text style={s.fine}>Chain height {st.network.height} · hashrate {((st.network.hashrate || 0) / 1000).toFixed(0)} kH/s</Text>
+                )}
+              </View>
+            ) : <ActivityIndicator color="#5ee6ff" />}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function ModePicker({ pool }) {
   return (
     <View style={s.card}>
@@ -513,4 +654,17 @@ const s = StyleSheet.create({
   modal: {
     backgroundColor: "#131a26", borderRadius: 20, padding: 20, borderWidth: 1, borderColor: "#5ee6ff",
   },
+  devRow: {
+    flexDirection: "row", alignItems: "center", paddingVertical: 9,
+    borderBottomWidth: 1, borderBottomColor: "#22304a",
+  },
+  devDot: { width: 9, height: 9, borderRadius: 5, marginRight: 10 },
+  devName: { color: "#e8edf7", fontSize: 14, fontWeight: "700", width: 76 },
+  devMeta: { color: "#8b96ab", fontSize: 12, flex: 1 },
+  devBtn: {
+    backgroundColor: "#1f6f43", borderRadius: 10, paddingHorizontal: 14,
+    paddingVertical: 7, marginLeft: 8,
+  },
+  devBtnStop: { backgroundColor: "#8f2d2d" },
+  devBtnTxt: { color: "#fff", fontSize: 13, fontWeight: "700" },
 });

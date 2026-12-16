@@ -1,0 +1,2 @@
+paramiko>=3.4,<4
+psutil>=5.9,<8
