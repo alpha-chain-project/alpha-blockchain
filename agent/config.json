@@ -1,6 +1,7 @@
 {
   "mode": "remote",
   "api_base": "https://alphacoin.network",
+  "api_port": 8787,
   "refresh_ms": 3000,
   "auto_restart": true,
   "remote": {
@@ -9,6 +10,7 @@
     "ssh_user": "alphabetin",
     "ssh_key": "",
     "code_dir": "~/alpha-v2",
+    "unit_prefix": "alpha-",
     "services": {
       "node": "alpha-mainnet.service",
       "miner": "alpha-mainnet-miner.service",
@@ -21,10 +23,17 @@
   "local": {
     "repo_dir": "D:\\test ok\\blockchain",
     "python": "python",
-    "node_args": ["--chain", "main"],
-    "miner_args": ["--threads", "0"],
+    "node_args": [
+      "--chain",
+      "main"
+    ],
+    "miner_args": [
+      "--threads",
+      "0"
+    ],
     "miner_password_env": "ALPHA_STRATUM_PASSWORD",
     "validator_port": 8343,
     "validator_rpcport": 8342
-  }
+  },
+  "api_token": "x-Nr6yqcr5p9dDdfwliF69qrppRetxnn"
 }

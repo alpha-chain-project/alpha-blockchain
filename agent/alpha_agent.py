@@ -12,7 +12,9 @@ import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 
 from agent_core import (AgentBackend, MODULES, MODULE_TITLES,
-                        load_config, save_config)
+                        load_config, save_config, paired_agents,
+                        add_paired_agent, remove_paired_agent,
+                        PairedAgentClient)
 from agent_api import AgentAPI
 
 # ---- theme -------------------------------------------------------------
@@ -102,8 +104,9 @@ class AgentApp(tk.Tk):
         ttk.Label(hdr, text="Node Agent", style="Sub.TLabel").pack(anchor="w")
 
         self.nav_btns = {}
-        for key, label in [("dashboard", "Dashboard"), ("node", "Node"),
-                           ("miner", "Miner"), ("validator", "Validator"),
+        for key, label in [("dashboard", "Dashboard"), ("devices", "Devices"),
+                           ("node", "Node"), ("miner", "Miner"),
+                           ("validator", "Validator"),
                            ("monitor", "System Monitor"),
                            ("settings", "Settings")]:
             b = ttk.Button(self.sidebar, text=label, style="Nav.TButton",
@@ -117,13 +120,14 @@ class AgentApp(tk.Tk):
         self.main = ttk.Frame(self)
         self.main.pack(side="left", fill="both", expand=True)
         self.pages = {}
-        for key in ["dashboard", "node", "miner", "validator", "monitor",
-                    "settings"]:
+        for key in ["dashboard", "devices", "node", "miner", "validator",
+                    "monitor", "settings"]:
             fr = ttk.Frame(self.main, style="Panel.TFrame")
             fr.place(relx=0, rely=0, relwidth=1, relheight=1)
             self.pages[key] = fr
 
         self._build_dashboard()
+        self._build_devices()
         for m in ("node", "miner", "validator"):
             self._build_module_page(m)
         self._build_monitor()
@@ -175,6 +179,244 @@ class AgentApp(tk.Tk):
                    command=self._confirm_stop_all).pack(side="left", padx=8)
         ttk.Button(btns, text="Refresh Now",
                    command=self._refresh_once).pack(side="left")
+
+    # ---------- devices (multi-machine hub) ----------
+    def _build_devices(self):
+        p = self.pages["devices"]
+        self.paired_status = {}
+        self.devices_widgets = {}
+        self.local_rows = {}
+
+        outer = ttk.Frame(p, style="Panel.TFrame")
+        outer.pack(fill="both", expand=True)
+
+        # scrollable canvas
+        canvas = tk.Canvas(outer, bg=BG, highlightthickness=0, bd=0)
+        vsb = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=vsb.set)
+        vsb.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        inner = ttk.Frame(canvas, style="Panel.TFrame")
+        win = canvas.create_window((0, 0), window=inner, anchor="nw")
+        inner.bind("<Configure>",
+                   lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>",
+                    lambda e: canvas.itemconfigure(win, width=e.width))
+        canvas.bind_all("<MouseWheel>",
+                        lambda e: canvas.yview_scroll(int(-e.delta / 120), "units"))
+        self._devices_inner = inner
+
+        ttk.Label(inner, text="Devices", style="Title.TLabel").pack(
+            anchor="w", padx=18, pady=(16, 4))
+        ttk.Label(inner,
+                  text="This machine plus every paired agent — live status "
+                       "and start/stop for node, miner, validator and web.",
+                  style="Sub.TLabel").pack(anchor="w", padx=18, pady=(0, 10))
+
+        # ---- this machine ----
+        self._card(inner, "THIS MACHINE")
+        self._local_card = ttk.Frame(inner, style="Panel2.TFrame", padding=10)
+        self._local_card.pack(fill="x", padx=18, pady=(0, 12))
+        for m in MODULES:
+            self._module_row(self._local_card, "local:" + m, MODULE_TITLES[m],
+                             lambda act, mod=m: self._local_action(mod, act))
+
+        # ---- paired devices ----
+        self._card(inner, "PAIRED DEVICES")
+        self._paired_box = ttk.Frame(inner, style="Panel.TFrame")
+        self._paired_box.pack(fill="x", padx=18)
+        self._render_paired()
+
+        # ---- add device ----
+        self._card(inner, "PAIR A DEVICE")
+        addf = ttk.Frame(inner, style="Panel2.TFrame", padding=12)
+        addf.pack(fill="x", padx=18, pady=(0, 16))
+        self.dev_name = tk.StringVar()
+        self.dev_url = tk.StringVar()
+        self.dev_token = tk.StringVar()
+        for label, var, w in [("Name", self.dev_name, 18),
+                              ("Agent URL", self.dev_url, 34),
+                              ("Token", self.dev_token, 30)]:
+            ttk.Label(addf, text=label, style="Dim.TLabel").pack(anchor="w")
+            ttk.Entry(addf, textvariable=var, width=w).pack(
+                anchor="w", pady=(2, 8), fill="x")
+        ttk.Button(addf, text="Pair device", style="Start.TButton",
+                   command=self._pair_device).pack(anchor="w")
+        self.pair_msg = ttk.Label(addf, text="", style="Sub.TLabel")
+        self.pair_msg.pack(anchor="w", pady=(6, 0))
+        ttk.Label(inner,
+                  text="On each PC/Mac run the agent (local mode) — it shows "
+                       "its URL + token under Settings → Mobile pairing. "
+                       "Same pairing works for the Android app.",
+                  style="Sub.TLabel").pack(anchor="w", padx=18, pady=(0, 16))
+
+    def _card(self, parent, title):
+        ttk.Label(parent, text=title, style="Card.TLabel").pack(
+            anchor="w", padx=18, pady=(12, 4))
+
+    def _module_row(self, parent, row_id, title, ctl_cb):
+        """ctl_cb(action) performs start/stop; returns via _row_ctl map."""
+        row = ttk.Frame(parent, style="Panel2.TFrame")
+        row.pack(fill="x", pady=3)
+        dot = tk.Label(row, text="●", fg=DIM, bg=PANEL2, font=("Segoe UI", 12))
+        dot.pack(side="left", padx=(10, 6))
+        ttk.Label(row, text=title, width=14).pack(side="left")
+        meta = ttk.Label(row, text="—", style="Sub.TLabel", font=MONO)
+        meta.pack(side="left", padx=8)
+        btn = ttk.Button(row, text="Start", width=8,
+                         command=lambda rid=row_id: self._row_action(rid, "start"))
+        btn.pack(side="right", padx=8, pady=4)
+        stop = ttk.Button(row, text="Stop", width=8,
+                          command=lambda rid=row_id: self._row_action(rid, "stop"))
+        stop.pack(side="right", pady=4)
+        self._row_refs = getattr(self, "_row_refs", {})
+        self._row_refs[row_id] = {"dot": dot, "meta": meta, "btn": btn,
+                                  "stop": stop, "title": title,
+                                  "ctl": ctl_cb}
+        return row
+
+    # row actions ------------------------------------------------------
+    def _row_action(self, row_id, action):
+        refs = self._row_refs.get(row_id)
+        if not refs:
+            return
+        cb = refs.get("ctl")
+        if cb:
+            cb(action)
+
+    def _local_action(self, module, action):
+        if action == "stop" and not messagebox.askyesno(
+                "Confirm", f"Stop {MODULE_TITLES[module]} on this machine?"):
+            return
+        def work():
+            ok, msg = self.backend.action(module, action)
+            self.ui_queue.put(("local_ctl", module, action, ok, msg))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _set_row(self, row_id, active, meta=""):
+        refs = getattr(self, "_row_refs", {}).get(row_id)
+        if not refs:
+            return
+        refs["dot"].config(fg=GREEN if active else DIM)
+        refs["meta"].config(text=meta)
+        if active:
+            refs["btn"].config(state="disabled")
+            refs["stop"].config(state="normal")
+        else:
+            refs["btn"].config(state="normal")
+            refs["stop"].config(state="disabled")
+
+    def _update_local_rows(self, module, st):
+        active = bool(st.get("active"))
+        meta = st.get("substate") or st.get("detail") or ""
+        if st.get("pid"):
+            meta += f" · pid {st['pid']}"
+        self._set_row("local:" + module, active, meta)
+
+    def _update_paired_rows(self, agent_id, st):
+        w = self.devices_widgets.get(agent_id)
+        if not w:
+            return
+        if "error" in st:
+            for m in MODULES:
+                self._set_row(f"agent:{agent_id}:{m}", False, "offline")
+            return
+        mods = st.get("modules", {})
+        mets = st.get("metrics", {})
+        for m in MODULES:
+            mod = mods.get(m, {})
+            active = bool(mod.get("active"))
+            mt = ""
+            if m == "node" and mets.get(m, {}).get("height") is not None:
+                mt = f"h{mets[m]['height']}"
+            elif m == "miner" and mets.get(m, {}).get("pending_alpha") is not None:
+                mt = f"{mets[m]['pending_alpha']:.1f} pend"
+            elif m == "validator" and mets.get(m, {}).get("validators") is not None:
+                mt = f"{mets[m]['validators']} val"
+            elif m == "web" and mets.get(m, {}).get("http_status"):
+                mt = f"http {mets[m]['http_status']}"
+            self._set_row(f"agent:{agent_id}:{m}", active, mt)
+
+    def _render_paired(self):
+        for w in self._paired_box.winfo_children():
+            w.destroy()
+        agents = paired_agents(self.cfg)
+        if not agents:
+            ttk.Label(self._paired_box,
+                      text="No devices paired yet — add one below.",
+                      style="Sub.TLabel").pack(anchor="w", padx=12, pady=8)
+            return
+        for a in agents:
+            card = ttk.Frame(self._paired_box, style="Panel2.TFrame",
+                             padding=10)
+            card.pack(fill="x", pady=4, padx=4)
+            head = ttk.Frame(card, style="Panel2.TFrame")
+            head.pack(fill="x")
+            ttk.Label(head, text=a.get("name", a.get("baseUrl", "?")),
+                      style="Card.TLabel").pack(side="left")
+            ttk.Label(head, text=a.get("baseUrl", ""),
+                      style="Sub.TLabel", font=MONO).pack(side="left", padx=10)
+            ttk.Button(head, text="Remove", width=8,
+                       command=lambda aid=a["id"]: self._unpair(aid)
+                       ).pack(side="right")
+            rows = {}
+            for m in MODULES:
+                rid = f"agent:{a['id']}:{m}"
+                before = len(self._row_refs)
+                self._module_row(card, rid, MODULE_TITLES[m],
+                                 self._make_agent_ctl(a, m))
+                rows[m] = self._row_refs[rid]
+            self.devices_widgets[a["id"]] = {"rows": rows, "card": card}
+
+    def _make_agent_ctl(self, agent, module):
+        def ctl(action):
+            def work():
+                try:
+                    r = PairedAgentClient(agent["baseUrl"],
+                                          agent["token"]).control(module, action)
+                    self.ui_queue.put(("agent_ctl", agent["id"], module,
+                                       action, bool(r.get("ok")),
+                                       str(r.get("message", ""))))
+                except Exception as e:
+                    self.ui_queue.put(("agent_ctl", agent["id"], module,
+                                       action, False, str(e)))
+            threading.Thread(target=work, daemon=True).start()
+        return ctl
+
+    def _pair_device(self):
+        name = self.dev_name.get().strip()
+        url = self.dev_url.get().strip()
+        tok = self.dev_token.get().strip()
+        if not url or not tok:
+            self.pair_msg.config(text="URL and token are required")
+            return
+        self.pair_msg.config(text="Contacting agent…")
+        def work():
+            try:
+                info = PairedAgentClient(url, tok).info()
+                self.ui_queue.put(("paired_ok", name, url, tok, info))
+            except Exception as e:
+                self.ui_queue.put(("paired_fail", str(e)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _unpair(self, agent_id):
+        remove_paired_agent(self.cfg, agent_id)
+        save_config(self.cfg)
+        self.devices_widgets.pop(agent_id, None)
+        self.paired_status.pop(agent_id, None)
+        self._render_paired()
+
+    # ---------- devices polling ----------
+    def _paired_poll_loop(self):
+        while True:
+            for a in paired_agents(self.cfg):
+                try:
+                    st = PairedAgentClient(a["baseUrl"], a["token"]).status()
+                    self.ui_queue.put(("paired_status", a["id"], st))
+                except Exception as e:
+                    self.ui_queue.put(("paired_status", a["id"],
+                                       {"error": str(e)}))
+            time.sleep(6)
 
     # ---------- module page ----------
     def _build_module_page(self, module):
@@ -425,6 +667,7 @@ class AgentApp(tk.Tk):
     # ---------- background workers ----------
     def _start_workers(self):
         threading.Thread(target=self._poll_loop, daemon=True).start()
+        threading.Thread(target=self._paired_poll_loop, daemon=True).start()
         threading.Thread(target=self._ui_pump, daemon=True).start()
 
     def _poll_loop(self):
@@ -479,6 +722,25 @@ class AgentApp(tk.Tk):
             self.log_lines.setdefault(m, [])
             self._update_module_header(m, st)
             self._update_dash_row(m, st)
+            self._update_local_rows(m, st)
+        elif kind == "paired_status":
+            _, aid, st = item
+            self.paired_status[aid] = st
+            self._update_paired_rows(aid, st)
+        elif kind == "paired_ok":
+            _, name, url, tok, info = item
+            add_paired_agent(self.cfg, name, url, tok)
+            save_config(self.cfg)
+            self.dev_name.set(""); self.dev_url.set(""); self.dev_token.set("")
+            self.pair_msg.config(text=f"Paired: {info.get('name','agent')}")
+            self._render_paired()
+        elif kind == "paired_fail":
+            self.pair_msg.config(text="Pairing failed: " + item[1])
+        elif kind == "agent_ctl":
+            _, aid, mod, act, ok, msg = item
+            self._toast(f"{MODULE_TITLES.get(mod,mod)} {act} on device: "
+                        + ("OK" if ok else f"FAIL {msg}"))
+            self._paired_poll_loop_wakeup = True
         elif kind == "stats":
             self._update_dash_stats(item[1])
         elif kind == "pool":

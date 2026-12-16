@@ -69,6 +69,59 @@ DEFAULT_CONFIG = {
 }
 
 
+def _http_post_json(url, payload, token=None, timeout=15):
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode(), method="POST",
+        headers={"Content-Type": "application/json",
+                 "User-Agent": "alpha-agent/1.0",
+                 **({"Authorization": f"Bearer {token}"} if token else {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+class PairedAgentClient:
+    """Client for a remote ALPHA Node Agent's device API (:8787)."""
+
+    def __init__(self, base_url, token):
+        self.base = base_url.rstrip("/")
+        self.token = token
+
+    def _get(self, path, timeout=12):
+        req = urllib.request.Request(
+            self.base + path,
+            headers={"Authorization": f"Bearer {self.token}",
+                     "User-Agent": "alpha-agent-hub/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    def info(self):
+        return self._get("/api/agent/info", timeout=8)
+
+    def status(self):
+        return self._get("/api/agent/status", timeout=20)
+
+    def control(self, module, action):
+        return _http_post_json(self.base + "/api/agent/control",
+                               {"module": module, "action": action},
+                               token=self.token, timeout=30)
+
+
+def paired_agents(cfg):
+    return cfg.setdefault("paired_agents", [])
+
+
+def add_paired_agent(cfg, name, base_url, token):
+    lst = paired_agents(cfg)
+    agent = {"id": f"a{int(time.time()*1000)}", "name": name or base_url,
+             "baseUrl": base_url.rstrip("/"), "token": token}
+    lst.append(agent)
+    return agent
+
+
+def remove_paired_agent(cfg, agent_id):
+    cfg["paired_agents"] = [a for a in paired_agents(cfg) if a.get("id") != agent_id]
+
+
 def load_config():
     if CONFIG_PATH.exists():
         try:

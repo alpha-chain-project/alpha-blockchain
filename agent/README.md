@@ -1,21 +1,47 @@
 # ALPHA Universal Node Agent
 
 Professional desktop control panel + device API for the ALPHA Blockchain
-ecosystem. Manages four modules independently — **Full Node, Mining Engine,
-Validator, Website/API** — with live status, logs, and start/stop/restart.
+ecosystem — a **multi-machine hub**. Install it on every PC/Mac that mines
+or runs a node; each instance manages its own four modules and can be
+paired into any other agent (or the Android app) for centralized
+monitoring and control.
+
+## Hub model (how it's meant to be used)
+
+```
+        ┌──────────── ALPHA Node Agent (hub PC) ────────────┐
+        │  Devices tab: PC-1, PC-2, Laptop, VPS …           │
+        └───────┬──────────┬──────────┬────────────────────┘
+                │ :8787     │ :8787     │ SSH/API
+        ┌───────▼───┐ ┌────▼─────┐ ┌──▼──────────┐
+        │ Agent on  │ │ Agent on │ │ Android APK │
+        │ Mining PC │ │ MacBook  │ │ Devices tab │
+        │ node+mine │ │ node+mine│ │             │
+        └───────────┘ └──────────┘ └─────────────┘
+```
+
+- Each machine runs the agent in **local mode** — it controls that
+  machine's node / miner / validator / web processes and serves its
+  token-authenticated API on `:8787`.
+- Any agent's **Devices** tab (or the APK) pairs with the others by
+  URL + token and shows every machine's live status with per-module
+  Start / Stop.
+- **remote mode** remains for driving the production VPS systemd
+  services over SSH when no agent is installed there.
 
 ## What it does (all real, nothing simulated)
 
 - **Dashboard** — live mainnet stats (height, supply, difficulty, hashrate,
   peers, mempool) from `alphacoin.network/api`
-- **Module control** — Start / Stop / Restart each module, Start All / Stop All
+- **This machine** — Start / Stop / Restart each module, Start All /
+  Stop All, live metrics, real logs
+- **Devices** — pair unlimited agents; per-machine module status and
+  remote start/stop
 - **Remote mode (default)** — controls the VPS systemd services over SSH
   (`systemctl --user`), reads logs from `journalctl`, host stats via SSH
 - **Local mode** — spawns `alphad.py`, `stratum_miner.py`, validator node and
   `alphaweb.py` as local processes with captured logs and auto-restart
 - **System Monitor** — local CPU/RAM/disk/network (psutil) + remote host stats
-- **Device API** — HTTP server on `:8787` with bearer-token auth so the
-  ALPHA Android app can monitor and control the same modules remotely
 
 ## Run
 
@@ -27,16 +53,16 @@ python alpha_agent.py
 First run creates `config.json`. Defaults are pre-filled for the production
 VPS (`68.178.163.58`, user `alphabetin`, key `~/.ssh/id_ed25519`).
 
-## Pair the Android app
+## Pair devices (PC, Mac, Android)
 
-1. Agent → **Settings** tab shows `Agent API: http://<pc-ip>:8787` and a token.
-2. Phone and PC must reach each other (same Wi-Fi/LAN, or Tailscale/VPN,
-   or port-forward 8787 — token auth protects it).
-3. ALPHA app → **Devices** tab → *Pair a device* → enter name, URL, token.
+1. On each machine run the agent — **Settings** shows
+   `Agent API: http://<machine-ip>:8787` and its token.
+2. On the hub agent → **Devices** tab → *Pair a device* → name, URL, token.
+3. Same URL + token works in the Android app → **Devices** tab.
 
-The app then shows live status for Node / Miner / Validator / Web and can
-start or stop each module. The token is stored only on the phone
-(AsyncStorage) and never sent anywhere except the agent itself.
+Machines must reach each other (same LAN/Wi-Fi, Tailscale/VPN, or
+port-forward 8787 — token auth protects the API). To control a machine's
+own modules, run the agent there in `local` mode (Settings → mode).
 
 ## Security notes
 
