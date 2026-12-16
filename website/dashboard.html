@@ -32,13 +32,26 @@
 <body><nav></nav><main>
 <section><div class="wrap">
 <h1>Node Dashboard</h1>
-<p class="sub">Read-only view of the node this website is talking to. Peers, bans, mempool and chain height. Wallet keys are not shown here.</p>
+<p class="sub">Real-time monitoring of the ALPHA blockchain node. Peers, bans, mempool, and live chain statistics with historical charts.</p>
 <div class="steps">
-  <div class="step"><b>Chain</b><span>Height, supply, difficulty and hashrate from the same API as the homepage.</span></div>
-  <div class="step"><b>Peers</b><span>Who this node is connected to, inbound or outbound.</span></div>
-  <div class="step"><b>Mempool</b><span>Transactions waiting for a block. A ban list shows peers the node refused.</span></div>
+  <div class="step"><b>Chain Stats</b><span>Live height, supply, difficulty, and hashrate metrics.</span></div>
+  <div class="step"><b>Peer Network</b><span>Active connections, inbound/outbound peers, and connection duration.</span></div>
+  <div class="step"><b>Mempool</b><span>Pending transactions, total bytes, and minimum fee rate.</span></div>
 </div>
 <div class="stats" id="netstats" style="margin-bottom:24px"></div>
+
+<!-- Charts Section -->
+<div class="dash-grid" style="margin-bottom:20px">
+  <div class="card">
+    <h3>Hashrate (24h)</h3>
+    <svg id="hashrateChart" width="100%" height="150" style="background:#161b22;border-radius:8px;padding:10px;"></svg>
+  </div>
+  <div class="card">
+    <h3>Difficulty Trend</h3>
+    <svg id="difficultyChart" width="100%" height="150" style="background:#161b22;border-radius:8px;padding:10px;"></svg>
+  </div>
+</div>
+
 <div class="card" style="margin-bottom:20px">
   <h3>Peers <span id="pcount" class="tag"></span></h3>
   <div class="tablecard"><table id="peers"><thead><tr>
@@ -57,6 +70,37 @@ node data only — wallet and admin functions are never exposed here.</p>
 <script>
 nav('dash'); footer(); loadStats('netstats');
 const fmtUp = s => s>=3600?`${(s/3600).toFixed(1)}h`:(s>=60?`${Math.floor(s/60)}m`:`${s}s`);
+
+// Chart data storage
+let hashrateHistory = [];
+let difficultyHistory = [];
+const MAX_POINTS = 30;
+
+function drawLineChart(svgId, data, color) {
+  const svg = document.getElementById(svgId);
+  if (!svg || data.length < 2) return;
+
+  const width = svg.clientWidth || 300;
+  const height = 150;
+  const padding = 10;
+
+  const max = Math.max(...data);
+  const min = Math.min(...data);
+  const range = max - min || 1;
+
+  const points = data.map((val, i) => {
+    const x = padding + (i / (data.length - 1)) * (width - padding * 2);
+    const y = height - padding - ((val - min) / range) * (height - padding * 2);
+    return `${x},${y}`;
+  }).join(' ');
+
+  svg.innerHTML = `
+    <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#22304a" stroke-width="1"/>
+    <line x1="${padding}" y1="${padding}" x2="${width - padding}" y2="${padding}" stroke="#22304a" stroke-width="1"/>
+    <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  `;
+}
+
 async function refresh(){
   try{
     const d = await api('peers');
@@ -78,6 +122,19 @@ async function refresh(){
       <dt>Transactions</dt><dd>${m.size??0}</dd>
       <dt>Bytes</dt><dd>${(m.bytes??0).toLocaleString()}</dd>
       <dt>Min fee</dt><dd>${m.mempoolminfee??'—'}</dd></dl>`;
+
+    // Update chart data
+    const stats = await api('stats');
+    if (stats) {
+      hashrateHistory.push(stats.hashrate || 0);
+      difficultyHistory.push(stats.difficulty || 0);
+
+      if (hashrateHistory.length > MAX_POINTS) hashrateHistory.shift();
+      if (difficultyHistory.length > MAX_POINTS) difficultyHistory.shift();
+
+      drawLineChart('hashrateChart', hashrateHistory, '#5ee6ff');
+      drawLineChart('difficultyChart', difficultyHistory, '#34e0a1');
+    }
   }catch(e){ /* node offline — leave last data */ }
 }
 refresh(); setInterval(refresh, 15000);

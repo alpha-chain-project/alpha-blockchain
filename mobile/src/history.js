@@ -1,12 +1,15 @@
-// history.js — Transaction History screen
+// history.js — Transaction History screen with filters and search
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput } from "react-native";
 import { api } from "./api";
 
 export default function HistoryScreen({ key_ }) {
   const [loading, setLoading] = useState(true);
   const [txs, setTxs] = useState([]);
+  const [filteredTxs, setFilteredTxs] = useState([]);
   const [selectedTx, setSelectedTx] = useState(null);
+  const [filter, setFilter] = useState("all"); // all, sent, received, mining
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     loadHistory();
@@ -20,12 +23,38 @@ export default function HistoryScreen({ key_ }) {
       const data = await api.address(addr);
       const history = data.transactions || [];
       setTxs(history);
+      setFilteredTxs(history);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Apply filters and search
+    let filtered = [...txs];
+
+    // Apply type filter
+    if (filter === "sent") {
+      filtered = filtered.filter(tx => tx.sent);
+    } else if (filter === "received") {
+      filtered = filtered.filter(tx => !tx.sent);
+    } else if (filter === "mining") {
+      filtered = filtered.filter(tx => tx.is_coinbase);
+    }
+
+    // Apply search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      filtered = filtered.filter(tx =>
+        (tx.txid && tx.txid.toLowerCase().includes(q)) ||
+        (tx.amount && tx.amount.toString().includes(q))
+      );
+    }
+
+    setFilteredTxs(filtered);
+  }, [txs, filter, searchQuery]);
 
   return (
     <View style={s.root}>
@@ -38,17 +67,48 @@ export default function HistoryScreen({ key_ }) {
         <TxDetail tx={selectedTx} onBack={() => setSelectedTx(null)} />
       ) : (
         <ScrollView style={s.scroll}>
-          {txs.length === 0 ? (
-            <Text style={s.empty}>No transactions yet</Text>
+          {/* Search bar */}
+          <View style={s.searchContainer}>
+            <TextInput
+              style={s.searchInput}
+              placeholder="Search by txid or amount..."
+              placeholderTextColor="#5a6478"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+
+          {/* Filter buttons */}
+          <View style={s.filterContainer}>
+            {["all", "sent", "received", "mining"].map((f) => (
+              <TouchableOpacity
+                key={f}
+                style={[s.filterBtn, filter === f && s.filterBtnActive]}
+                onPress={() => setFilter(f)}
+                activeOpacity={0.8}
+              >
+                <Text style={[s.filterBtnTxt, filter === f && s.filterBtnTxtActive]}>
+                  {f.charAt(0).toUpperCase() + f.slice(1)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {filteredTxs.length === 0 ? (
+            <Text style={s.empty}>
+              {txs.length === 0 ? "No transactions yet" : "No transactions match your filter"}
+            </Text>
           ) : (
-            txs.map((tx, i) => (
+            filteredTxs.map((tx, i) => (
               <TouchableOpacity
                 key={i}
                 style={s.card}
                 onPress={() => setSelectedTx(tx)}
               >
                 <View style={s.cardLeft}>
-                  <Text style={s.type}>{tx.sent ? "Sent" : "Received"}</Text>
+                  <Text style={s.type}>{tx.sent ? "Sent" : (tx.is_coinbase ? "Mining" : "Received")}</Text>
                   <Text style={s.time}>{tx.time || "—"}</Text>
                 </View>
                 <View style={s.cardRight}>
@@ -110,6 +170,47 @@ const s = StyleSheet.create({
   back: { color: "#5ee6ff", fontSize: 16, marginRight: 16 },
   title: { color: "#e8edf7", fontSize: 18, fontWeight: "700" },
   scroll: { flex: 1 },
+  searchContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  searchInput: {
+    backgroundColor: "#161b22",
+    borderWidth: 1,
+    borderColor: "#22304a",
+    borderRadius: 10,
+    padding: 12,
+    color: "#e8edf7",
+    fontSize: 14,
+  },
+  filterContainer: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    flexWrap: "wrap",
+  },
+  filterBtn: {
+    backgroundColor: "#161b22",
+    borderWidth: 1,
+    borderColor: "#22304a",
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  filterBtnActive: {
+    backgroundColor: "#5ee6ff",
+    borderColor: "#5ee6ff",
+  },
+  filterBtnTxt: {
+    color: "#8b96ab",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  filterBtnTxtActive: {
+    color: "#071018",
+  },
   empty: {
     color: "#8b96ab",
     fontSize: 16,

@@ -1,12 +1,15 @@
-// nodeMonitor.js — Node Monitoring screen (CPU/RAM/Sync/Alerts)
+// nodeMonitor.js — Node Monitoring screen (CPU/RAM/Sync/Alerts with historical graphs)
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
 import { loadAgents, agentApi } from "./devices";
+import { LineChart } from "./charts";
 
 export default function NodeMonitorScreen() {
   const [agents, setAgents] = useState([]);
   const [status, setStatus] = useState({});
   const [loading, setLoading] = useState(true);
+  const [cpuHistory, setCpuHistory] = useState({});
+  const [ramHistory, setRamHistory] = useState({});
 
   useEffect(() => {
     loadDevices();
@@ -22,6 +25,24 @@ export default function NodeMonitorScreen() {
       try {
         const st = await agentApi.status(a);
         out[a.id] = st;
+
+        // Update historical data (keep last 30 points)
+        if (st.host) {
+          const cpu = st.host.local_cpu || 0;
+          const ram = st.host.local_ram_pct || 0;
+
+          setCpuHistory(prev => {
+            const history = prev[a.id] || [];
+            const updated = [...history, cpu];
+            return { ...prev, [a.id]: updated.length > 30 ? updated.slice(-30) : updated };
+          });
+
+          setRamHistory(prev => {
+            const history = prev[a.id] || [];
+            const updated = [...history, ram];
+            return { ...prev, [a.id]: updated.length > 30 ? updated.slice(-30) : updated };
+          });
+        }
       } catch (e) {
         out[a.id] = { error: e.message };
       }
@@ -77,6 +98,18 @@ export default function NodeMonitorScreen() {
                           <Metric label="CPU" value={host.local_cpu ? host.local_cpu.toFixed(0) + "%" : "—"} />
                           <Metric label="RAM" value={host.local_ram_pct ? host.local_ram_pct.toFixed(0) + "%" : "—"} />
                           <Metric label="Disk" value={host.local_disk_pct ? host.local_disk_pct.toFixed(0) + "%" : "—"} />
+                        </View>
+                      )}
+                      {cpuHistory[a.id] && cpuHistory[a.id].length > 1 && (
+                        <View style={s.chartContainer}>
+                          <Text style={s.chartTitle}>CPU History</Text>
+                          <LineChart data={cpuHistory[a.id]} color="#34e0a1" height={100} width={280} />
+                        </View>
+                      )}
+                      {ramHistory[a.id] && ramHistory[a.id].length > 1 && (
+                        <View style={s.chartContainer}>
+                          <Text style={s.chartTitle}>RAM History</Text>
+                          <LineChart data={ramHistory[a.id]} color="#f0883e" height={100} width={280} />
                         </View>
                       )}
                     </>
@@ -150,4 +183,11 @@ const s = StyleSheet.create({
   },
   metricLabel: { color: "#8b96ab", fontSize: 11 },
   metricValue: { color: "#e8edf7", fontSize: 14, fontWeight: "600" },
+  chartContainer: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#22304a",
+  },
+  chartTitle: { color: "#8b96ab", fontSize: 12, marginBottom: 8 },
 });

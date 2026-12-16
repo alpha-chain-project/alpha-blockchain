@@ -1,10 +1,12 @@
-// miningDashboard.js — Mining Dashboard with pool stats and worker list
+// miningDashboard.js — Mining Dashboard with pool stats, worker list and charts
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from "react-native";
 import { api } from "./api";
 import {
   subscribe, loadSession, loadThreads, setThreads, loadPool, setPool, startMining, stopMining, formatLeft, rateText,
 } from "./mineService";
+import { LineChart } from "./charts";
+import { loadAgents, agentApi } from "./devices";
 
 export default function MiningDashboardScreen({ key_ }) {
   const [loading, setLoading] = useState(true);
@@ -13,11 +15,17 @@ export default function MiningDashboardScreen({ key_ }) {
   const [mine, setMine] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
+  const [hashrateHistory, setHashrateHistory] = useState([0]);
+  const [earningsHistory, setEarningsHistory] = useState([0]);
+  const [agents, setAgents] = useState([]);
+  const [agentStatus, setAgentStatus] = useState({});
 
   useEffect(() => {
     loadStats();
+    loadAgents();
     const id = setInterval(loadStats, 15000);
-    return () => clearInterval(id);
+    const agentId = setInterval(loadAgents, 10000);
+    return () => { clearInterval(id); clearInterval(agentId); };
   }, []);
 
   useEffect(() => {
@@ -46,11 +54,40 @@ export default function MiningDashboardScreen({ key_ }) {
       const [pool, net] = await Promise.all([api.poolinfo(), api.stats()]);
       setPoolStats(pool);
       setNetworkStats(net);
+
+      // Update hashrate history (keep last 30 points)
+      const currentHashrate = net.hashrate || 0;
+      setHashrateHistory(prev => {
+        const updated = [...prev, currentHashrate];
+        return updated.length > 30 ? updated.slice(-30) : updated;
+      });
+
+      // Update earnings history (keep last 30 points)
+      const currentEarnings = pool.pending_alpha || 0;
+      setEarningsHistory(prev => {
+        const updated = [...prev, currentEarnings];
+        return updated.length > 30 ? updated.slice(-30) : updated;
+      });
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadAgents = async () => {
+    const list = await loadAgents();
+    setAgents(list);
+    const out = {};
+    await Promise.all(list.map(async (a) => {
+      try {
+        const st = await agentApi.status(a);
+        out[a.id] = st;
+      } catch (e) {
+        out[a.id] = { error: e.message };
+      }
+    }));
+    setAgentStatus(out);
   };
 
   return (
@@ -123,6 +160,18 @@ export default function MiningDashboardScreen({ key_ }) {
               </View>
 
               <View style={s.card}>
+                <Text style={s.cardTitle}>Hashrate (24h)</Text>
+                <LineChart data={hashrateHistory} color="#5ee6ff" height={120} width={300} />
+                <Text style={s.dim}>Last 30 data points</Text>
+              </View>
+
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Earnings (24h)</Text>
+                <LineChart data={earningsHistory} color="#34e0a1" height={120} width={300} />
+                <Text style={s.dim}>Pending ALPHA over time</Text>
+              </View>
+
+              <View style={s.card}>
                 <Text style={s.cardTitle}>Settings</Text>
                 <Text style={s.dim}>Threads: {mine ? mine.threads : 1}</Text>
                 <View style={s.threadRow}>
@@ -133,6 +182,32 @@ export default function MiningDashboardScreen({ key_ }) {
                     <Text style={s.stepBtnTxt}>+</Text>
                   </TouchableOpacity>
                 </View>
+              </View>
+
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Workers (Paired Devices)</Text>
+                {agents.length === 0 ? (
+                  <Text style={s.dim}>No devices paired. Go to Devices tab to pair a Node Agent.</Text>
+                ) : (
+                  agents.map((a) => {
+                    const st = agentStatus[a.id];
+                    const err = st && st.error;
+                    const mods = st && st.modules;
+                    const minerActive = mods && mods.miner && mods.miner.active;
+                    return (
+                      <View key={a.id} style={s.workerRow}>
+                        <View style={[s.workerDot, { backgroundColor: err ? "#ff5d6c" : (minerActive ? "#34e0a1" : "#5a6478") }]} />
+                        <View style={s.workerInfo}>
+                          <Text style={s.workerName}>{a.name}</Text>
+                          <Text style={s.workerMeta}>
+                            {err ? "Offline" : (minerActive ? "Mining" : "Idle")}
+                            {st && st.metrics && st.metrics.miner ? ` · ${(st.metrics.miner.pending_alpha || 0).toFixed(1)} pend` : ""}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
               </View>
             </>
           )}
@@ -194,5 +269,16 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: "#22304a", alignItems: "center", justifyContent: "center",
   },
   stepBtnTxt: { color: "#5ee6ff", fontSize: 24, fontWeight: "600", lineHeight: 32 },
+  workerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#22304a",
+  },
+  workerDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
+  workerInfo: { flex: 1 },
+  workerName: { color: "#e8edf7", fontSize: 14, fontWeight: "600" },
+  workerMeta: { color: "#8b96ab", fontSize: 12, marginTop: 2 },
 });
 

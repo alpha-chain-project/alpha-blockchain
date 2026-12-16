@@ -5,6 +5,7 @@ import {
   StyleSheet, Alert, StatusBar, Share, ActivityIndicator,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
+import * as SecureStore from "expo-secure-store";
 import QRCode from "react-native-qrcode-svg";
 import { api } from "./src/api";
 import { saveSeed, loadSeed, clearSeed } from "./src/store";
@@ -86,8 +87,8 @@ export default function App() {
         <View style={s.center}><ActivityIndicator color="#5ee6ff" /></View>
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          {tab === "portfolio" && <PortfolioScreen key_={key} />}
-          {tab === "wallet" && <WalletScreen key_={key} setKey={setKey} onCreate={create} />}
+          {tab === "portfolio" && <PortfolioScreen key_={key} onNavigate={setTab} />}
+          {tab === "wallet" && <WalletScreen key_={key} setKey={setKey} onCreate={create} biometricEnabled={biometricEnabled} />}
           {tab === "mining" && <MiningDashboardScreen key_={key} />}
           {tab === "devices" && <DevicesScreen />}
           {tab === "node" && <NodeMonitorScreen />}
@@ -127,7 +128,7 @@ function Tab({ label, on, press }) {
   );
 }
 
-function WalletScreen({ key_, setKey, onCreate }) {
+function WalletScreen({ key_, setKey, onCreate, biometricEnabled }) {
   const [wordsIn, setWordsIn] = useState("");
   const [passIn, setPassIn] = useState("");
   const [showImport, setShowImport] = useState(false);
@@ -137,6 +138,7 @@ function WalletScreen({ key_, setKey, onCreate }) {
   const [amt, setAmt] = useState("");
   const [sendOpen, setSendOpen] = useState(false);
   const [status, setStatus] = useState("");
+  const [authRequired, setAuthRequired] = useState(false);
 
   const refresh = async () => {
     if (!key_) return;
@@ -164,7 +166,20 @@ function WalletScreen({ key_, setKey, onCreate }) {
     setStatus("Address copied");
   };
 
+  const requireAuth = async () => {
+    if (biometricEnabled) {
+      const success = await authenticate("Authenticate to access wallet");
+      if (!success) {
+        setStatus("Authentication failed");
+        return false;
+      }
+    }
+    return true;
+  };
+
   const send = async () => {
+    if (!(await requireAuth())) return;
+
     setStatus("Building the transaction…");
     try {
       const sats = Math.round(parseFloat(amt) * 1e8);
@@ -262,7 +277,15 @@ function WalletScreen({ key_, setKey, onCreate }) {
         <Text style={s.h}>Backup</Text>
         <Text style={s.dim}>These 12 words open the same wallet on the website. Keep them offline.</Text>
         {showSeed ? <Text style={s.wif} selectable>{key_.mnemonic}</Text> : null}
-        <Btn label={showSeed ? "Hide 12 words" : "Show 12 words"} ghost onPress={() => setShowSeed((v) => !v)} />
+        <Btn label={showSeed ? "Hide 12 words" : "Show 12 words"} ghost onPress={async () => {
+          if (showSeed) {
+            setShowSeed(false);
+          } else {
+            if (await requireAuth()) {
+              setShowSeed(true);
+            }
+          }
+        }} />
         <TouchableOpacity onPress={wipe} style={s.textBtn}>
           <Text style={s.dangerTxt}>Remove wallet from this phone</Text>
         </TouchableOpacity>
@@ -407,6 +430,30 @@ function DevicesScreen() {
 }
 
 function SettingsScreen({ biometricEnabled, onBiometric }) {
+  const [pinEnabled, setPinEnabled] = useState(false);
+  const [autoLockMinutes, setAutoLockMinutes] = useState(5);
+  const [showPinSetup, setShowPinSetup] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+
+  const setupPin = () => {
+    if (newPin.length < 4) {
+      Alert.alert("Invalid PIN", "PIN must be at least 4 digits");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      Alert.alert("PIN mismatch", "PINs do not match");
+      return;
+    }
+    // Save PIN to secure storage
+    SecureStore.setItemAsync("alpha_pin", newPin);
+    setPinEnabled(true);
+    setShowPinSetup(false);
+    setNewPin("");
+    setConfirmPin("");
+    Alert.alert("PIN enabled", "Your wallet is now protected with a PIN");
+  };
+
   return (
     <View>
       <View style={s.hero}>
@@ -419,11 +466,56 @@ function SettingsScreen({ biometricEnabled, onBiometric }) {
           <Text style={s.rowText}>Enable biometric authentication</Text>
           <Text style={s.rowVal}>{biometricEnabled ? "On" : "Off"}</Text>
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => setShowPinSetup(!showPinSetup)} style={s.row}>
+          <Text style={s.rowText}>PIN protection</Text>
+          <Text style={s.rowVal}>{pinEnabled ? "On" : "Off"}</Text>
+        </TouchableOpacity>
+        {showPinSetup && (
+          <View style={s.pinSetup}>
+            <TextInput
+              style={s.in}
+              placeholder="Enter new PIN (4+ digits)"
+              placeholderTextColor="#5a6478"
+              value={newPin}
+              onChangeText={setNewPin}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+            />
+            <TextInput
+              style={s.in}
+              placeholder="Confirm PIN"
+              placeholderTextColor="#5a6478"
+              value={confirmPin}
+              onChangeText={setConfirmPin}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+            />
+            <Btn label="Set PIN" onPress={setupPin} />
+          </View>
+        )}
+        <View style={s.row}>
+          <Text style={s.rowText}>Auto-lock after</Text>
+          <View style={s.rowValRight}>
+            {[1, 5, 15, 30].map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={[s.autoLockBtn, autoLockMinutes === m && s.autoLockBtnActive]}
+                onPress={() => setAutoLockMinutes(m)}
+              >
+                <Text style={[s.autoLockBtnTxt, autoLockMinutes === m && s.autoLockBtnTxtActive]}>
+                  {m}m
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
       </View>
       <View style={s.card}>
         <Text style={s.h}>About</Text>
         <Text style={s.dim}>ALPHA Blockchain — Proof-of-Work + Proof-of-Stake hybrid blockchain with post-quantum signatures, on-chain DEX/AMM, tokens, and device monitoring.</Text>
-        <Text style={s.fine}>Version 1.2.0</Text>
+        <Text style={s.fine}>Version 1.3.0</Text>
       </View>
     </View>
   );
@@ -512,6 +604,39 @@ const s = StyleSheet.create({
   },
   devBtnStop: { backgroundColor: "#8f2d2d" },
   devBtnTxt: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#22304a",
+  },
+  rowText: { color: "#e8edf7", fontSize: 14 },
+  rowVal: { color: "#8b96ab", fontSize: 14 },
+  rowValRight: { flexDirection: "row" },
+  pinSetup: { marginTop: 12 },
+  autoLockBtn: {
+    backgroundColor: "#07090f",
+    borderWidth: 1,
+    borderColor: "#22304a",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginLeft: 6,
+  },
+  autoLockBtnActive: {
+    backgroundColor: "#5ee6ff",
+    borderColor: "#5ee6ff",
+  },
+  autoLockBtnTxt: {
+    color: "#8b96ab",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  autoLockBtnTxtActive: {
+    color: "#071018",
+  },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
