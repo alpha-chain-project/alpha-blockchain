@@ -26,6 +26,7 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
+SECRETS_PATH = BASE_DIR / "secrets.json"   # gitignored — tokens live here
 
 MODULES = ("node", "miner", "validator", "web")
 MODULE_TITLES = {
@@ -40,6 +41,11 @@ DEFAULT_CONFIG = {
     "api_base": "https://alphacoin.network",
     "api_port": 8787,               # device-facing agent API port
     "refresh_ms": 3000,
+    "agent_id": "",                 # stable id for relay pairing (generated)
+    "agent_name": "",               # shown to hubs
+    "relay": {"enabled": True, "host": "68.178.163.58", "port": 8788},
+    "autostart_modules": False,     # start node/miner/validator/web on launch
+    "alerts": {"enabled": True, "cooldown_sec": 300},
     "auto_restart": True,
     "remote": {
         "ssh_host": "68.178.163.58",
@@ -107,19 +113,53 @@ class PairedAgentClient:
 
 
 def paired_agents(cfg):
-    return cfg.setdefault("paired_agents", [])
+    """Paired agents live in secrets.json (they contain bearer tokens)."""
+    return load_secrets().get("paired_agents", [])
 
 
-def add_paired_agent(cfg, name, base_url, token):
-    lst = paired_agents(cfg)
-    agent = {"id": f"a{int(time.time()*1000)}", "name": name or base_url,
-             "baseUrl": base_url.rstrip("/"), "token": token}
-    lst.append(agent)
-    return agent
+def _save_paired(lst):
+    d = load_secrets()
+    d["paired_agents"] = lst
+    save_secrets(d)
+
+
+def add_paired_agent(cfg, name, base_url=None, token=None, agent_id=None):
+    lst = list(paired_agents(cfg))
+    entry = {"id": f"a{int(time.time()*1000)}", "name": name or "device",
+             "token": token}
+    if agent_id:                       # relay-paired
+        entry["relay"] = True
+        entry["agent_id"] = agent_id
+    else:                              # direct URL-paired
+        entry["baseUrl"] = (base_url or "").rstrip("/")
+    lst.append(entry)
+    _save_paired(lst)
+    return entry
 
 
 def remove_paired_agent(cfg, agent_id):
-    cfg["paired_agents"] = [a for a in paired_agents(cfg) if a.get("id") != agent_id]
+    _save_paired([a for a in paired_agents(cfg) if a.get("id") != agent_id])
+
+
+def load_secrets():
+    try:
+        return json.loads(SECRETS_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_secrets(d):
+    SECRETS_PATH.write_text(json.dumps(d, indent=2), encoding="utf-8")
+
+
+def get_secret(key, default=""):
+    return load_secrets().get(key, default)
+
+
+def set_secret(key, value):
+    d = load_secrets()
+    d[key] = value
+    save_secrets(d)
 
 
 def load_config():
@@ -551,3 +591,4 @@ class AgentBackend:
             self.local.close_all()
         if self.remote:
             self.remote.close()
+

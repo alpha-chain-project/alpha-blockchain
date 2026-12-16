@@ -26,8 +26,23 @@ monitoring and control.
 - Any agent's **Devices** tab (or the APK) pairs with the others by
   URL + token and shows every machine's live status with per-module
   Start / Stop.
+- **Anywhere pairing (relay)** — devices on different networks worldwide
+  pair by **Agent ID** instead of URL. Every agent makes an outbound
+  connection to the relay on the VPS (`agent/relay.py`, port 8788) — no
+  port forwarding, no VPN, no same-LAN requirement. Traffic is end-to-end
+  token-authenticated; the relay only routes opaque frames.
 - **remote mode** remains for driving the production VPS systemd
   services over SSH when no agent is installed there.
+
+## Alerts & auto-start
+
+- **Alerts** — the agent watches module up/down transitions and shows them
+  on the Dashboard. Optionally set an alert webhook URL (Settings) — any
+  URL that accepts `POST {"text": "..."}` (Telegram/Slack/Discord bots,
+  healthchecks, etc.) gets notified on failures and recoveries.
+- **Auto-start on boot** — Settings → "Start agent automatically on
+  Windows boot" writes a registry Run key. "Start all modules when the
+  agent launches" optionally brings node/miner/validator/web up too.
 
 ## What it does (all real, nothing simulated)
 

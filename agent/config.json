@@ -4,13 +4,17 @@
   "api_port": 8787,
   "refresh_ms": 3000,
   "auto_restart": true,
+  "agent_name": "",
+  "agent_id": "",
+  "relay": {"enabled": true, "host": "68.178.163.58", "port": 8788},
+  "autostart_modules": false,
+  "alerts": {"enabled": true, "cooldown_sec": 300},
   "remote": {
     "ssh_host": "68.178.163.58",
     "ssh_port": 22,
     "ssh_user": "alphabetin",
     "ssh_key": "",
     "code_dir": "~/alpha-v2",
-    "unit_prefix": "alpha-",
     "services": {
       "node": "alpha-mainnet.service",
       "miner": "alpha-mainnet-miner.service",
@@ -21,19 +25,12 @@
     "validator_rpcport": 8342
   },
   "local": {
-    "repo_dir": "D:\\test ok\\blockchain",
+    "repo_dir": "",
     "python": "python",
-    "node_args": [
-      "--chain",
-      "main"
-    ],
-    "miner_args": [
-      "--threads",
-      "0"
-    ],
+    "node_args": ["--chain", "main"],
+    "miner_args": ["--threads", "0"],
     "miner_password_env": "ALPHA_STRATUM_PASSWORD",
     "validator_port": 8343,
     "validator_rpcport": 8342
-  },
-  "api_token": "x-Nr6yqcr5p9dDdfwliF69qrppRetxnn"
+  }
 }

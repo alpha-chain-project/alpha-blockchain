@@ -16,6 +16,7 @@ from agent_core import (AgentBackend, MODULES, MODULE_TITLES,
                         add_paired_agent, remove_paired_agent,
                         PairedAgentClient)
 from agent_api import AgentAPI
+import agent_relay as relay
 
 # ---- theme -------------------------------------------------------------
 BG = "#0d1117"
@@ -45,7 +46,15 @@ class AgentApp(tk.Tk):
         self.backend = AgentBackend(self.cfg)
         self.agent_api = AgentAPI(self.backend, self.cfg)
         self.agent_api.start()
-        save_config(self.cfg)   # persist generated api_token
+        save_config(self.cfg)   # persist generated agent_id etc.
+        # register this machine on the relay (NAT traversal for remote pairing)
+        try:
+            self.relay_agent = relay.start_relay_agent(self.cfg, self.backend)
+        except Exception:
+            self.relay_agent = None
+        self.alert_watcher = relay.AlertWatcher(
+            cooldown=self.cfg.get("alerts", {}).get("cooldown_sec", 300))
+        self.alert_events = []
         self.ui_queue = queue.Queue()
         self.current_page = "dashboard"
         self.log_lines = {m: [] for m in MODULES}
@@ -180,6 +189,10 @@ class AgentApp(tk.Tk):
         ttk.Button(btns, text="Refresh Now",
                    command=self._refresh_once).pack(side="left")
 
+        self.alert_box = ttk.Label(p, text="", style="Sub.TLabel",
+                                   font=MONO, justify="left")
+        self.alert_box.pack(anchor="w", padx=22, pady=(10, 16))
+
     # ---------- devices (multi-machine hub) ----------
     def _build_devices(self):
         p = self.pages["devices"]
@@ -234,8 +247,11 @@ class AgentApp(tk.Tk):
         self.dev_name = tk.StringVar()
         self.dev_url = tk.StringVar()
         self.dev_token = tk.StringVar()
+        self.dev_agentid = tk.StringVar()
         for label, var, w in [("Name", self.dev_name, 18),
-                              ("Agent URL", self.dev_url, 34),
+                              ("Agent URL (same network)", self.dev_url, 34),
+                              ("— or Agent ID (anywhere via relay) —",
+                               self.dev_agentid, 34),
                               ("Token", self.dev_token, 30)]:
             ttk.Label(addf, text=label, style="Dim.TLabel").pack(anchor="w")
             ttk.Entry(addf, textvariable=var, width=w).pack(
@@ -245,9 +261,11 @@ class AgentApp(tk.Tk):
         self.pair_msg = ttk.Label(addf, text="", style="Sub.TLabel")
         self.pair_msg.pack(anchor="w", pady=(6, 0))
         ttk.Label(inner,
-                  text="On each PC/Mac run the agent (local mode) — it shows "
-                       "its URL + token under Settings → Mobile pairing. "
-                       "Same pairing works for the Android app.",
+                  text="Same-network devices: enter the agent URL shown in "
+                       "that machine's Settings. Devices anywhere in the "
+                       "world: enter their Agent ID instead — traffic rides "
+                       "the relay, no port forwarding needed. The Android "
+                       "app's Devices tab pairs the same way.",
                   style="Sub.TLabel").pack(anchor="w", padx=18, pady=(0, 16))
 
     def _card(self, parent, title):
@@ -354,7 +372,8 @@ class AgentApp(tk.Tk):
             head.pack(fill="x")
             ttk.Label(head, text=a.get("name", a.get("baseUrl", "?")),
                       style="Card.TLabel").pack(side="left")
-            ttk.Label(head, text=a.get("baseUrl", ""),
+            ttk.Label(head, text=(a.get("baseUrl") or
+                                  ("relay:" + a.get("agent_id", "?"))),
                       style="Sub.TLabel", font=MONO).pack(side="left", padx=10)
             ttk.Button(head, text="Remove", width=8,
                        command=lambda aid=a["id"]: self._unpair(aid)
@@ -372,8 +391,7 @@ class AgentApp(tk.Tk):
         def ctl(action):
             def work():
                 try:
-                    r = PairedAgentClient(agent["baseUrl"],
-                                          agent["token"]).control(module, action)
+                    r = relay.entry_control(self.cfg, agent, module, action)
                     self.ui_queue.put(("agent_ctl", agent["id"], module,
                                        action, bool(r.get("ok")),
                                        str(r.get("message", ""))))
@@ -387,14 +405,23 @@ class AgentApp(tk.Tk):
         name = self.dev_name.get().strip()
         url = self.dev_url.get().strip()
         tok = self.dev_token.get().strip()
-        if not url or not tok:
-            self.pair_msg.config(text="URL and token are required")
+        aid = self.dev_agentid.get().strip()
+        if not tok or (not url and not aid):
+            self.pair_msg.config(
+                text="Token plus either Agent URL or Agent ID is required")
             return
         self.pair_msg.config(text="Contacting agent…")
         def work():
             try:
-                info = PairedAgentClient(url, tok).info()
-                self.ui_queue.put(("paired_ok", name, url, tok, info))
+                if aid:
+                    entry = {"relay": True, "agent_id": aid, "token": tok}
+                    info, err = relay.entry_info(self.cfg, entry)
+                    if err:
+                        raise RuntimeError(err)
+                    self.ui_queue.put(("paired_ok", name, "", tok, info, aid))
+                else:
+                    info = PairedAgentClient(url, tok).info()
+                    self.ui_queue.put(("paired_ok", name, url, tok, info, ""))
             except Exception as e:
                 self.ui_queue.put(("paired_fail", str(e)))
         threading.Thread(target=work, daemon=True).start()
@@ -411,7 +438,7 @@ class AgentApp(tk.Tk):
         while True:
             for a in paired_agents(self.cfg):
                 try:
-                    st = PairedAgentClient(a["baseUrl"], a["token"]).status()
+                    st = relay.entry_status(self.cfg, a)
                     self.ui_queue.put(("paired_status", a["id"], st))
                 except Exception as e:
                     self.ui_queue.put(("paired_status", a["id"],
@@ -556,9 +583,6 @@ class AgentApp(tk.Tk):
                         variable=self.auto_var).grid(
             row=6, column=1, sticky="w", padx=10, pady=8)
 
-        ttk.Button(form, text="Save Settings", style="Start.TButton",
-                   command=self._save_settings).grid(
-            row=7, column=1, sticky="w", padx=10, pady=10)
         ttk.Label(form, text="Remote service names",
                   style="Sub.TLabel").grid(row=8, column=0, sticky="w",
                                            padx=10)
@@ -568,8 +592,53 @@ class AgentApp(tk.Tk):
                                  font=MONO)
         self.svc_lbl.grid(row=8, column=1, sticky="w", padx=10)
 
-        ttk.Label(form, text="Mobile pairing (ALPHA app → Devices tab)",
+        # ---- relay / remote pairing ----
+        ttk.Label(form, text="Remote pairing (any location, via relay)",
                   style="Card.TLabel").grid(row=9, column=0, columnspan=2,
+                                            sticky="w", padx=10, pady=(14, 4))
+        row(10, "Relay host", "relay.host", 24)
+        row(11, "Relay port", "relay.port", 10)
+        # relay secret is sensitive — entry writes to secrets.json on save
+        ttk.Label(form, text="Relay secret",
+                  style="Dim.TLabel").grid(row=12, column=0, sticky="w",
+                                            padx=10, pady=5)
+        self.relay_secret_var = tk.StringVar()
+        ttk.Entry(form, textvariable=self.relay_secret_var, width=40,
+                  show="*").grid(row=12, column=1, sticky="w", padx=10, pady=5)
+        self.agentid_lbl = ttk.Label(
+            form, text="", style="Sub.TLabel", font=MONO)
+        self.agentid_lbl.grid(row=13, column=0, columnspan=2,
+                              sticky="w", padx=10, pady=4)
+
+        # ---- alerts + autostart ----
+        ttk.Label(form, text="Alerts & startup",
+                  style="Card.TLabel").grid(row=14, column=0, columnspan=2,
+                                            sticky="w", padx=10, pady=(14, 4))
+        ttk.Label(form, text="Alert webhook URL (optional)",
+                  style="Dim.TLabel").grid(row=15, column=0, sticky="w",
+                                            padx=10, pady=5)
+        self.webhook_var = tk.StringVar()
+        ttk.Entry(form, textvariable=self.webhook_var, width=40).grid(
+            row=15, column=1, sticky="w", padx=10, pady=5)
+        self.autostart_var = tk.BooleanVar(value=relay.autostart_enabled())
+        ttk.Checkbutton(form, text="Start agent automatically on Windows boot",
+                        variable=self.autostart_var,
+                        command=self._toggle_autostart).grid(
+            row=16, column=1, sticky="w", padx=10, pady=4)
+        self.autostart_mod_var = tk.BooleanVar(
+            value=bool(self.cfg.get("autostart_modules")))
+        ttk.Checkbutton(
+            form, text="Start all modules when the agent launches",
+            variable=self.autostart_mod_var,
+            command=lambda: self.cfg.__setitem__(
+                "autostart_modules", self.autostart_mod_var.get())
+            ).grid(row=17, column=1, sticky="w", padx=10, pady=4)
+        ttk.Button(form, text="Save Settings", style="Start.TButton",
+                   command=self._save_settings).grid(
+            row=18, column=1, sticky="w", padx=10, pady=10)
+
+        ttk.Label(form, text="Mobile pairing (ALPHA app → Devices tab)",
+                  style="Card.TLabel").grid(row=19, column=0, columnspan=2,
                                             sticky="w", padx=10, pady=(14, 4))
         try:
             host = __import__("socket").gethostbyname(
@@ -577,10 +646,11 @@ class AgentApp(tk.Tk):
         except Exception:
             host = "<this-pc-ip>"
         pair_txt = (f"Agent API: http://{host}:{self.cfg.get('api_port', 8787)}\n"
-                    f"Token: {self.agent_api.token}")
+                    f"Token: {self.agent_api.token}\n"
+                    f"Agent ID (relay): {relay.agent_id(self.cfg)}")
         ttk.Label(form, text=pair_txt, style="Sub.TLabel",
                   font=MONO, justify="left").grid(
-            row=10, column=0, columnspan=2, sticky="w", padx=10, pady=4)
+            row=20, column=0, columnspan=2, sticky="w", padx=10, pady=4)
 
         note = ("Validator keys never leave the server. The agent only "
                 "controls services over SSH and reads public/local RPC.")
@@ -595,6 +665,21 @@ class AgentApp(tk.Tk):
         self.set_vars["remote.ssh_key"].set(self.cfg["remote"].get("ssh_key", ""))
         self.set_vars["refresh_ms"].set(str(self.cfg.get("refresh_ms", 3000)))
         self.auto_var.set(bool(self.cfg.get("auto_restart", True)))
+        self.set_vars["relay.host"].set(self.cfg.get("relay", {}).get("host", ""))
+        self.set_vars["relay.port"].set(str(self.cfg.get("relay", {}).get("port", 8788)))
+        try:
+            self.relay_secret_var.set(relay.relay_secret())
+            self.webhook_var.set(relay.get_secret("alert_webhook", ""))
+        except Exception:
+            pass
+        self.agentid_lbl.config(
+            text="This machine's Agent ID: " + relay.agent_id(self.cfg))
+
+    def _toggle_autostart(self):
+        ok, msg = relay.set_autostart(self.autostart_var.get())
+        if not ok:
+            self.autostart_var.set(not self.autostart_var.get())
+            messagebox.showerror("Auto-start", msg)
 
     def _save_settings(self):
         try:
@@ -605,6 +690,16 @@ class AgentApp(tk.Tk):
             self.cfg["remote"]["ssh_key"] = self.set_vars["remote.ssh_key"].get().strip()
             self.cfg["refresh_ms"] = int(self.set_vars["refresh_ms"].get() or 3000)
             self.cfg["auto_restart"] = self.auto_var.get()
+            self.cfg.setdefault("relay", {})["host"] = \
+                self.set_vars["relay.host"].get().strip()
+            try:
+                self.cfg["relay"]["port"] = int(
+                    self.set_vars["relay.port"].get() or 8788)
+            except ValueError:
+                pass
+            relay.set_relay_secret(self.relay_secret_var.get().strip())
+            relay.set_secret("alert_webhook", self.webhook_var.get().strip())
+            self.cfg["autostart_modules"] = self.autostart_mod_var.get()
             save_config(self.cfg)
             messagebox.showinfo("Settings", "Saved. Restart the agent to apply mode/connection changes.")
         except Exception as e:
@@ -680,14 +775,29 @@ class AgentApp(tk.Tk):
 
     def _poll_cycle(self):
         # statuses
+        sts = {}
         for m in MODULES:
             try:
                 st = self.backend.module_status(m)
+                sts[m] = st
                 self.ui_queue.put(("status", m, st))
             except Exception as e:
-                self.ui_queue.put(("status", m,
-                                   {"module": m, "reachable": False,
-                                    "active": False, "detail": str(e)}))
+                sts[m] = {"module": m, "reachable": False, "active": False,
+                          "detail": str(e)}
+                self.ui_queue.put(("status", m, sts[m]))
+        # alerts on transitions (this machine / remote backend)
+        try:
+            if self.cfg.get("alerts", {}).get("enabled", True):
+                for msg in self.alert_watcher.observe(sts):
+                    self.ui_queue.put(("alert", msg))
+                    wh = relay.get_secret("alert_webhook", "")
+                    if wh:
+                        threading.Thread(
+                            target=relay.send_webhook,
+                            args=(wh, f"[ALPHA Agent] {msg}"),
+                            daemon=True).start()
+        except Exception:
+            pass
         # metrics
         try:
             self.ui_queue.put(("stats", self.backend.network_stats()))
@@ -728,14 +838,21 @@ class AgentApp(tk.Tk):
             self.paired_status[aid] = st
             self._update_paired_rows(aid, st)
         elif kind == "paired_ok":
-            _, name, url, tok, info = item
-            add_paired_agent(self.cfg, name, url, tok)
+            _, name, url, tok, info, aid = item
+            add_paired_agent(self.cfg, name, url or None, tok,
+                             agent_id=aid or None)
             save_config(self.cfg)
             self.dev_name.set(""); self.dev_url.set(""); self.dev_token.set("")
+            self.dev_agentid.set("")
             self.pair_msg.config(text=f"Paired: {info.get('name','agent')}")
             self._render_paired()
         elif kind == "paired_fail":
             self.pair_msg.config(text="Pairing failed: " + item[1])
+        elif kind == "alert":
+            self.alert_events.append((time.strftime("%H:%M:%S"), item[1]))
+            self.alert_events = self.alert_events[-30:]
+            self._toast("⚠ " + item[1])
+            self._render_alerts()
         elif kind == "agent_ctl":
             _, aid, mod, act, ok, msg = item
             self._toast(f"{MODULE_TITLES.get(mod,mod)} {act} on device: "
@@ -762,6 +879,12 @@ class AgentApp(tk.Tk):
             self._toast(f"{action.title()} all: " +
                         ("OK" if not bad else f"failed: {', '.join(bad)}"))
             self._refresh_once()
+
+    def _render_alerts(self):
+        if not hasattr(self, "alert_box"):
+            return
+        txt = "\n".join(f"{t}  {m}" for t, m in self.alert_events[-8:])
+        self.alert_box.config(text=("ALERTS\n" + txt) if txt else "")
 
     def _toast(self, msg):
         # transient status in dashboard mode label
@@ -928,6 +1051,16 @@ class AgentApp(tk.Tk):
         except Exception:
             pass
         try:
+            if getattr(self, "relay_agent", None):
+                self.relay_agent.close()
+        except Exception:
+            pass
+        try:
+            if getattr(relay, "_RELAY_HUB", None):
+                relay._RELAY_HUB.close()
+        except Exception:
+            pass
+        try:
             self.backend.shutdown()
         except Exception:
             pass
@@ -949,6 +1082,9 @@ def main():
             app._status_labels[m] = kids[1]
     # start log pump
     threading.Thread(target=app._log_pump, daemon=True).start()
+    if app.cfg.get("autostart_modules"):
+        threading.Thread(target=lambda: app.backend.action_all("start"),
+                         daemon=True).start()
     app.mainloop()
 
 

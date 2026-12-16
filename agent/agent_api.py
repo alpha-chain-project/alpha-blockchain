@@ -16,7 +16,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-from agent_core import MODULES, MODULE_TITLES
+from agent_core import MODULES, MODULE_TITLES, get_secret, set_secret
 
 AGENT_NAME = "ALPHA Node Agent"
 AGENT_VERSION = "1.0.0"
@@ -24,10 +24,11 @@ DEFAULT_PORT = 8787
 
 
 def ensure_token(cfg):
-    tok = cfg.get("api_token")
+    tok = get_secret("api_token", "")
     if not tok:
+        import secrets
         tok = secrets.token_urlsafe(24)
-        cfg["api_token"] = tok
+        set_secret("api_token", tok)
     return tok
 
 
