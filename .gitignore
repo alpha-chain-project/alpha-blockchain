@@ -58,3 +58,4 @@ mobile/android/local.properties
 mobile/android/app/debug.keystore
 website/downloads/*.apk
 secrets.json
+mobile/google-services.json
