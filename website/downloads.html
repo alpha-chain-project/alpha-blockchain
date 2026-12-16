@@ -89,8 +89,11 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
   <div class="card"><span class="tag live">Desktop</span><h3>🖥 ALPHA Node Agent</h3>
     <p>One professional window to run and monitor everything — <b>Full Node, Miner, Validator and Website</b> — each startable and stoppable on its own, with live status, real logs and system stats. Works against the live VPS services over SSH, or manages local processes on your own machine.</p>
     <p style="font-size:13px;color:var(--ink-faint)">It also opens a pairing API so the Android app's <b>Devices</b> tab can watch and control the same modules from your phone. Validator keys always stay on the server.</p>
-    <p style="margin:12px 0 0"><a class="btn btn-primary btn-sm" href="https://github.com/alpha-chain-project/alpha-blockchain/tree/master/agent">Get the agent (source) →</a>
-    <span style="font-size:12.5px;color:var(--ink-faint);margin-left:8px">Windows/macOS/Linux — <code>pip install -r requirements.txt && python alpha_agent.py</code></span></p></div>
+    <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-agent-windows.exe">⬇ Windows app</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/alpha-chain-project/alpha-blockchain/tree/master/agent">macOS / Linux (source)</a>
+    </p>
+    <p style="font-size:12.5px;color:var(--ink-faint);margin-top:8px">Windows: download and double-click — no install. macOS/Linux: <code>cd agent && pip install -r requirements.txt && python alpha_agent.py</code></p></div>
   <div class="card"><h3>⛏ Mining from source</h3>
     <p>The same miners as the zip, if you already run Python. Each one asks for threads with <code>--threads N</code>. <code>0</code> means about 75% of the CPU.</p>
     <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">python mine_alpha.py --address alpha1… --threads 4

@@ -18,7 +18,13 @@ import time
 import urllib.request
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+import sys
+
+if getattr(sys, "frozen", False):
+    # PyInstaller bundle: keep config next to the exe, not inside _MEIPASS
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 
 MODULES = ("node", "miner", "validator", "web")

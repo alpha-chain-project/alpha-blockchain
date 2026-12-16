@@ -630,11 +630,12 @@ class AgentApp(tk.Tk):
     def _refresh_logs(self):
         """Called periodically to append new log lines to module pages."""
         for m in MODULES:
+            if m not in self.pages:
+                continue      # 'web' has no dedicated page
             try:
                 txt = self.backend.logs(m, 60)
             except Exception:
                 continue
-            w = self.m_log if hasattr(self, "m_log") else None
             # each module page has its own ScrolledText; find via pages
             page = self.pages[m]
             # the log widget is last child of page
@@ -676,6 +677,8 @@ def main():
     # status labels per module — created lazily after pages exist
     app._status_labels = {}
     for m in MODULES:
+        if m not in app.pages:
+            continue          # 'web' has no dedicated page (dashboard covers it)
         page = app.pages[m]
         title_frame = page.winfo_children()[0]
         # children: title label, status label
