@@ -63,9 +63,12 @@ jobs:
           URL=$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest | python3 -c "import json,sys; d=json.load(sys.stdin); names=[a['browser_download_url'] for a in d['assets'] if a['name'].endswith('x86_64-apple-darwin-install_only.tar.gz') and 'cpython-3.12' in a['name']]; print(sorted(names)[-1])")
           mkdir -p /tmp/pyx86 && curl -fsSL "$URL" | tar xz -C /tmp/pyx86
           # standalone builds ship bin/python3.12 (python3 is a symlink,
-          # which `find -type f` skips) — match the versioned binary
-          PYX=$(find /tmp/pyx86 -path "*/bin/python3.[0-9]*" -type f | head -1)
-          [ -z "$PYX" ] && PYX=$(find /tmp/pyx86 -name "python3*" -type f | head -1)
+          # which `find -type f` skips) — match the interpreter only,
+          # not python3.12-config or other helper scripts
+          PYX=$(find /tmp/pyx86 -path "*/bin/python3.[0-9]*" -type f \
+                ! -name "*-config" ! -name "*-*" | head -1)
+          [ -z "$PYX" ] && PYX=$(find /tmp/pyx86 -name "python3.[0-9]*" \
+                -type f ! -name "*-config" ! -name "*-*" | head -1)
           if [ -z "$PYX" ]; then echo "x86_64 python not found"; find /tmp/pyx86 -name "python*" | head; exit 1; fi
           echo "PYX=$PYX" >> "$GITHUB_ENV"
           arch -x86_64 "$PYX" --version
