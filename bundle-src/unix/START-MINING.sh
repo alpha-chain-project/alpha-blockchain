@@ -16,12 +16,11 @@ read -rp "Paste your ALPHA address (alpha1...): " ADDR
 if [ -z "$ADDR" ]; then echo "[X] No address. Nothing was started."; exit 1; fi
 
 CORES="$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 2)"
-HALF=$((CORES / 2)); [ "$HALF" -lt 1 ] && HALF=1
 echo
 echo "This PC has $CORES logical processors."
 echo "More threads mine faster and make the PC hotter."
-read -rp "How many threads? Press Enter for $HALF: " THREADS
-THREADS="${THREADS:-$HALF}"
+read -rp "How many threads? Press Enter for $CORES: " THREADS
+THREADS="${THREADS:-$CORES}"
 case "$THREADS" in
   ''|*[!0-9]*) THREADS="$HALF" ;;
 esac

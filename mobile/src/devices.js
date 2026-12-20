@@ -34,18 +34,74 @@ export async function removeAgent(id) {
 }
 
 async function req(agent, path, opts) {
-  const r = await fetch(agent.baseUrl + path, {
-    ...opts,
-    headers: {
-      "Authorization": "Bearer " + agent.token,
-      "Content-Type": "application/json",
-      ...(opts && opts.headers ? opts.headers : {}),
-    },
-  });
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+  let r;
+  try {
+    r = await fetch(agent.baseUrl + path, {
+      ...opts,
+      signal: ctrl ? ctrl.signal : undefined,
+      headers: {
+        "Authorization": "Bearer " + agent.token,
+        "Content-Type": "application/json",
+        ...(opts && opts.headers ? opts.headers : {}),
+      },
+    });
+  } catch (e) {
+    throw new Error(e && e.name === "AbortError" ? "agent sync timed out" : (e.message || "agent unreachable"));
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const text = await r.text();
   let j;
   try { j = JSON.parse(text); } catch (e) { throw new Error("bad response"); }
   if (!r.ok) throw new Error(j.error || ("http " + r.status));
+  return j;
+}
+
+export function parsePairPayload(raw) {
+  const text = String(raw || "").trim();
+  if (!text) throw new Error("empty QR");
+  if (text.startsWith("{")) {
+    const j = JSON.parse(text);
+    if (!j.url || !j.code) throw new Error("QR is not an ALPHA agent code");
+    return { name: j.name || "", url: String(j.url), code: String(j.code) };
+  }
+  if (text.startsWith("alpha-agent://")) {
+    const q = text.split("?")[1] || "";
+    const p = {};
+    q.split("&").forEach((part) => {
+      const [k, v] = part.split("=");
+      if (k) p[decodeURIComponent(k)] = decodeURIComponent(v || "");
+    });
+    if (!p.url || !p.code) throw new Error("QR is not an ALPHA agent code");
+    return { name: p.name || "", url: p.url, code: p.code };
+  }
+  throw new Error("QR is not an ALPHA agent code");
+}
+
+export async function pairWithCode(baseUrl, code) {
+  const url = baseUrl.replace(/\/+$/, "") + "/api/agent/pair-code";
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+  let r;
+  try {
+    r = await fetch(url, {
+      method: "POST",
+      signal: ctrl ? ctrl.signal : undefined,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: String(code || "").trim() }),
+    });
+  } catch (e) {
+    throw new Error(e && e.name === "AbortError" ? "pairing timed out" : (e.message || "agent unreachable"));
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  const text = await r.text();
+  let j;
+  try { j = JSON.parse(text); } catch (e) { throw new Error("bad response"); }
+  if (!r.ok) throw new Error(j.error || ("http " + r.status));
+  if (!j.token) throw new Error("pair failed");
   return j;
 }
 

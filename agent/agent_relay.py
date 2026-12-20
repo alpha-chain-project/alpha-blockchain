@@ -125,6 +125,28 @@ def relay_secret():
     return get_secret("relay_secret", "")
 
 
+def ensure_relay_secret():
+    """Downloaded agents have no secrets file. Load the bundled relay key."""
+    sec = relay_secret()
+    if sec:
+        return sec
+    import sys
+    candidates = []
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(getattr(sys, "_MEIPASS", "")) / "relay.secret")
+        candidates.append(Path(sys.executable).resolve().parent / "relay.secret")
+    candidates.append(Path(__file__).resolve().parent / "relay.secret")
+    for path in candidates:
+        try:
+            val = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if val:
+            set_relay_secret(val)
+            return val
+    return ""
+
+
 def set_relay_secret(v):
     set_secret("relay_secret", v)
 
@@ -134,11 +156,11 @@ def set_relay_secret(v):
 _RELAY_AGENT = None
 
 
-def start_relay_agent(cfg, backend):
+def start_relay_agent(cfg, backend, pairing=None):
     """Register THIS machine on the relay; answer hub status/ctl requests."""
     global _RELAY_AGENT
     rc = relay_cfg(cfg)
-    sec = relay_secret()
+    sec = ensure_relay_secret()
     if not (rc["enabled"] and rc["host"] and sec):
         return None
     token = get_secret("api_token", "")
@@ -146,21 +168,37 @@ def start_relay_agent(cfg, backend):
     def on_msg(msg):
         req = msg.get("req")
         frm = msg.get("_from") or msg.get("to")
+        op = msg.get("op")
+        if op == "pair-code":
+            if pairing is None or not pairing.check_code(msg.get("code")):
+                _RELAY_AGENT.send({"to": frm, "req": req, "ok": False,
+                                   "error": "wrong or expired pairing code"})
+                return
+            _RELAY_AGENT.send({
+                "to": frm, "req": req, "ok": True,
+                "data": {
+                    "token": token,
+                    "agent_id": agent_id(cfg),
+                    "name": cfg.get("agent_name") or agent_id(cfg),
+                },
+            })
+            return
         if msg.get("token") != token:
             _RELAY_AGENT.send({"to": frm, "req": req, "ok": False,
                                "error": "bad token"})
             return
-        op = msg.get("op")
         try:
             if op == "info":
                 data = {"name": cfg.get("agent_name") or agent_id(cfg),
                         "version": "1.0.0", "mode": backend.mode,
                         "modules": list(MODULES), "agent_id": agent_id(cfg)}
             elif op == "status":
+                backend.attach_local_if_running()
                 data = {"modules": backend.all_status(),
                         "metrics": {m: backend.module_metrics(m)
                                     for m in MODULES},
                         "network": backend.network_stats(),
+                        "pool": backend.pool_stats(),
                         "host": backend.host_metrics()}
             elif op == "ctl":
                 module = str(msg.get("module", ""))
@@ -195,7 +233,7 @@ _HUB_LOCK = threading.Lock()
 def _hub_conn(cfg):
     global _RELAY_HUB
     rc = relay_cfg(cfg)
-    sec = relay_secret()
+    sec = ensure_relay_secret()
     if not (rc["enabled"] and rc["host"] and sec):
         return None
     if _RELAY_HUB and _RELAY_HUB.connected:
@@ -277,6 +315,14 @@ def entry_control(cfg, entry, module, action):
             module, action)
     except Exception as e:
         return {"ok": False, "message": str(e)}
+
+
+def relay_pair_code(cfg, target_agent_id, code, timeout=20):
+    """Pair with a remote agent using its Agent ID and on-screen code."""
+    return relay_request(
+        cfg, target_agent_id,
+        {"op": "pair-code", "code": str(code or "").strip()},
+        timeout=timeout)
 
 
 def entry_info(cfg, entry):

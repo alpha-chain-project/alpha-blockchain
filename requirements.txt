@@ -7,3 +7,5 @@ cryptography==50.0.2
 # Required for witness-v2 PQ spends; nodes without it simply can't
 # validate PQ inputs (legacy validation unaffected).
 pqcrypto>=1.0.0
+# Deterministic ML-DSA-65 keys from the wallet seed (FIPS 204 key_derive).
+dilithium-py>=1.0

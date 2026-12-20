@@ -72,7 +72,7 @@
   <div class="step"><b>4</b><span>Open <b>Mining</b>. Two big buttons sit at the top: <b>Pool mining</b> (leave this on) and <b>Solo</b>. Set threads (1 is light), then tap <b>Start 24-hour mining</b>. A phone alone can take many days to find one coin; pool shares are how that work is paid.</span></div>
   <div class="step"><b>5</b><span>Shares are tickets. Coins show as pool pending after the pool finds a block, then in the wallet balance. After 24 hours, tap once more.</span></div>
 </div>
-<p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android.apk">Download Alpha for Android</a></p>
+<p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android-v1.3.0.apk">Download Alpha for Android</a></p>
 <h2 style="margin-top:28px">Mining guide</h2>
 <p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
 can never claim more than the protocol allows. CPU-only PoW; every miner below is a
@@ -184,7 +184,7 @@ TCP port is exposed.</p>
 the miner and a launcher:
 <strong>extract → double-click <code>START-MINING.bat</code> (Windows) or
 <code>START-MINING.sh</code> (Linux) → paste your <code>alpha1…</code> address → type how many CPU threads → mining starts.</strong>
-Enter uses half your processors. This launcher is solo: the block reward pays that address. Pool mining is the checkbox at the top of this page, and the Pool mining button in the Android app.</p>
+Enter uses every processor. This launcher is solo: the block reward pays that address. Pool mining is the checkbox at the top of this page, and the Pool mining button in the Android app.</p>
 <p style="margin:8px 0"><a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows bundle</a>
 <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux bundle</a>
 <a class="btn btn-ghost btn-sm" href="downloads.html">all downloads →</a></p>
@@ -203,8 +203,7 @@ python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
 
 # mainnet (live — local node, default rpc :8332):
 python mine_alpha.py --address alpha1…</pre>
-<p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = auto, ~75% of cores so
-your PC stays responsive), <code>--maxtries N</code> nonces per round, <code>--timeout N</code>
+<p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = every core), <code>--maxtries N</code> nonces per round, <code>--timeout N</code>
 RPC timeout. Each thread grinds a unique coinbase extranonce — no duplicate work.</p>
 
 <h3 style="margin-top:26px">Method B — Pool mining (getwork / submitwork)</h3>
@@ -212,7 +211,7 @@ RPC timeout. Each thread grinds a unique coinbase extranonce — no duplicate wo
 speaks the node's <code>getwork</code>/<code>submitwork</code> JSON-RPC. The node validates every
 share independently and credits your address pro-rata when a block pays out:</p>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">python pool_miner.py --rpcport 18499 --datadir data-regtest --address alphart1… --threads 4</pre>
-<p><b>CPU control:</b> <code>--threads N</code> (default auto ~75% of cores),
+<p><b>CPU control:</b> <code>--threads N</code> (default every core),
 <code>--batch N</code> nonces per submit. Note: on regtest every share-nonce is also a block
 solution, so shares mostly resolve as instant blocks — real share accounting shows on
 higher-difficulty networks.</p>
@@ -271,11 +270,9 @@ currently offline while mainnet is the focus; it will return for testing.</p>
       <li>Share submissions are rate-limited; getwork is rate-limited per address</li>
     </ul></div>
 </div>
-<div class="note"><b>Choosing threads:</b> the miner at the top of this page defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). Other CPU miners default to ~75% of your
-cores. Mining is
-CPU-only proof-of-work — more threads = more hashes/sec linearly until you
-saturate cores. Leave headroom if you use the machine for other work; on a
-dedicated box you can use all cores. GPU mining is not used — the PoW is
+<div class="note"><b>Choosing threads:</b> the miner at the top of this page defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). Other CPU miners default to every core.
+Mining is CPU-only proof-of-work. A graphics card is not used for this hash.
+More threads means more hashes per second until the processors are full.
 SHA-256d (v1 blocks) / SHA3-256(SHA256d) (v2 blocks), same class as early
 Bitcoin CPU mining with an added quantum margin.</div>
 <div class="note"><b>Mainnet is live</b> — PoW-v2 mining from genesis; PoS finality and

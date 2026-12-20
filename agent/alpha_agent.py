@@ -9,6 +9,8 @@ import queue
 import threading
 import time
 import tkinter as tk
+import urllib.error
+import urllib.request
 from tkinter import ttk, messagebox, scrolledtext
 
 from agent_core import (AgentBackend, MODULES, MODULE_TITLES,
@@ -16,6 +18,8 @@ from agent_core import (AgentBackend, MODULES, MODULE_TITLES,
                         add_paired_agent, remove_paired_agent,
                         PairedAgentClient)
 from agent_api import AgentAPI
+from agent_detect import (detect_local_runtime, lan_ip, ensure_firewall,
+                          PairingService, DiscoveryService)
 import agent_relay as relay
 from charts import MetricsGrid, MultiChartPanel
 
@@ -35,6 +39,24 @@ MONO = ("Consolas", 9)
 SANS = ("Segoe UI", 10)
 
 
+def _post_json(url, payload, timeout=15):
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode(), method="POST",
+        headers={"Content-Type": "application/json",
+                 "User-Agent": "alpha-agent-hub/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            body = json.loads(e.read().decode("utf-8"))
+            raise RuntimeError(body.get("error") or str(e))
+        except RuntimeError:
+            raise
+        except Exception:
+            raise RuntimeError(str(e))
+
+
 class AgentApp(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -44,13 +66,35 @@ class AgentApp(tk.Tk):
         self.configure(bg=BG)
 
         self.cfg = load_config()
+        self.runtime = detect_local_runtime()
+        # A node already running on this PC always wins. Do not stay in
+        # remote/VPS mode, and do not restart that node.
+        if self.runtime.get("node") or self.runtime.get("miner"):
+            self.cfg["mode"] = "local"
+            node = self.runtime.get("node") or self.runtime.get("miner") or {}
+            workdir = node.get("cwd") or node.get("exe_dir")
+            if workdir:
+                self.cfg.setdefault("local", {})["repo_dir"] = workdir
+        elif not self.cfg.get("mode_locked"):
+            self.cfg["mode"] = "local"
+        if not self.cfg.get("agent_name"):
+            try:
+                self.cfg["agent_name"] = __import__("socket").gethostname()
+            except Exception:
+                self.cfg["agent_name"] = "ALPHA PC"
         self.backend = AgentBackend(self.cfg)
-        self.agent_api = AgentAPI(self.backend, self.cfg)
+        self.pairing = PairingService()
+        self.agent_api = AgentAPI(self.backend, self.cfg, pairing=self.pairing)
         self.agent_api.start()
+        ensure_firewall(self.agent_api.port)
         save_config(self.cfg)   # persist generated agent_id etc.
+        self.discovery = DiscoveryService(self._beacon_payload)
+        self.discovery.start()
+        self.pairing.on_request = self._on_pair_request
         # register this machine on the relay (NAT traversal for remote pairing)
         try:
-            self.relay_agent = relay.start_relay_agent(self.cfg, self.backend)
+            self.relay_agent = relay.start_relay_agent(
+                self.cfg, self.backend, pairing=self.pairing)
         except Exception:
             self.relay_agent = None
         self.alert_watcher = relay.AlertWatcher(
@@ -153,6 +197,37 @@ class AgentApp(tk.Tk):
         self.dash_mode = ttk.Label(top, text="", style="Sub.TLabel")
         self.dash_mode.pack(side="right")
 
+        self.connect_card = ttk.Frame(p, style="Panel2.TFrame", padding=14)
+        self.connect_card.pack(fill="x", padx=18, pady=(0, 10))
+        self.connect_title = ttk.Label(
+            self.connect_card, text="This PC", style="Card.TLabel")
+        self.connect_title.pack(anchor="w")
+        self.connect_status = ttk.Label(
+            self.connect_card, text="", style="Sub.TLabel", justify="left")
+        self.connect_status.pack(anchor="w", pady=(4, 8))
+        pair_row = ttk.Frame(self.connect_card, style="Panel2.TFrame")
+        pair_row.pack(fill="x")
+        self.connect_pair = ttk.Label(
+            pair_row, text="", style="Sub.TLabel", font=MONO, justify="left")
+        self.connect_pair.pack(side="left")
+        ttk.Button(pair_row, text="Copy Agent ID",
+                   command=self._copy_agent_id).pack(side="right", padx=(8, 0))
+        ttk.Button(pair_row, text="Copy pairing code",
+                   command=self._copy_pair_code).pack(side="right")
+        self.connect_hint = ttk.Label(
+            self.connect_card, text="", style="Sub.TLabel", justify="left")
+        self.connect_hint.pack(anchor="w", pady=(8, 0))
+        qr_row = ttk.Frame(self.connect_card, style="Panel2.TFrame")
+        qr_row.pack(fill="x", pady=(10, 0))
+        self.qr_label = tk.Label(qr_row, bg=PANEL2, bd=0)
+        self.qr_label.pack(side="left")
+        ttk.Label(qr_row,
+                  text="Phone pairing\nOpen the Alpha app → Devices → Scan QR.\n"
+                       "The code refreshes automatically.",
+                  style="Sub.TLabel", justify="left").pack(side="left", padx=12)
+        self._qr_photo = None
+        self._refresh_connect_banner()
+
         cards = ttk.Frame(p, style="Panel.TFrame")
         cards.pack(fill="x", padx=18)
         self.dash_cards = {}
@@ -243,14 +318,27 @@ class AgentApp(tk.Tk):
         ttk.Label(inner, text="Devices", style="Title.TLabel").pack(
             anchor="w", padx=18, pady=(16, 4))
         ttk.Label(inner,
-                  text="This machine plus every paired agent — live status "
-                       "and start/stop for node, miner, validator and web.",
+                  text="Nearby mining PCs appear automatically. Connect, then "
+                       "Allow on that PC. From another network, use Agent ID "
+                       "and the pairing code shown on its dashboard.",
                   style="Sub.TLabel").pack(anchor="w", padx=18, pady=(0, 10))
 
-        # ---- this machine ----
-        self._card(inner, "THIS MACHINE")
+        # ---- my device ----
+        self._card(inner, "MY DEVICE")
         self._local_card = ttk.Frame(inner, style="Panel2.TFrame", padding=10)
         self._local_card.pack(fill="x", padx=18, pady=(0, 12))
+        head = ttk.Frame(self._local_card, style="Panel2.TFrame")
+        head.pack(fill="x", pady=(0, 8))
+        self.my_device_name = ttk.Label(
+            head, text=self.cfg.get("agent_name") or "This PC",
+            style="Card.TLabel")
+        self.my_device_name.pack(side="left")
+        self.my_device_state = ttk.Label(head, text="", style="Sub.TLabel")
+        self.my_device_state.pack(side="left", padx=10)
+        self.my_device_btn = ttk.Button(
+            head, text="Connect", style="Start.TButton",
+            command=self._connect_my_device)
+        self.my_device_btn.pack(side="right")
         for m in MODULES:
             self._module_row(self._local_card, "local:" + m, MODULE_TITLES[m],
                              lambda act, mod=m: self._local_action(mod, act))
@@ -261,33 +349,55 @@ class AgentApp(tk.Tk):
         self._paired_box.pack(fill="x", padx=18)
         self._render_paired()
 
-        # ---- add device ----
-        self._card(inner, "PAIR A DEVICE")
+        # ---- nearby devices ----
+        self._card(inner, "NEARBY ON THIS NETWORK")
+        self._nearby_box = ttk.Frame(inner, style="Panel.TFrame")
+        self._nearby_box.pack(fill="x", padx=18, pady=(0, 12))
+        self._render_nearby([])
+
+        # ---- pair from anywhere ----
+        self._card(inner, "CONNECT FROM ANOTHER NETWORK")
         addf = ttk.Frame(inner, style="Panel2.TFrame", padding=12)
-        addf.pack(fill="x", padx=18, pady=(0, 16))
+        addf.pack(fill="x", padx=18, pady=(0, 8))
         self.dev_name = tk.StringVar()
         self.dev_url = tk.StringVar()
         self.dev_token = tk.StringVar()
         self.dev_agentid = tk.StringVar()
-        for label, var, w in [("Name", self.dev_name, 18),
-                              ("Agent URL (same network)", self.dev_url, 34),
-                              ("— or Agent ID (anywhere via relay) —",
-                               self.dev_agentid, 34),
-                              ("Token", self.dev_token, 30)]:
-            ttk.Label(addf, text=label, style="Dim.TLabel").pack(anchor="w")
-            ttk.Entry(addf, textvariable=var, width=w).pack(
-                anchor="w", pady=(2, 8), fill="x")
-        ttk.Button(addf, text="Pair device", style="Start.TButton",
+        self.dev_code = tk.StringVar()
+        ttk.Label(addf, text="Name (optional)", style="Dim.TLabel").pack(anchor="w")
+        ttk.Entry(addf, textvariable=self.dev_name).pack(
+            anchor="w", pady=(2, 8), fill="x")
+        ttk.Label(addf, text="Agent ID from the mining PC dashboard",
+                  style="Dim.TLabel").pack(anchor="w")
+        ttk.Entry(addf, textvariable=self.dev_agentid).pack(
+            anchor="w", pady=(2, 8), fill="x")
+        ttk.Label(addf, text="6-digit pairing code from that dashboard",
+                  style="Dim.TLabel").pack(anchor="w")
+        ttk.Entry(addf, textvariable=self.dev_code).pack(
+            anchor="w", pady=(2, 8), fill="x")
+        ttk.Button(addf, text="Connect", style="Start.TButton",
                    command=self._pair_device).pack(anchor="w")
         self.pair_msg = ttk.Label(addf, text="", style="Sub.TLabel")
         self.pair_msg.pack(anchor="w", pady=(6, 0))
-        ttk.Label(inner,
-                  text="Same-network devices: enter the agent URL shown in "
-                       "that machine's Settings. Devices anywhere in the "
-                       "world: enter their Agent ID instead — traffic rides "
-                       "the relay, no port forwarding needed. The Android "
-                       "app's Devices tab pairs the same way.",
-                  style="Sub.TLabel").pack(anchor="w", padx=18, pady=(0, 16))
+
+        self._adv_open = False
+        ttk.Button(inner, text="Advanced pairing",
+                   command=self._toggle_advanced_pair).pack(
+            anchor="w", padx=18, pady=(4, 4))
+        self._adv_frame = ttk.Frame(inner, style="Panel2.TFrame", padding=12)
+        ttk.Label(self._adv_frame, text="Same-network URL",
+                  style="Dim.TLabel").pack(anchor="w")
+        ttk.Entry(self._adv_frame, textvariable=self.dev_url).pack(
+            anchor="w", pady=(2, 8), fill="x")
+        ttk.Label(self._adv_frame, text="Token (legacy)",
+                  style="Dim.TLabel").pack(anchor="w")
+        ttk.Entry(self._adv_frame, textvariable=self.dev_token, show="*").pack(
+            anchor="w", pady=(2, 8), fill="x")
+        ttk.Button(self._adv_frame, text="Pair with URL",
+                   command=self._pair_device).pack(anchor="w")
+        ttk.Label(inner, text="", style="Sub.TLabel").pack(
+            anchor="w", padx=18, pady=(0, 16))
+        self._refresh_my_device()
 
     def _card(self, parent, title):
         ttk.Label(parent, text=title, style="Card.TLabel").pack(
@@ -325,12 +435,50 @@ class AgentApp(tk.Tk):
 
     def _local_action(self, module, action):
         if action == "stop" and not messagebox.askyesno(
-                "Confirm", f"Stop {MODULE_TITLES[module]} on this machine?"):
+                "Confirm", f"Stop {MODULE_TITLES[module]} on this PC?"):
             return
         def work():
-            ok, msg = self.backend.action(module, action)
+            self.backend.use_local()
+            ok, msg = self.backend.local.start(module) if action == "start" \
+                else self.backend.local.stop(module) if action == "stop" \
+                else (False, "unknown action")
+            if action == "restart":
+                self.backend.local.stop(module)
+                time.sleep(1)
+                ok, msg = self.backend.local.start(module)
             self.ui_queue.put(("local_ctl", module, action, ok, msg))
         threading.Thread(target=work, daemon=True).start()
+
+    def _connect_my_device(self):
+        runtime = self.backend.attach_local_if_running() or {}
+        self.runtime = runtime
+        if runtime.get("node") or runtime.get("miner"):
+            save_config(self.cfg)
+            self._refresh_my_device()
+            self._toast("Connected to this PC")
+        else:
+            self.backend.use_local()
+            self._refresh_my_device()
+            self._toast("No local node found. Start the node, then Connect.")
+
+    def _refresh_my_device(self):
+        if not hasattr(self, "my_device_name"):
+            return
+        name = self.cfg.get("agent_name") or "This PC"
+        self.my_device_name.config(text=name)
+        node_on = bool((self.runtime or {}).get("node"))
+        miner_on = bool((self.runtime or {}).get("miner"))
+        if node_on or miner_on:
+            bits = []
+            if node_on:
+                bits.append("node connected")
+            if miner_on:
+                bits.append("miner running")
+            self.my_device_state.config(text=" · ".join(bits))
+            self.my_device_btn.config(text="Connected", state="disabled")
+        else:
+            self.my_device_state.config(text="not connected")
+            self.my_device_btn.config(text="Connect", state="normal")
 
     def _set_row(self, row_id, active, meta=""):
         refs = getattr(self, "_row_refs", {}).get(row_id)
@@ -346,10 +494,24 @@ class AgentApp(tk.Tk):
             refs["stop"].config(state="disabled")
 
     def _update_local_rows(self, module, st):
+        try:
+            st = self.backend.local.status(module)
+        except Exception:
+            pass
         active = bool(st.get("active"))
         meta = st.get("substate") or st.get("detail") or ""
         if st.get("pid"):
             meta += f" · pid {st['pid']}"
+        met = getattr(self, "_last_metrics", {}).get(module) or {}
+        if module == "node" and met.get("height") is not None:
+            meta += f" · height {met['height']}"
+            if met.get("connections") is not None:
+                meta += f" · {met['connections']} peers"
+        if module == "miner":
+            if met.get("cpu") is not None:
+                meta += f" · cpu {met['cpu']:.0f}%"
+            if met.get("pending_alpha") is not None:
+                meta += f" · {met['pending_alpha']:.2f} pending"
         self._set_row("local:" + module, active, meta)
 
     def _update_paired_rows(self, agent_id, st):
@@ -368,6 +530,8 @@ class AgentApp(tk.Tk):
             mt = ""
             if m == "node" and mets.get(m, {}).get("height") is not None:
                 mt = f"h{mets[m]['height']}"
+            elif m == "miner" and mets.get(m, {}).get("cpu") is not None:
+                mt = f"{mets[m]['cpu']:.0f}% cpu"
             elif m == "miner" and mets.get(m, {}).get("pending_alpha") is not None:
                 mt = f"{mets[m]['pending_alpha']:.1f} pend"
             elif m == "validator" and mets.get(m, {}).get("validators") is not None:
@@ -382,7 +546,7 @@ class AgentApp(tk.Tk):
         agents = paired_agents(self.cfg)
         if not agents:
             ttk.Label(self._paired_box,
-                      text="No devices paired yet — add one below.",
+                      text="No devices paired yet. Use Nearby Connect, or Agent ID below.",
                       style="Sub.TLabel").pack(anchor="w", padx=12, pady=8)
             return
         for a in agents:
@@ -422,30 +586,231 @@ class AgentApp(tk.Tk):
             threading.Thread(target=work, daemon=True).start()
         return ctl
 
+    def _toggle_advanced_pair(self):
+        self._adv_open = not self._adv_open
+        if self._adv_open:
+            self._adv_frame.pack(fill="x", padx=18, pady=(0, 16))
+        else:
+            self._adv_frame.pack_forget()
+
+    def _copy_text(self, value, label):
+        self.clipboard_clear()
+        self.clipboard_append(value)
+        self._toast(label + " copied")
+
+    def _copy_agent_id(self):
+        self._copy_text(relay.agent_id(self.cfg), "Agent ID")
+
+    def _copy_pair_code(self):
+        code, _left = self.pairing.refresh_code()
+        self._copy_text(code, "Pairing code")
+
     def _pair_device(self):
         name = self.dev_name.get().strip()
         url = self.dev_url.get().strip()
         tok = self.dev_token.get().strip()
         aid = self.dev_agentid.get().strip()
-        if not tok or (not url and not aid):
+        code = self.dev_code.get().strip()
+        if aid and code:
+            self.pair_msg.config(text="Connecting with Agent ID…")
+        elif url and (code or tok):
+            self.pair_msg.config(text="Connecting on this network…")
+        elif aid and tok:
+            self.pair_msg.config(text="Connecting with Agent ID…")
+        else:
             self.pair_msg.config(
-                text="Token plus either Agent URL or Agent ID is required")
+                text="Enter the mining PC Agent ID and pairing code")
             return
-        self.pair_msg.config(text="Contacting agent…")
         def work():
             try:
-                if aid:
+                if aid and code:
+                    data, err = relay.relay_pair_code(self.cfg, aid, code)
+                    if err:
+                        raise RuntimeError(err)
+                    tok2 = (data or {}).get("token")
+                    if not tok2:
+                        raise RuntimeError("pair failed")
+                    info = data or {}
+                    self.ui_queue.put(("paired_ok", name or info.get("name"),
+                                       "", tok2, info, aid))
+                    return
+                if aid and tok:
                     entry = {"relay": True, "agent_id": aid, "token": tok}
                     info, err = relay.entry_info(self.cfg, entry)
                     if err:
                         raise RuntimeError(err)
                     self.ui_queue.put(("paired_ok", name, "", tok, info, aid))
-                else:
+                    return
+                if url and code and not tok:
+                    paired = _post_json(
+                        url.rstrip("/") + "/api/agent/pair-code",
+                        {"code": code}, timeout=12)
+                    tok2 = paired.get("token")
+                    if not tok2:
+                        raise RuntimeError(paired.get("error") or "pair failed")
+                    info = PairedAgentClient(url, tok2).info()
+                    self.ui_queue.put(("paired_ok", name, url, tok2, info, ""))
+                    return
+                if url and tok:
                     info = PairedAgentClient(url, tok).info()
                     self.ui_queue.put(("paired_ok", name, url, tok, info, ""))
+                    return
+                raise RuntimeError("Enter Agent ID and pairing code")
             except Exception as e:
                 self.ui_queue.put(("paired_fail", str(e)))
         threading.Thread(target=work, daemon=True).start()
+
+    def _beacon_payload(self):
+        try:
+            runtime = detect_local_runtime()
+        except Exception:
+            runtime = {}
+        return {
+            "agent_id": self.cfg.get("agent_id", ""),
+            "name": self.cfg.get("agent_name") or "ALPHA PC",
+            "port": self.agent_api.port,
+            "mode": self.cfg.get("mode"),
+            "node": bool(runtime.get("node")),
+            "miner": bool(runtime.get("miner")),
+            "lan_ip": lan_ip(),
+        }
+
+    def _refresh_connect_banner(self):
+        if not hasattr(self, "connect_status"):
+            return
+        code, left = self.pairing.refresh_code()
+        try:
+            self.runtime = detect_local_runtime()
+        except Exception:
+            pass
+        node = (self.runtime or {}).get("node") or {}
+        miner = (self.runtime or {}).get("miner") or {}
+        node_on = bool(node)
+        miner_on = bool(miner)
+        if node_on or miner_on:
+            self.connect_title.config(text="Connected to this PC")
+            lines = []
+            if node_on:
+                pid = node.get("pid") or "—"
+                lines.append(f"Local node attached  ·  already running  ·  pid {pid}")
+            else:
+                lines.append("Local node not found")
+            if miner_on:
+                pid = miner.get("pid") or "—"
+                lines.append(f"Miner attached  ·  already running  ·  pid {pid}")
+            else:
+                lines.append("Miner not found")
+            lines.append("Closing this agent leaves node and miner running.")
+            self.connect_status.config(text="\n".join(lines))
+            self.connect_hint.config(
+                text="On another PC, open Devices and enter this Agent ID "
+                     "with the pairing code. Same Wi-Fi PCs can also click Connect.")
+        else:
+            self.connect_title.config(text="No local node on this PC")
+            self.connect_status.config(
+                text="Start the node and miner first, then reopen the agent.\n"
+                     "This window is ready to connect to a mining PC.")
+            self.connect_hint.config(
+                text="Mining PC: keep the agent open. This PC: Devices → "
+                     "Connect, or enter Agent ID and pairing code.")
+        self.connect_pair.config(
+            text=f"Agent ID  {relay.agent_id(self.cfg)}\n"
+                 f"Pairing code  {code}   ·   {left}s\n"
+                 f"LAN  {lan_ip()}:{self.agent_api.port}")
+        self._refresh_qr(code)
+        self._refresh_my_device()
+
+    def _pair_qr_payload(self, code):
+        return json.dumps({
+            "alpha": "agent-pair",
+            "name": self.cfg.get("agent_name") or "ALPHA PC",
+            "url": f"http://{lan_ip()}:{self.agent_api.port}",
+            "code": str(code),
+            "id": relay.agent_id(self.cfg),
+        }, separators=(",", ":"))
+
+    def _refresh_qr(self, code):
+        if not hasattr(self, "qr_label"):
+            return
+        try:
+            import qrcode
+            from PIL import ImageTk
+            img = qrcode.make(self._pair_qr_payload(code)).resize((148, 148))
+            self._qr_photo = ImageTk.PhotoImage(img)
+            self.qr_label.config(image=self._qr_photo)
+        except Exception:
+            self.qr_label.config(text="QR unavailable", fg=DIM)
+
+    def _on_pair_request(self, nonce, from_name, from_ip):
+        self.ui_queue.put(("pair_request", nonce, from_name, from_ip))
+
+    def _ask_pair(self, nonce, from_name, from_ip):
+        allowed = messagebox.askyesno(
+            "Pair device",
+            f"{from_name} ({from_ip}) wants to monitor and control this PC.\n\n"
+            "Allow this connection?")
+        self.pairing.decide(nonce, allowed)
+
+    def _render_nearby(self, devices):
+        if not hasattr(self, "_nearby_box"):
+            return
+        for w in self._nearby_box.winfo_children():
+            w.destroy()
+        if not devices:
+            ttk.Label(self._nearby_box,
+                      text="No nearby agents yet. Open the updated agent on the mining PC.",
+                      style="Sub.TLabel").pack(anchor="w")
+            return
+        paired_ids = {a.get("agent_id") for a in paired_agents(self.cfg)}
+        paired_urls = {a.get("baseUrl") for a in paired_agents(self.cfg)}
+        for d in devices:
+            card = ttk.Frame(self._nearby_box, style="Panel2.TFrame", padding=10)
+            card.pack(fill="x", pady=4)
+            url = f"http://{d.get('ip')}:{d.get('port') or 8787}"
+            state = []
+            state.append("node on" if d.get("node") else "node off")
+            state.append("miner on" if d.get("miner") else "miner off")
+            ttk.Label(card, text=d.get("name") or d.get("agent_id"),
+                      style="Card.TLabel").pack(anchor="w")
+            ttk.Label(card, text=f"{url}  ·  " + " · ".join(state),
+                      style="Sub.TLabel").pack(anchor="w")
+            already = d.get("agent_id") in paired_ids or url in paired_urls
+            btn = ttk.Button(
+                card, text="Paired" if already else "Connect",
+                style="Start.TButton",
+                command=lambda dev=d: self._connect_nearby(dev))
+            btn.pack(anchor="w", pady=(6, 0))
+            if already:
+                btn.config(state="disabled")
+
+    def _connect_nearby(self, device):
+        url = f"http://{device.get('ip')}:{device.get('port') or 8787}"
+        name = device.get("name") or "Nearby PC"
+        self.pair_msg.config(text=f"Waiting for {name} to Allow…")
+        def work():
+            try:
+                paired = _post_json(
+                    url.rstrip("/") + "/api/agent/pair-request",
+                    {"name": self.cfg.get("agent_name") or "Hub PC"},
+                    timeout=70)
+                tok = paired.get("token")
+                if not tok:
+                    raise RuntimeError(paired.get("error") or "pair failed")
+                info = PairedAgentClient(url, tok).info()
+                self.ui_queue.put(("paired_ok", name, url, tok, info, ""))
+            except Exception as e:
+                self.ui_queue.put(("paired_fail", str(e)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _nearby_loop(self):
+        while True:
+            try:
+                self.ui_queue.put(("nearby", self.discovery.snapshot()))
+                self.runtime = self.backend.attach_local_if_running()
+                self.ui_queue.put(("banner", None))
+            except Exception:
+                pass
+            time.sleep(3)
 
     def _unpair(self, agent_id):
         remove_paired_agent(self.cfg, agent_id)
@@ -492,8 +857,8 @@ class AgentApp(tk.Tk):
                    command=lambda m=module: self._nav(f"log_{m}")
                    ).pack(side="right")
 
-        # metrics grid
-        self.m_metrics = {}
+        # metrics grid — keep every module page, do not wipe earlier pages
+        self.m_metrics = getattr(self, "m_metrics", {})
         mg = ttk.Frame(p, style="Panel.TFrame")
         mg.pack(fill="x", padx=18, pady=8)
         for i in range(4):
@@ -523,9 +888,8 @@ class AgentApp(tk.Tk):
         return {
             "node": [("Height", "height"), ("Supply", "supply"),
                      ("Difficulty", "difficulty"), ("Peers", "connections")],
-            "miner": [("Round Shares", "round_shares"),
-                      ("Miners", "miners"), ("Pending", "pending_alpha"),
-                      ("Vested", "vested_alpha")],
+            "miner": [("Hashrate", "hashrate"), ("CPU", "cpu"),
+                      ("Pending", "pending_alpha"), ("Shares", "round_shares")],
             "validator": [("Validators", "validators"),
                           ("Finalized", "finalized"),
                           ("Slashed", "slashed"), ("Enabled", "enabled")],
@@ -658,17 +1022,14 @@ class AgentApp(tk.Tk):
                    command=self._save_settings).grid(
             row=18, column=1, sticky="w", padx=10, pady=10)
 
-        ttk.Label(form, text="Mobile pairing (ALPHA app → Devices tab)",
+        ttk.Label(form, text="Connect another device",
                   style="Card.TLabel").grid(row=19, column=0, columnspan=2,
                                             sticky="w", padx=10, pady=(14, 4))
-        try:
-            host = __import__("socket").gethostbyname(
-                __import__("socket").gethostname())
-        except Exception:
-            host = "<this-pc-ip>"
-        pair_txt = (f"Agent API: http://{host}:{self.cfg.get('api_port', 8787)}\n"
-                    f"Token: {self.agent_api.token}\n"
-                    f"Agent ID (relay): {relay.agent_id(self.cfg)}")
+        host = lan_ip()
+        code, left = self.pairing.refresh_code()
+        pair_txt = (f"Agent ID: {relay.agent_id(self.cfg)}\n"
+                    f"Pairing code: {code}  ({left}s left)\n"
+                    f"Same Wi-Fi URL: http://{host}:{self.cfg.get('api_port', 8787)}")
         ttk.Label(form, text=pair_txt, style="Sub.TLabel",
                   font=MONO, justify="left").grid(
             row=20, column=0, columnspan=2, sticky="w", padx=10, pady=4)
@@ -705,6 +1066,7 @@ class AgentApp(tk.Tk):
     def _save_settings(self):
         try:
             self.cfg["mode"] = self.set_vars["mode"].get().strip() or "remote"
+            self.cfg["mode_locked"] = True
             self.cfg["api_base"] = self.set_vars["api_base"].get().strip()
             self.cfg["remote"]["ssh_host"] = self.set_vars["remote.ssh_host"].get().strip()
             self.cfg["remote"]["ssh_user"] = self.set_vars["remote.ssh_user"].get().strip()
@@ -784,6 +1146,7 @@ class AgentApp(tk.Tk):
     def _start_workers(self):
         threading.Thread(target=self._poll_loop, daemon=True).start()
         threading.Thread(target=self._paired_poll_loop, daemon=True).start()
+        threading.Thread(target=self._nearby_loop, daemon=True).start()
         threading.Thread(target=self._ui_pump, daemon=True).start()
 
     def _poll_loop(self):
@@ -795,6 +1158,10 @@ class AgentApp(tk.Tk):
             time.sleep(max(1.0, self.cfg.get("refresh_ms", 3000) / 1000.0))
 
     def _poll_cycle(self):
+        try:
+            self.runtime = self.backend.attach_local_if_running()
+        except Exception:
+            pass
         # statuses
         sts = {}
         for m in MODULES:
@@ -864,9 +1231,17 @@ class AgentApp(tk.Tk):
                              agent_id=aid or None)
             save_config(self.cfg)
             self.dev_name.set(""); self.dev_url.set(""); self.dev_token.set("")
-            self.dev_agentid.set("")
+            self.dev_agentid.set(""); self.dev_code.set("")
             self.pair_msg.config(text=f"Paired: {info.get('name','agent')}")
             self._render_paired()
+            self._render_nearby(self.discovery.snapshot())
+        elif kind == "nearby":
+            self._render_nearby(item[1])
+        elif kind == "banner":
+            self._refresh_connect_banner()
+        elif kind == "pair_request":
+            _, nonce, from_name, from_ip = item
+            self.after(0, lambda: self._ask_pair(nonce, from_name, from_ip))
         elif kind == "paired_fail":
             self.pair_msg.config(text="Pairing failed: " + item[1])
         elif kind == "alert":
@@ -885,6 +1260,8 @@ class AgentApp(tk.Tk):
             pass
         elif kind == "metrics":
             _, m, met = item
+            self._last_metrics = getattr(self, "_last_metrics", {})
+            self._last_metrics[m] = met or {}
             self._update_metrics(m, met)
         elif kind == "host":
             self._update_host(item[1])
@@ -999,6 +1376,10 @@ class AgentApp(tk.Tk):
                 txt = f"{raw:,.2f}"
             elif key == "enabled":
                 txt = "YES" if raw else "NO"
+            elif key == "cpu" and raw is not None:
+                txt = f"{raw:.0f}%"
+            elif key == "hashrate" and raw is not None:
+                txt = f"{raw/1000:,.1f} kH/s"
             elif key == "payout":
                 txt = str(raw)[:18] + "…" if raw else "—"
             else:
@@ -1089,6 +1470,10 @@ class AgentApp(tk.Tk):
                 pass
 
     def _on_close(self):
+        try:
+            self.discovery.stop()
+        except Exception:
+            pass
         try:
             self.agent_api.stop()
         except Exception:

@@ -25,10 +25,9 @@ if "%ADDR%"=="" (
 echo.
 echo This PC has %NUMBER_OF_PROCESSORS% logical processors.
 echo More threads mine faster and make the PC hotter.
-set /a HALF=%NUMBER_OF_PROCESSORS% / 2
-if %HALF% LSS 1 set HALF=1
-set /p THREADS=How many threads? Press Enter for %HALF%:
-if "%THREADS%"=="" set "THREADS=%HALF%"
+echo Press Enter to use every processor on this PC.
+set /p THREADS=How many threads? Press Enter for %NUMBER_OF_PROCESSORS%:
+if "%THREADS%"=="" set "THREADS=%NUMBER_OF_PROCESSORS%"
 set /a THREADS=%THREADS% 2>nul
 if %THREADS% LSS 1 set THREADS=1
 if %THREADS% GTR %NUMBER_OF_PROCESSORS% set THREADS=%NUMBER_OF_PROCESSORS%

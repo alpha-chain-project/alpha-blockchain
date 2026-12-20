@@ -178,7 +178,7 @@ def main():
     ap.add_argument("--address", default=None,
                     help="miner address for share credit")
     ap.add_argument("--threads", type=int, default=0,
-                    help="0 = ~75%% of cores")
+                    help="0 = every CPU core")
     ap.add_argument("--batch", type=int, default=20000,
                     help="nonces grinded per job check per thread")
     a = ap.parse_args()
@@ -188,7 +188,7 @@ def main():
     except (AttributeError, OSError):
         cores = os.cpu_count() or 1
     if a.threads <= 0:
-        a.threads = max(1, int(cores * 0.75))
+        a.threads = max(1, cores)
 
     try:
         with open(os.path.join(a.datadir, ".cookie")) as f:

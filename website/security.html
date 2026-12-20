@@ -77,7 +77,7 @@ post-quantum together.</p>
     <ul>
       <li><code>secp256k1 ECDSA ‖ ML-DSA-65</code> concatenated — both must verify</li>
       <li>ML-DSA = NIST FIPS 204 standard (Aug 2024), the algorithm the US government standardized for the post-quantum era</li>
-      <li>PQ spend type ships as witness program v1 — old nodes ignore it, new nodes enforce it (soft-upgrade safe)</li>
+      <li>Hybrid wallet spends use witness program v2. The website wallet and the Android app show this quantum address from the same 12 words. The previous BIP84 address stays spendable, and its coins can be moved to the quantum address.</li>
       <li>Algorithm IDs are versioned → future PQ schemes upgrade without breaking the chain</li>
     </ul></div>
   <div class="qcard"><h3 style="color:var(--accent)">⛏ PoW-v2 quantum margin (implemented)</h3>
@@ -97,6 +97,7 @@ post-quantum together.</p>
     <ul>
       <li><b>Node wallet:</b> Argon2id KDF + AES-256-CBC, with a SHA-256 tag on the master key so a wrong passphrase fails closed</li>
       <li><b>Browser wallet:</b> PBKDF2-SHA-256 (310k iterations) + AES-256-GCM passphrase envelope, per-wallet salt — upgraded from single-round SHA-256</li>
+      <li>The 12-word wallet derives BIP84, BIP86 Taproot, and a hybrid ML-DSA-65 key from the same seed</li>
       <li>PQ keypairs derived from seed, encrypted under the same master key</li>
       <li>Private keys never leave your device; no server ever sees a seed</li>
     </ul></div>

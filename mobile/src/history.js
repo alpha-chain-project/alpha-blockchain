@@ -18,7 +18,7 @@ export default function HistoryScreen({ key_ }) {
   const loadHistory = async () => {
     if (!key_) return;
     try {
-      const addr = key_.addr;
+      const addr = key_.hybrid || key_.addr;
       // Use address API to get history
       const data = await api.address(addr);
       const history = data.transactions || [];

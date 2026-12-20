@@ -20,17 +20,14 @@ monitoring and control.
         └───────────┘ └──────────┘ └─────────────┘
 ```
 
-- Each machine runs the agent in **local mode** — it controls that
-  machine's node / miner / validator / web processes and serves its
-  token-authenticated API on `:8787`.
-- Any agent's **Devices** tab (or the APK) pairs with the others by
-  URL + token and shows every machine's live status with per-module
-  Start / Stop.
-- **Anywhere pairing (relay)** — devices on different networks worldwide
-  pair by **Agent ID** instead of URL. Every agent makes an outbound
-  connection to the relay on the VPS (`agent/relay.py`, port 8788) — no
-  port forwarding, no VPN, no same-LAN requirement. Traffic is end-to-end
-  token-authenticated; the relay only routes opaque frames.
+- If a node or miner is already running, the agent detects it, switches
+  to **local mode**, and attaches. Closing the agent leaves those
+  processes running.
+- Same Wi-Fi: the mining PC appears under **Nearby**. Click **Connect**,
+  then **Allow** on the mining PC.
+- Another network: copy **Agent ID** and the **pairing code** from the
+  mining PC dashboard, then Connect on the other PC. No token copy-paste.
+- The Android app pairs with the same-Wi-Fi URL and pairing code.
 - **remote mode** remains for driving the production VPS systemd
   services over SSH when no agent is installed there.
 
@@ -70,14 +67,15 @@ VPS (`68.178.163.58`, user `alphabetin`, key `~/.ssh/id_ed25519`).
 
 ## Pair devices (PC, Mac, Android)
 
-1. On each machine run the agent — **Settings** shows
-   `Agent API: http://<machine-ip>:8787` and its token.
-2. On the hub agent → **Devices** tab → *Pair a device* → name, URL, token.
-3. Same URL + token works in the Android app → **Devices** tab.
+1. On the mining PC, start the node and miner, then open the agent.
+   It attaches automatically and shows Agent ID plus a pairing code.
+2. Same Wi-Fi: on the other PC open **Devices** and click **Connect**
+   next to the mining PC. Allow the request on the mining PC.
+3. Another network: on the other PC enter that Agent ID and pairing code.
+4. Android, same Wi-Fi: Devices → URL + pairing code.
 
-Machines must reach each other (same LAN/Wi-Fi, Tailscale/VPN, or
-port-forward 8787 — token auth protects the API). To control a machine's
-own modules, run the agent there in `local` mode (Settings → mode).
+The old downloaded agent does not include this flow. Use the rebuilt
+`agent/dist/ALPHA-Node-Agent.exe`.
 
 ## Security notes
 

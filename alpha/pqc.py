@@ -73,6 +73,28 @@ def pq_keygen(param: str = "65") -> tuple[bytes, bytes]:
     return m.keygen()
 
 
+def pq_keygen_from_seed(seed32: bytes, param: str = "65") -> tuple[bytes, bytes]:
+    """Deterministic ML-DSA keypair from a 32-byte seed.
+
+    The same seed must restore the same hybrid address from the 12 words.
+    Signatures stay compatible with pqcrypto / liboqs verification.
+    """
+    if len(seed32) != 32:
+        raise ValueError("ML-DSA seed must be 32 bytes")
+    if param != "65":
+        raise ValueError("seed keygen is defined for ML-DSA-65")
+    try:
+        from dilithium_py.ml_dsa import ML_DSA_65
+    except ImportError as e:
+        raise PQUnavailable(
+            "dilithium-py is required to restore a hybrid wallet from seed"
+        ) from e
+    pk, sk = ML_DSA_65.key_derive(seed32)
+    if len(pk) != ML_DSA_65_PK_LEN or len(sk) != ML_DSA_65_SK_LEN:
+        raise RuntimeError("unexpected ML-DSA-65 key size")
+    return pk, sk
+
+
 def pq_sign(sk: bytes, msg: bytes, param: str = "65",
             context: bytes = b"") -> bytes:
     """Sign msg (any bytes; we sha256d it first for a fixed 32B digest)."""

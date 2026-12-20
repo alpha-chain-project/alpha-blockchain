@@ -185,17 +185,26 @@ export function addrToSpk(address) {
   if (d.some((x) => x < 0)) throw new Error("bad address");
   const hrp = [..."alpha"].map((c) => c.charCodeAt(0));
   const hrpd = hrp.map((c) => c >> 5).concat(0, hrp.map((c) => c & 31));
-  if (b32pm(hrpd.concat(d)) !== 1) throw new Error("bad address checksum");
+  const chk = b32pm(hrpd.concat(d));
   const d5 = d.slice(0, -6);
-  if (d5[0] !== 0) throw new Error("only segwit v0 supported");
+  const ver = d5[0];
+  if (ver === 0) {
+    if (chk !== 1) throw new Error("bad address checksum");
+  } else if (chk !== 0x2bc830a3) throw new Error("bad address checksum");
   let acc = 0, bits = 0;
   const prog = [];
   for (const v of d5.slice(1)) {
     acc = (acc << 5) | v; bits += 5;
     if (bits >= 8) { bits -= 8; prog.push((acc >> bits) & 255); }
   }
-  if (prog.length !== 20) throw new Error("bad witness program");
-  return Uint8Array.from([0x00, 0x14, ...prog]);
+  if (ver === 0) {
+    if (prog.length !== 20) throw new Error("bad witness program");
+    return Uint8Array.from([0x00, 0x14, ...prog]);
+  }
+  if ((ver === 1 || ver === 2) && prog.length === 32) {
+    return Uint8Array.from([0x50 + ver, 0x20, ...prog]);
+  }
+  throw new Error("unsupported witness address");
 }
 
 export function walletFromMnemonic(phrase, passphrase) {

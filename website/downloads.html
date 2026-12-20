@@ -36,10 +36,11 @@
   <div class="step"><b>Node</b><span>Unzip. Double-click START-NODE-MAINNET. Leave the window open.</span></div>
   <div class="step"><b>Miner</b><span>Unzip. Double-click START-MINING. Paste your address, then type how many CPU threads.</span></div>
   <div class="step"><b>Validator</b><span>Unzip. Start the node. Then double-click VALIDATOR-SETUP and send 105 ALPHA to the address it shows.</span></div>
+  <div class="step"><b>Node Agent</b><span>Download the Windows app. Double-click it. If mining is already running, the agent connects by itself.</span></div>
 </div>
 <div class="grid g2">
   <div class="card"><h3>🖥 Node + Miner <span class="pill ok">double-click</span></h3>
-    <p>START-MINING.bat asks for your alpha1 address, then asks how many threads. Enter uses half your processors. More threads hash faster and heat the PC more. The node opens in a second window. Keep both open.</p>
+    <p>START-MINING.bat asks for your alpha1 address, then asks how many threads. Enter uses every processor. More threads hash faster and heat the PC more. Proof-of-work is CPU hashing. A graphics card is detected and reported, and it is not used for this hash. The node opens in a second window. Keep both open.</p>
     <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux</a>
@@ -80,19 +81,26 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
       <div class="step"><b>2</b><span>Allow the browser to install apps if Android asks, then open the file.</span></div>
       <div class="step"><b>3</b><span>Wallet → Create wallet, or paste the same 12 words as the website. Write the words down. Mining pays that alpha1 address.</span></div>
       <div class="step"><b>4</b><span>Mining → <b>Pool mining</b> is the big button at the top. Leave it selected, set threads, then Start 24-hour mining. A phone’s own block can take many days; pool shares are how the phone earns.</span></div>
+      <div class="step"><b>5</b><span>Devices → <b>Scan QR</b> and scan the QR on the agent dashboard. The phone then shows this PC’s node and miner.</span></div>
     </div>
     <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-primary btn-sm" href="/downloads/alpha-android-v1.2.0.apk">⬇ Alpha for Android v1.2.0</a>
-      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-android.apk">v1.1.6 (previous)</a>
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-android-v1.4.0.apk">⬇ Alpha for Android v1.4.0</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-android-v1.3.0.apk">v1.3.0 (previous)</a>
       <a class="btn btn-ghost btn-sm" href="mining.html#android-app">Full guide</a>
     </p></div>
   <div class="card"><span class="tag live">Desktop</span><h3>🖥 ALPHA Node Agent</h3>
-    <p>One professional window to run and monitor everything — <b>Full Node, Miner, Validator and Website</b> — each startable and stoppable on its own, with live status, real logs and system stats. Works against the live VPS services over SSH, or manages local processes on your own machine.</p>
-    <p style="font-size:13px;color:var(--ink-faint)">It also opens a pairing API so the Android app's <b>Devices</b> tab can watch and control the same modules from your phone. Validator keys always stay on the server.</p>
+    <p>One professional window to run and monitor everything — <b>Full Node, Miner, Validator and Website</b> — each startable and stoppable on its own, with live status, real logs and system stats. If a node or miner is already running, the agent attaches to it automatically and leaves it running when the window closes.</p>
+    <p style="font-size:13px;color:var(--ink-faint)">Same Wi-Fi: the mining PC appears under Devices and connects with one click. Another network: use the Agent ID and pairing code on the dashboard. The Android app's <b>Devices</b> tab can watch the same PC. Validator keys always stay on the server.</p>
     <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-agent-windows.exe">⬇ Windows app</a>
       <a class="btn btn-ghost btn-sm" href="https://github.com/alpha-chain-project/alpha-blockchain/tree/master/agent">macOS / Linux (source)</a>
     </p>
+    <div class="steps" style="margin-top:10px">
+      <div class="step"><b>1</b><span>On the mining PC, keep the node and miner windows open.</span></div>
+      <div class="step"><b>2</b><span>Download the Windows app below and double-click it. No install.</span></div>
+      <div class="step"><b>3</b><span>Devices shows My Device with this PC name. If the node is already running, it connects automatically.</span></div>
+      <div class="step"><b>4</b><span>On another PC, click Connect or use the Agent ID and pairing code. On the phone, open Devices and tap Scan QR.</span></div>
+    </div>
     <p style="font-size:12.5px;color:var(--ink-faint);margin-top:8px">Windows: download and double-click — no install. macOS/Linux: <code>cd agent && pip install -r requirements.txt && python alpha_agent.py</code></p></div>
   <div class="card"><h3>⛏ Mining from source</h3>
     <p>The same miners as the zip, if you already run Python. Each one asks for threads with <code>--threads N</code>. <code>0</code> means about 75% of the CPU.</p>

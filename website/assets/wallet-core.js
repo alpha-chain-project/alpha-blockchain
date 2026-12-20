@@ -169,20 +169,27 @@ function b32enc(h,d){return h+"1"+[...d,...b32chk(h,d)].map(x=>B32[x]).join("");
 function c8to5(d){let a=0,b=0,o=[];for(const v of d){a=(a<<8)|v;b+=8;
   while(b>=5){b-=5;o.push((a>>b)&31);}}if(b)o.push((a<<(5-b))&31);return o;}
 function segwitAddr(pub){return b32enc("alpha",[0,...c8to5(hash160(pub))]);}
-function bech32ToSpk(a){   // alpha1… v0/20B → witness_v0_keyhash spk
+function bech32ToSpk(a){   // alpha1 v0/v1/v2 → witness script
   const s=a.toLowerCase(),pos=s.lastIndexOf("1");
   if(pos<1)throw new Error("bad bech32 address");
   const hrp=s.slice(0,pos);
   const d=[...s.slice(pos+1)].map(c=>B32.indexOf(c));
   if(d.some(x=>x<0))throw new Error("bad bech32 character");
-  if(b32pm(b32hrp(hrp).concat(d))!==1)throw new Error("bad bech32 checksum");
+  const chk=b32pm(b32hrp(hrp).concat(d));
   const d5=d.slice(0,-6);
-  if(d5[0]!==0)throw new Error("only segwit v0 supported");
+  const ver=d5[0];
+  if(ver===0){if(chk!==1)throw new Error("bad bech32 checksum");}
+  else if(chk!==0x2bc830a3)throw new Error("bad bech32m checksum");
   let acc=0,bits=0,prog=[];
   for(const v of d5.slice(1)){acc=(acc<<5)|v;bits+=5;
     if(bits>=8){bits-=8;prog.push((acc>>bits)&255);}}
-  if(prog.length!==20)throw new Error("bad witness program");
-  return Uint8Array.from([0x00,0x14,...prog]);
+  if(ver===0){
+    if(prog.length!==20)throw new Error("bad witness program");
+    return Uint8Array.from([0x00,0x14,...prog]);
+  }
+  if((ver===1||ver===2)&&prog.length===32)
+    return Uint8Array.from([0x50+ver,0x20,...prog]);
+  throw new Error("unsupported witness address");
 }
 function anyAddrToSpk(a){
   if(a.startsWith("alpha1"))return bech32ToSpk(a);
@@ -528,6 +535,7 @@ async function useHD(){
   drawQR(ADDR2);refresh();checkMintParams();pokeIdle();updSecBadge();
   const sb=document.getElementById("seedbtn");if(sb)sb.style.display="";
   const secb=document.getElementById("securebtn");if(secb)secb.style.display=(HD&&!HD.pass)?"":"none";
+  if(window.alphaShowUpgrade)window.alphaShowUpgrade();
 }
 async function loadKey(){
   const enc=localStorage.getItem("alpha_wif_enc");
@@ -1197,6 +1205,9 @@ async function delegateStake(){
     setTimeout(refresh,3000);
   }catch(e){st.innerHTML='<span style="color:#ff7b72">'+(e.stack||e.message).replace(/\n/g,"<br>")+"</span>";}
 }
+Object.assign(window,{sha256,sha256d,privToPub,b2n,n2b,b2hex,hexToB,bip32Master,ckd,drawQR,hdSend,anyAddrToSpk,varint,push,B32,b32pm,refresh,send,copyAddr});
+Object.defineProperty(window,"HD",{configurable:true,get(){return HD;},set(v){HD=v;}});
+Object.defineProperty(window,"ADDR2",{configurable:true,get(){return ADDR2;},set(v){ADDR2=v;}});
 /* restore on load */
 (async()=>{
   try{const h=await hdLoad();if(h){HD=h;HD.cur=h.cur||await deriveAddr(hexToB(h.seed),h.index);await useHD();return;}}catch(e){}

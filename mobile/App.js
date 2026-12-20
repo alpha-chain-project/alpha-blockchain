@@ -10,11 +10,13 @@ import QRCode from "react-native-qrcode-svg";
 import { api } from "./src/api";
 import { saveSeed, loadSeed, clearSeed } from "./src/store";
 import { buildSegwitSend } from "./src/alphacrypto";
-import { newMnemonic, walletFromMnemonic, addrToSpk } from "./src/hd";
+import { newMnemonic, addrToSpk } from "./src/hd";
+import { hybridFromMnemonic, buildHybridSend } from "./src/pqwallet";
 import {
   subscribe, loadSession, loadThreads, setThreads, loadPool, setPool, startMining, stopMining, formatLeft, rateText,
 } from "./src/mineService";
-import { loadAgents, addAgent, removeAgent, agentApi } from "./src/devices";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { loadAgents, addAgent, removeAgent, agentApi, pairWithCode, parsePairPayload } from "./src/devices";
 import { subscribeToTopics } from "./src/notifications";
 import { authenticate, requestBiometric } from "./src/biometric";
 import PortfolioScreen from "./src/portfolio";
@@ -33,7 +35,7 @@ export default function App() {
   useEffect(() => {
     loadSeed().then((saved) => {
       if (saved) {
-        try { setKey(walletFromMnemonic(saved.mnemonic, saved.pass)); } catch (e) {}
+        try { setKey(hybridFromMnemonic(saved.mnemonic, saved.pass)); } catch (e) {}
       }
       setReady(true);
     });
@@ -56,7 +58,7 @@ export default function App() {
 
   const create = async () => {
     const phrase = newMnemonic();
-    const k = walletFromMnemonic(phrase, "");
+    const k = hybridFromMnemonic(phrase, "");
     await saveSeed(k.mnemonic, "");
     setKey(k);
     setFreshWords(k.mnemonic);
@@ -143,16 +145,21 @@ function WalletScreen({ key_, setKey, onCreate, biometricEnabled }) {
   const refresh = async () => {
     if (!key_) return;
     try {
-      const b = await api.balances(key_.addr);
-      const row = b[key_.addr] || b[key_.addr.toLowerCase()] || {};
-      setBal(Number(row.balance || 0));
+      const addrs = [key_.addr, key_.hybrid].filter(Boolean).join(",");
+      const b = await api.balances(addrs);
+      let sum = 0;
+      for (const ad of [key_.addr, key_.hybrid]) {
+        const row = (ad && (b[ad] || b[ad.toLowerCase()])) || {};
+        sum += Number(row.balance || 0);
+      }
+      setBal(sum);
     } catch (e) { setBal(null); }
   };
   useEffect(() => { refresh(); }, [key_]);
 
   const importSeed = async () => {
     try {
-      const k = walletFromMnemonic(wordsIn, passIn);
+      const k = hybridFromMnemonic(wordsIn, passIn);
       await saveSeed(k.mnemonic, passIn.trim());
       setKey(k);
       setWordsIn("");
@@ -162,7 +169,7 @@ function WalletScreen({ key_, setKey, onCreate, biometricEnabled }) {
   };
 
   const copyAddr = async () => {
-    await Clipboard.setStringAsync(key_.addr);
+    await Clipboard.setStringAsync(key_.hybrid || key_.addr);
     setStatus("Address copied");
   };
 
@@ -177,6 +184,24 @@ function WalletScreen({ key_, setKey, onCreate, biometricEnabled }) {
     return true;
   };
 
+  const moveOld = async () => {
+    if (!(await requireAuth())) return;
+    setStatus("Moving coins from the previous address…");
+    try {
+      const b = await api.balances(key_.addr);
+      const row = b[key_.addr] || {};
+      const fee = 1000;
+      const sats = Math.round(Number(row.balance || 0) * 1e8) - fee;
+      if (sats <= 0) throw new Error("No coins on the previous address");
+      const u = await api.utxos(key_.addr);
+      const raw = buildSegwitSend(u.utxos || [], key_, addrToSpk(key_.hybrid), sats, u.height || 0, fee);
+      const r = await api.broadcast(raw);
+      if (r.error) throw new Error(typeof r.error === "string" ? r.error : "move failed");
+      setStatus("Moved to the quantum address");
+      setTimeout(refresh, 4000);
+    } catch (e) { setStatus(e.message); }
+  };
+
   const send = async () => {
     if (!(await requireAuth())) return;
 
@@ -186,7 +211,14 @@ function WalletScreen({ key_, setKey, onCreate, biometricEnabled }) {
       if (!sats || sats <= 0) throw new Error("Enter an amount");
       const dest = addrToSpk(to.trim());
       const u = await api.utxos(key_.addr);
-      const raw = buildSegwitSend(u.utxos || [], key_, dest, sats, u.height || 0);
+      let raw;
+      try {
+        raw = buildSegwitSend(u.utxos || [], key_, dest, sats, u.height || 0);
+      } catch (e) {
+        if (!key_.hybrid) throw e;
+        const q = await api.utxos(key_.hybrid);
+        raw = buildHybridSend(q.utxos || [], key_, dest, sats, q.height || 0, 8000);
+      }
       const r = await api.broadcast(raw);
       if (r.error) throw new Error(typeof r.error === "string" ? r.error : (r.error.message || "send failed"));
       setStatus("Sent");
@@ -253,12 +285,16 @@ function WalletScreen({ key_, setKey, onCreate, biometricEnabled }) {
       </View>
       <View style={s.card}>
         <Text style={s.h}>Receive</Text>
-        <Text style={s.addr} selectable>{key_.addr}</Text>
+        <Text style={s.fine}>Quantum address</Text>
+        <Text style={s.addr} selectable>{key_.hybrid || key_.addr}</Text>
         <View style={s.qrWrap}>
-          <QRCode value={key_.addr} size={168} backgroundColor="#ffffff" color="#07090f" />
+          <QRCode value={key_.hybrid || key_.addr} size={168} backgroundColor="#ffffff" color="#07090f" />
         </View>
-        <Btn label="Copy address" onPress={copyAddr} />
-        <Btn label="Share address" ghost onPress={() => Share.share({ message: key_.addr })} />
+        <Text style={s.fine}>Previous address, still spendable</Text>
+        <Text style={s.addr} selectable>{key_.addr}</Text>
+        <Btn label="Copy quantum address" onPress={copyAddr} />
+        <Btn label="Share address" ghost onPress={() => Share.share({ message: key_.hybrid || key_.addr })} />
+        <Btn label="Move previous coins here" ghost onPress={moveOld} />
         {!!status && <Text style={s.status}>{status}</Text>}
       </View>
       <View style={s.card}>
@@ -302,7 +338,11 @@ function DevicesScreen() {
   const [nameIn, setNameIn] = useState("");
   const [urlIn, setUrlIn] = useState("");
   const [tokenIn, setTokenIn] = useState("");
+  const [codeIn, setCodeIn] = useState("");
   const [msg, setMsg] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const scanLock = React.useRef(false);
 
   const refresh = async () => {
     const list = await loadAgents();
@@ -321,15 +361,50 @@ function DevicesScreen() {
     return () => clearInterval(id);
   }, []);
 
-  const pair = async () => {
+  const pair = async (forced) => {
     setMsg("Checking agent…");
     try {
-      const probe = { baseUrl: urlIn.trim().replace(/\/+$/, ""), token: tokenIn.trim() };
+      const baseUrl = ((forced && forced.url) || urlIn).trim().replace(/\/+$/, "");
+      const code = ((forced && forced.code) || codeIn).trim();
+      const label = ((forced && forced.name) || nameIn).trim();
+      let token = tokenIn.trim();
+      if (!token && code) {
+        const paired = await pairWithCode(baseUrl, code);
+        token = paired.token;
+      }
+      const probe = { baseUrl, token };
       await agentApi.info(probe);
-      await addAgent(nameIn.trim(), probe.baseUrl, probe.token);
-      setNameIn(""); setUrlIn(""); setTokenIn(""); setShowAdd(false); setMsg("");
+      await addAgent(label, probe.baseUrl, probe.token);
+      setNameIn(""); setUrlIn(""); setTokenIn(""); setCodeIn(""); setShowAdd(false); setScanning(false); setMsg("");
       refresh();
     } catch (e) { setMsg("Could not reach agent: " + e.message); }
+  };
+
+  const startScan = async () => {
+    const current = permission && permission.granted ? permission : await requestPermission();
+    if (!current || !current.granted) {
+      setMsg("Camera permission is needed to scan the agent QR.");
+      return;
+    }
+    scanLock.current = false;
+    setScanning(true);
+    setShowAdd(true);
+  };
+
+  const onScan = async ({ data }) => {
+    if (scanLock.current) return;
+    scanLock.current = true;
+    try {
+      const parsed = parsePairPayload(data);
+      setNameIn(parsed.name || "");
+      setUrlIn(parsed.url);
+      setCodeIn(parsed.code);
+      setScanning(false);
+      await pair(parsed);
+    } catch (e) {
+      scanLock.current = false;
+      setMsg(e.message);
+    }
   };
 
   const ctl = async (agent, module, action) => {
@@ -353,17 +428,30 @@ function DevicesScreen() {
         <Text style={s.kicker}>DEVICE TRACKER</Text>
         <Text style={s.h1}>Your agents</Text>
         <Text style={s.dim}>Pair a PC or Mac running the ALPHA Node Agent to see live node, miner and validator status — and start or stop each one.</Text>
-        <Btn label={showAdd ? "Close" : "Pair a device"} ghost={!showAdd} onPress={() => setShowAdd((v) => !v)} />
+        <Btn label={showAdd ? "Close" : "Pair a device"} ghost={!showAdd} onPress={() => { setShowAdd((v) => !v); setScanning(false); }} />
+        <Btn label={scanning ? "Stop scan" : "Scan QR"} ghost={!scanning} onPress={() => scanning ? setScanning(false) : startScan()} />
+        {scanning && (
+          <View style={{ height: 260, marginTop: 12, borderRadius: 12, overflow: "hidden" }}>
+            <CameraView
+              style={{ flex: 1 }}
+              facing="back"
+              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+              onBarcodeScanned={onScan}
+            />
+          </View>
+        )}
         {showAdd && (
           <View>
             <TextInput style={s.in} placeholder="Name (e.g. Home PC)" placeholderTextColor="#5a6478"
               value={nameIn} onChangeText={setNameIn} autoCapitalize="none" />
             <TextInput style={s.in} placeholder="Agent URL (http://192.168.1.5:8787)" placeholderTextColor="#5a6478"
               value={urlIn} onChangeText={setUrlIn} autoCapitalize="none" autoCorrect={false} />
-            <TextInput style={s.in} placeholder="Pairing token" placeholderTextColor="#5a6478"
+            <TextInput style={s.in} placeholder="Pairing code from the PC dashboard" placeholderTextColor="#5a6478"
+              value={codeIn} onChangeText={setCodeIn} autoCapitalize="none" autoCorrect={false} keyboardType="number-pad" />
+            <TextInput style={s.in} placeholder="Legacy token (optional)" placeholderTextColor="#5a6478"
               value={tokenIn} onChangeText={setTokenIn} autoCapitalize="none" autoCorrect={false} secureTextEntry />
-            <Text style={s.fine}>Find these in the agent app → Settings → Mobile pairing.</Text>
-            <Btn label="Pair" onPress={pair} />
+            <Text style={s.fine}>Scan the QR on the agent dashboard, or type the URL and 6-digit pairing code.</Text>
+            <Btn label="Pair" onPress={() => pair()} />
           </View>
         )}
         {!!msg && <Text style={s.status}>{msg}</Text>}
@@ -371,7 +459,7 @@ function DevicesScreen() {
       {agents.length === 0 && (
         <View style={s.card}>
           <Text style={s.h}>No devices paired</Text>
-          <Text style={s.dim}>Install the ALPHA Node Agent on your PC or Mac, then pair it here with the URL and token from its Settings tab.</Text>
+          <Text style={s.dim}>Install the ALPHA Node Agent on the mining PC. Scan the QR on its dashboard, or pair with the URL and pairing code.</Text>
         </View>
       )}
       {agents.map((a) => {
@@ -402,10 +490,12 @@ function DevicesScreen() {
                       <View style={[s.devDot, { backgroundColor: on ? "#34e0a1" : "#5a6478" }]} />
                       <Text style={s.devName}>{MODULE_LABELS[m]}</Text>
                       <Text style={s.devMeta} numberOfLines={1}>
-                        {m === "node" && met ? `h${met.height} · ${met.connections}p` : ""}
-                        {m === "miner" && met ? `${(met.pending_alpha || 0).toFixed(1)} pend` : ""}
-                        {m === "validator" && met ? `${met.validators ?? "?"} val` : ""}
-                        {m === "web" && met ? `http ${met.http_status}` : ""}
+                        {on ? "running" : "stopped"}
+                        {m === "node" && met && met.height != null ? ` · h${met.height} · ${met.connections ?? 0}p` : ""}
+                        {m === "miner" && met && met.cpu != null ? ` · ${Number(met.cpu).toFixed(0)}% cpu` : ""}
+                        {m === "miner" && met && met.pending_alpha != null ? ` · ${Number(met.pending_alpha).toFixed(1)} pend` : ""}
+                        {m === "validator" && met && met.validators != null ? ` · ${met.validators} val` : ""}
+                        {m === "web" && met && met.http_status ? ` · http ${met.http_status}` : ""}
                       </Text>
                       <TouchableOpacity
                         style={[s.devBtn, on && s.devBtnStop]}

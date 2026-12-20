@@ -235,6 +235,9 @@ class Wallet:
                  "crypted": bytes.fromhex(e["crypted"]),
                  "secp": bytes.fromhex(e["secp"]) if e.get("secp") else None}
                 for e in data.get("pqkeys", [])]
+            if data.get("hd_seed_crypted"):
+                self._hd_seed_crypted = bytes.fromhex(data["hd_seed_crypted"])
+            self.hd_mnemonic = None
             return
         if data.get("hd_seed"):
             self.hd_seed = bytes.fromhex(data["hd_seed"])
@@ -249,6 +252,8 @@ class Wallet:
             if e.get("secp"):
                 rec["secp"] = bytes.fromhex(e["secp"])
             self.pq_keys.append(rec)
+        if self.hd_seed:
+            self.ensure_upgrade_keys()
 
     def save(self) -> None:
         if not self.path:
@@ -270,6 +275,8 @@ class Wallet:
                      "crypted": e["crypted"].hex(),
                      **({"secp": e["secp"].hex()} if e.get("secp") else {})}
                     for e in self.encrypted_pq]
+            if getattr(self, "_hd_seed_crypted", None):
+                data["hd_seed_crypted"] = self._hd_seed_crypted.hex()
         else:
             data = {"keys": [wif_encode(k.priv, self.params, k.compressed)
                              for k in self.keys]}
@@ -329,6 +336,10 @@ class Wallet:
                 "pubkey": r["pubkey"],
                 "crypted": aes.cbc_encrypt(r["sk"], master, ivk),
                 "secp": r.get("secp")})
+        if self.hd_seed:
+            self._hd_seed_crypted = aes.cbc_encrypt(
+                self.hd_seed, master, _iv_for(b"ALPHA-HD-SEED"))
+            self.hd_seed = None
         self._master = master
         self._unlocked = self.keys
         self.encrypted_keys = enc_keys
@@ -373,6 +384,11 @@ class Wallet:
         self._unlocked = keys
         self._unlocked_pq = pq
         self._unlock_until = _t.time() + timeout
+        if getattr(self, "_hd_seed_crypted", None):
+            self.hd_seed = aes.cbc_decrypt(
+                self._hd_seed_crypted, master, _iv_for(b"ALPHA-HD-SEED"))
+            self.ensure_upgrade_keys()
+            self.save()
 
     def lock(self) -> None:
         """walletlock: purge decrypted keys from memory."""
@@ -380,6 +396,8 @@ class Wallet:
         self._unlocked = []
         self._unlocked_pq = []
         self._unlock_until = 0
+        if self.encrypted:
+            self.hd_seed = None
 
     def change_passphrase(self, old: str, new: str) -> None:
         """walletpassphrasechange: re-encrypt the master key."""
@@ -427,8 +445,55 @@ class Wallet:
         self.hd_seed = seed
         self.hd_mnemonic = normalized
         self.hd_index = 0
+        self.ensure_upgrade_keys()
         self.save()
         return bip32.HDKey.from_seed(seed)
+
+    def ensure_upgrade_keys(self):
+        """Keep the old BIP84 key and add BIP86 + hybrid ML-DSA keys.
+
+        Old addresses stay spendable. The hybrid key is derived from the
+        same seed, so the 12 words restore it.
+        """
+        from . import bip32, pqc
+        if not self.hd_seed:
+            return None
+        root = bip32.HDKey.from_seed(self.hd_seed)
+        added = []
+        held = self._unlocked if self.encrypted else self.keys
+        if self.encrypted and self.is_locked():
+            return None
+        for path in ("m/84'/0'/0'/0/0", "m/86'/0'/0'/0/0"):
+            node = root.derive(path)
+            if not any(k.priv == node.priv for k in held):
+                wk = WalletKey(node.priv, True)
+                if self.encrypted:
+                    from . import aes
+                    self.encrypted_keys.append({
+                        "pubkey": wk.pubkey,
+                        "crypted": aes.cbc_encrypt(
+                            wk.priv.to_bytes(32, "big"), self._master,
+                            _iv_for(wk.pubkey))})
+                    self._unlocked.append(wk)
+                else:
+                    self.keys.append(wk)
+                added.append(path)
+        pq_seed = hashlib.sha256(b"ALPHA-MLDSA-65-v1" + self.hd_seed).digest()
+        pqpk, pqsk = pqc.pq_keygen_from_seed(pq_seed)
+        hybrid_priv = root.derive("m/86'/0'/0'/0/0").priv
+        hybrid_pub = WalletKey(hybrid_priv, True).pubkey
+        existing = [r for r in self._active_pq() if r.get("pubkey") == pqpk]
+        if not existing:
+            self._store_pq({"pubkey": pqpk, "sk": pqsk, "secp": hybrid_pub})
+        return {
+            "bip84": WalletKey(root.derive("m/84'/0'/0'/0/0").priv, True).address(
+                ADDRTYPE_BECH32, self.params),
+            "bip86": WalletKey(hybrid_priv, True).address(
+                ADDRTYPE_TAPROOT, self.params),
+            "hybrid": script.extract_destination(
+                script.script_p2pq(pqpk, secp_pubkey=hybrid_pub), self.params),
+            "added": added,
+        }
 
     def mnemonic(self) -> str | None:
         """The wallet's BIP39 recovery phrase, or None if not mnemonic-backed."""
@@ -497,6 +562,16 @@ class Wallet:
 
     def new_address(self, addrtype: str = ADDRTYPE_BECH32) -> str:
         """Generate a fresh key and return its address (like getnewaddress)."""
+        if addrtype in ("hybrid", "pq", "quantum"):
+            info = self.ensure_upgrade_keys()
+            if not info:
+                addr, _spk = self.new_pq_address()
+                return addr
+            return info["hybrid"]
+        if addrtype in ("taproot", "bip86", ADDRTYPE_TAPROOT):
+            info = self.ensure_upgrade_keys()
+            if info:
+                return info["bip86"]
         return self.new_key().address(addrtype, self.params)
 
     def _watched_scripts(self):
@@ -516,6 +591,16 @@ class Wallet:
             for k in self.keys:
                 for spk in k.scripts():
                     out[spk] = k
+        if self.encrypted and self.is_locked():
+            for rec in self.encrypted_pq:
+                spk = script.script_p2pq(
+                    rec["pubkey"], secp_pubkey=rec.get("secp"))
+                out[spk] = None
+        else:
+            for rec in self._active_pq():
+                spk = script.script_p2pq(
+                    rec["pubkey"], secp_pubkey=rec.get("secp"))
+                out[spk] = rec
         return out
 
     def addresses(self):
@@ -537,6 +622,10 @@ class Wallet:
                     + hash160(redeem)))
                 out.append(encode_segwit_address(
                     self.params.bech32_hrp, 0, h))
+        for rec in (self.encrypted_pq if self.encrypted else self.pq_keys):
+            out.append(script.extract_destination(
+                script.script_p2pq(rec["pubkey"], secp_pubkey=rec.get("secp")),
+                self.params))
         return out
 
     # -- post-quantum (ML-DSA) keys ---------------------------------------------
@@ -662,6 +751,16 @@ class Wallet:
         return self._watched_scripts().get(spk)
 
     # -- balance / utxos ------------------------------------------------------
+    @staticmethod
+    def _input_weight(u) -> int:
+        script_pubkey = u["script"]
+        if script_pubkey[:1] == b"\x52":
+            return 1600 * 4
+        key = u.get("key")
+        if key is not None and not isinstance(key, dict) and script_pubkey == key.script_p2pkh:
+            return 148 * 4
+        return 68 * 4
+
     def list_unspent(self, chain, min_conf: int = 0) -> list:
         """All UTXOs owned by this wallet on the active chain."""
         tip_height = chain.height
@@ -730,16 +829,14 @@ class Wallet:
         # rough size: overhead + ~148/in legacy or ~68/in segwit + ~34/out
         est_weight = 40 + len(parsed) * 34 * 4
         for u in selected:
-            est_weight += (68 if u["script"] != u["key"].script_p2pkh
-                           else 148) * 4
+            est_weight += self._input_weight(u)
         for u in candidates:
             est_fee = (est_weight + 3) // 4 * fee_rate
             if in_sum >= total_out + est_fee:
                 break
             selected.append(u)
             in_sum += u["value"]
-            est_weight += (68 if u["script"] != u["key"].script_p2pkh
-                           else 148) * 4
+            est_weight += self._input_weight(u)
         est_fee = (est_weight + 3) // 4 * fee_rate
         if in_sum < total_out + est_fee:
             raise ValueError("insufficient funds")
@@ -784,8 +881,27 @@ class Wallet:
         """Sign all inputs of `tx` with the matching wallet keys."""
         all_prevouts = {"amounts": list(values), "spks": list(prev_scripts)}
         for i in range(len(tx.vin)):
-            self.sign_input(tx, i, prev_scripts[i], values[i], keys[i],
-                            all_prevouts)
+            key = keys[i]
+            if isinstance(key, dict):
+                tx.vin[i].witness = self._sign_pq_record(
+                    key, tx, i, all_prevouts)
+                tx.vin[i].script_sig = b""
+            else:
+                self.sign_input(tx, i, prev_scripts[i], values[i], key,
+                                all_prevouts)
+
+    def _sign_pq_record(self, rec, tx, n_in, prevouts):
+        from . import pqc
+        sigh = tx.signature_hash_v1(
+            n_in, prevouts["amounts"], prevouts["spks"], SIGHASH_ALL)
+        if rec.get("secp"):
+            wk = self._key_by_pubkey(rec["secp"])
+            if wk is None:
+                raise WalletLocked("hybrid PQ key needs its secp256k1 "
+                                   "key unlocked in this wallet")
+            return [pqc.hybrid_sign(wk.priv, rec["sk"], sigh),
+                    rec["secp"] + rec["pubkey"]]
+        return [pqc.pq_sign(rec["sk"], sigh), rec["pubkey"]]
 
     @staticmethod
     def sign_input(tx: Transaction, i: int, spk: bytes, value: int,

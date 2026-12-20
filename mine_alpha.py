@@ -107,6 +107,15 @@ def miner_thread(tid, args, addr, cookie, stop_evt, print_lock, stats):
                      timeout=args.timeout)
             dt = time.time() - t0
             with print_lock:
+                stats["hashes"] = stats.get("hashes", 0) + args.maxtries
+                stats["t0"] = stats.get("t0") or t0
+                rate = stats["hashes"] / max(1.0, time.time() - stats["t0"])
+                try:
+                    with open(os.path.join(args.datadir, "miner-status.json"), "w") as sf:
+                        json.dump({"hashrate": rate, "threads": args.threads,
+                                   "updated": time.time()}, sf)
+                except OSError:
+                    pass
                 stats["blocks"] += 1
                 h = rpc_call(args.rpchost, args.rpcport, "getblockcount",
                              [], cookie, timeout=args.timeout)
@@ -119,6 +128,16 @@ def miner_thread(tid, args, addr, cookie, stop_evt, print_lock, stats):
                 # clear message so users know what to fix
                 msg = friendly_error(e, args.rpchost, args.rpcport)
                 print(f"[{time.strftime('%H:%M:%S')}] thread-{tid}: {msg}")
+                if "failed to find PoW" in msg or "maxtries" in msg.lower():
+                    stats["hashes"] = stats.get("hashes", 0) + args.maxtries
+                    stats["t0"] = stats.get("t0") or time.time()
+                    rate = stats["hashes"] / max(1.0, time.time() - stats["t0"])
+                    try:
+                        with open(os.path.join(args.datadir, "miner-status.json"), "w") as sf:
+                            json.dump({"hashrate": rate, "threads": args.threads,
+                                       "updated": time.time()}, sf)
+                    except OSError:
+                        pass
                 if isinstance(e, urllib.error.URLError) and "refused" \
                         in str(getattr(e, "reason", "")):
                     # node is down — wait longer before hammering it
@@ -134,7 +153,7 @@ def main():
     ap.add_argument("--address", default=None,
                     help="payout address (default: node wallet)")
     ap.add_argument("--threads", type=int, default=0,
-                    help="0 = auto: use ALL CPU cores (recommended)")
+                    help="0 = auto: use every CPU core (recommended)")
     ap.add_argument("--maxtries", type=int, default=5_000_000,
                     help="nonce tries per template before refresh "
                          "(lower = shorter RPC calls, fewer timeouts)")
@@ -147,9 +166,7 @@ def main():
 
     cores, gpu = detect_hardware()
     if a.threads <= 0:
-        # auto: ~75% of cores — leaves headroom for OS/node/other apps
-        # so the machine stays stable (no overload/thermal throttle)
-        a.threads = max(1, int(cores * 0.75))
+        a.threads = max(1, cores)
     print(f"hardware: {cores} CPU core(s) -> mining with {a.threads} "
           f"thread(s)"
           + (f", GPU: {gpu}" if gpu else ", no GPU detected"))

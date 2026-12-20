@@ -166,7 +166,8 @@
       <div class="addrbox" id="myaddr"></div>
       <div id="secstate" style="margin:6px 0"></div>
       <div id="qrc"></div>
-      <div style="font-size:11.5px;color:var(--dim);margin:0 0 10px">One address for ALPHA and all tokens — receive anything here.</div>
+      <div style="font-size:11.5px;color:var(--dim);margin:0 0 10px">Receive on the quantum address. Coins on the previous address can be moved with the button below.</div>
+      <button class="btn btn-ghost" onclick="alphaMoveOld()" style="width:100%;margin-bottom:8px">Move previous coins to the quantum address</button>
       <div class="wrow">
         <button class="btn btn-ghost" onclick="copyAddr()">⧉ Copy address</button>
         <button class="btn btn-ghost" onclick="showWif()">🔑 Show WIF</button>
@@ -228,8 +229,10 @@
 </div>
 <script src="assets/site.js?v=8"></script>
 <script src="assets/bip39.js"></script>
-<script src="assets/wallet-core.js?v=2"></script>
+<script src="assets/wallet-core.js?v=3"></script>
 <script src="assets/wallet-scan.js"></script>
+<script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
+<script type="module" src="assets/wallet-upgrade.js?v=1"></script>
 <script>nav('wallet');footer();
 if(!crypto||!crypto.subtle)document.getElementById('insecurewarn').classList.remove('hidden');
 fetch('/api/stats').then(r=>r.json()).then(s=>{

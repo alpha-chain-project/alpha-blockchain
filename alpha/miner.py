@@ -126,6 +126,32 @@ def create_block_template(chain: Blockchain, mempool: Mempool | None,
     return block
 
 
+_HASH_LOCK = __import__("threading").Lock()
+_HASH_EVENTS = []  # (timestamp, hashes) recent mining work
+
+
+def note_hashes(count: int) -> None:
+    if count <= 0:
+        return
+    now = __import__("time").time()
+    with _HASH_LOCK:
+        _HASH_EVENTS.append((now, int(count)))
+        cutoff = now - 120
+        while _HASH_EVENTS and _HASH_EVENTS[0][0] < cutoff:
+            _HASH_EVENTS.pop(0)
+
+
+def local_hashps() -> float:
+    now = __import__("time").time()
+    with _HASH_LOCK:
+        cutoff = now - 120
+        recent = [(t, n) for t, n in _HASH_EVENTS if t >= cutoff]
+    if not recent:
+        return 0.0
+    span = max(1.0, now - recent[0][0])
+    return sum(n for _, n in recent) / span
+
+
 def mine_block(block: Block, pow_limit_bits: int, max_tries: int | None = None,
                extranonce_start: int = 0) -> bool:
     """Grind the nonce (and the coinbase extranonce on overflow).
@@ -159,11 +185,15 @@ def mine_block(block: Block, pow_limit_bits: int, max_tries: int | None = None,
             buf[78] = (n >> 16) & 0xFF
             buf[79] = (n >> 24) & 0xFF
             tries += 1
+            if tries % 20000 == 0:
+                note_hashes(20000)
             if pow_digest(bytes(buf), version)[::-1] <= tb:
+                note_hashes(tries % 20000)
                 block.header.nonce = n
                 block._hash = None
                 return True
             if max_tries is not None and tries >= max_tries:
+                note_hashes(tries % 20000)
                 return False
             n += 1
         # nonce exhausted: bump the coinbase extranonce -> new merkle root

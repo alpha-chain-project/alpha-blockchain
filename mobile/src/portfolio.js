@@ -16,9 +16,13 @@ export default function PortfolioScreen({ key_, onNavigate }) {
   const loadPortfolio = async () => {
     if (!key_) return;
     try {
-      const b = await api.balances(key_.addr);
-      const row = b[key_.addr] || b[key_.addr.toLowerCase()] || {};
-      const bal = Number(row.balance || 0);
+      const addrs = [key_.addr, key_.hybrid].filter(Boolean);
+      const b = await api.balances(addrs.join(","));
+      let bal = 0;
+      for (const ad of addrs) {
+        const row = b[ad] || b[ad.toLowerCase()] || {};
+        bal += Number(row.balance || 0);
+      }
       setTotalBalance(bal);
       // For ALPHA only for now, will expand to tokens when implemented
       setAssets([
@@ -26,7 +30,7 @@ export default function PortfolioScreen({ key_, onNavigate }) {
       ]);
 
       // Load recent transactions
-      const addrData = await api.address(key_.addr);
+      const addrData = await api.address(key_.hybrid || key_.addr);
       const txs = addrData.transactions || [];
       setRecentTxs(txs.slice(0, 3)); // Show last 3 transactions
     } catch (e) {

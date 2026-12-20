@@ -2,7 +2,7 @@
   "expo": {
     "name": "Alpha",
     "slug": "alpha-wallet",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "icon": "./assets/icon.png",
     "orientation": "portrait",
     "scheme": "alphawallet",
@@ -11,7 +11,7 @@
     "description": "ALPHA wallet and phone mining. Keys stay on the device. One tap mines for 24 hours.",
     "android": {
       "package": "network.alphacoin.wallet",
-      "versionCode": 10,
+      "versionCode": 11,
       "permissions": [
         "INTERNET",
         "WAKE_LOCK",
@@ -19,7 +19,8 @@
         "FOREGROUND_SERVICE_DATA_SYNC",
         "POST_NOTIFICATIONS",
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "CAMERA"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
@@ -33,6 +34,12 @@
     "plugins": [
       "expo-secure-store",
       "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Alpha to scan the Node Agent QR code for device pairing."
+        }
+      ],
       "./plugins/withMinerService"
     ],
     "extra": {

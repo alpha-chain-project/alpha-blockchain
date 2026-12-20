@@ -168,6 +168,10 @@ const PH=[
  d:"External-grade audit → mainnet launch. LAUNCH GATE phase.",
  deliv:["Mainnet live — PoW-v2, PoS, and PQ-mandatory attestations, chain past block 202,000","208-test suite green after the consensus audit fixes","Audit fixes on the live chain: tapscript must leave a true stack, BIP68 lock distance, Taproot SINGLE/NONE commits to nSequence, mutated merkle roots rejected, supply cap checked before the UTXO set changes","Two seeds: VPS runs node + website + miner; AWS runs node + website. Both come back on server reboot","Website on https://alphacoin.network/ and https://seed2.alphacoin.network/","First validator on chain (100 ALPHA at height 202811)","Pool payout script set; split starts at height 210240"],
  rem:["External human security audit (firm engagement)","GoDaddy failover so alphacoin.network follows AWS if the VPS machine is off","Mainnet monitoring + soak period"]},
+{n:17,t:"Hybrid wallet on every client",s:"done",
+ d:"The 12-word wallet now shows a hybrid ML-DSA-65 address on the website, the Android app, and the node wallet. BIP86 Taproot is derived from the same seed. Old BIP84 coins stay spendable and can be moved to the new address.",
+ deliv:["Website wallet shows the quantum address and can move coins from the previous address","Android wallet restores the same hybrid address from the 12 words","Node wallet upgradewallet adds BIP84, BIP86, and hybrid keys","Previous addresses remain valid"],
+ rem:["External audit of the hybrid wallet spend path"]},
 ];
 const CLS={done:'done',wip:'wip',todo:'todo'};
 const LBL={done:'Complete',wip:'Partial',todo:'Planned'};

@@ -160,7 +160,7 @@ def difficulty(bits: int, params) -> float:
 SENSITIVE_METHODS = frozenset({
     "dumpprivkey", "importprivkey", "encryptwallet", "walletpassphrase",
     "walletpassphrasechange", "stop", "setpooladdress", "pruneblockchain",
-    "dumpmnemonic", "importmnemonic",
+    "dumpmnemonic", "importmnemonic", "upgradewallet",
     "generatetoaddress", "generate",
 })
 
@@ -329,6 +329,14 @@ class RPCMethods:
     # -- wallet -----------------------------------------------------------------
     def getnewaddress(self, addrtype: str = "bech32"):
         return self.node.wallet.new_address(addrtype)
+
+    def upgradewallet(self):
+        """Add BIP84, BIP86 and hybrid ML-DSA addresses from the wallet seed."""
+        info = self.node.wallet.ensure_upgrade_keys()
+        if not info:
+            raise RPCError(RPC_MISC_ERROR, "wallet has no HD seed")
+        self.node.wallet.save()
+        return info
 
     def getaddresses(self):
         return self.node.wallet.addresses()
@@ -2312,9 +2320,11 @@ class RPCMethods:
         hits = [t for t in self.__class__._gen_rl
                 if now_g - t < 60]
         self.__class__._gen_rl = hits
-        if len(hits) >= 6:
+        # Local miners open one RPC call per CPU thread. A 6/min cap
+        # stopped those threads and left most of the machine idle.
+        if len(hits) >= 256:
             raise RPCError(RPC_INVALID_PARAMS,
-                           "generatetoaddress rate limit (6/min)")
+                           "generatetoaddress rate limit (256/min)")
         hits.append(now_g)
         try:
             spk = script.script_for_address(address, self.node.params)
@@ -2615,11 +2625,13 @@ class RPCMethods:
         return {"hash": block.hash_hex(), "accepted": True}
 
     def getmininginfo(self):
+        from . import miner as _miner
         return {
             "blocks": self.node.chain.height,
             "difficulty": difficulty(self.node.chain.tip.header.bits,
                                      self.node.params),
-            "networkhashps": 0,
+            "networkhashps": _miner.local_hashps(),
+            "localhashps": _miner.local_hashps(),
             "pooledtx": len(self.node.mempool),
             "chain": self.node.params.name,
         }

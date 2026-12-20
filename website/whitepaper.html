@@ -76,9 +76,10 @@ enforced by consensus. Full specification and threat model: THREAT_MODELS.md.</p
 <ul>
   <li><b>ML-DSA signatures (NIST FIPS 204):</b> lattice-based, quantum-resistant signing via the <code>pqcrypto</code>/liboqs bindings. Parameter sets ML-DSA-44/65/87.</li>
   <li><b>Hybrid signatures:</b> <code>secp256k1-ECDSA(64B) ‖ ML-DSA-65(3309B)</code> — BOTH halves must verify. An attacker must break classical ECC <i>and</i> lattice crypto simultaneously.</li>
-  <li><b>PQ spend type:</b> witness program v1 with a new script type; algorithm IDs are versioned so future PQ schemes soft-upgrade without breaking old nodes.</li>
+  <li><b>PQ spend type:</b> witness program v2. The commitment is <code>SHA256d("ALPHAPQ1" || alg || keys)</code>. A hybrid spend reveals the secp256k1 key and the ML-DSA-65 key, and both signatures must verify.</li>
+  <li><b>Wallet upgrade:</b> the same 12 words still open the old BIP84 address. The wallet also derives BIP86 Taproot and a hybrid ML-DSA address. Coins on the old address can be sent to the new address at any time. Old addresses are not deleted.</li>
   <li><b>Validator PQ attestations:</b> <code>OP_REGISTER_PQ</code> binds an ML-DSA pubkey to a validator; votes carry hybrid signatures over a domain-separated digest (<code>ALPHA-POS-VOTE-PQ-v1</code>).</li>
-  <li><b>Wallet:</b> node wallet derives encrypted PQ keypairs (Argon2id KDF + AES-256-CBC); browser wallet passphrase envelope is PBKDF2-SHA-256 (310k iterations) + AES-256-GCM with per-wallet salt.</li>
+  <li><b>Wallet:</b> node wallet derives encrypted PQ keypairs (Argon2id KDF + AES-256-CBC); browser wallet passphrase envelope is PBKDF2-SHA-256 (310k iterations) + AES-256-GCM with per-wallet salt. Website and Android wallets restore the hybrid address from the 12 words.</li>
   <li><b>Honest scope:</b> PQ-only (non-hybrid) spend types and external audit of the PQ path are tracked follow-ups — nothing here is claimed beyond implemented, tested code.</li>
 </ul>
 

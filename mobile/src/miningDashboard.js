@@ -44,7 +44,7 @@ export default function MiningDashboardScreen({ key_ }) {
   const press = async () => {
     if (running) { await stopMining(); return; }
     setBusy(true);
-    try { await startMining(key_.addr); }
+    try { await startMining(key_.hybrid || key_.addr); }
     catch (e) { alert("Mining did not start: " + e.message); }
     setBusy(false);
   };

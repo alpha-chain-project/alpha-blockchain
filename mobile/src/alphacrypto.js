@@ -121,7 +121,7 @@ function pdouble(p){
 const pmult=(k,p=[Gx,Gy])=>{let r=null;while(k){if(k&1n)r=padd(r,p);p=pdouble(p);k>>=1n;}return r;};
 export const b2hex=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
 export const hexToB=h=>{const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;};
-const n2b=(n,len)=>{const a=new Uint8Array(len);for(let i=len-1;i>=0;i--){a[i]=Number(n&255n);n>>=8n;}return a;};
+export const n2b=(n,len)=>{const a=new Uint8Array(len);for(let i=len-1;i>=0;i--){a[i]=Number(n&255n);n>>=8n;}return a;};
 export const b2n=b=>{let n=0n;for(const x of b)n=(n<<8n)+BigInt(x);return n;};
 export function privToPub(priv,compressed=true){
   const[x,y]=pmult(priv);

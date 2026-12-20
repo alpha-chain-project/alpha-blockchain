@@ -37,7 +37,7 @@ MODULE_TITLES = {
 }
 
 DEFAULT_CONFIG = {
-    "mode": "remote",               # remote | local
+    "mode": "local",                # local = this PC; remote = VPS over SSH
     "api_base": "https://alphacoin.network",
     "api_port": 8787,               # device-facing agent API port
     "refresh_ms": 3000,
@@ -330,7 +330,62 @@ class LocalController:
         self.cfg = cfg["local"]
         self.repo = Path(self.cfg["repo_dir"])
         self.procs = {}          # module -> dict(proc, started, log_queue)
+        self.attached = {}       # module -> existing pid the agent did not start
         self._lock = threading.Lock()
+        self.refresh_attached()
+
+    def refresh_attached(self):
+        """Pick up node/miner processes that were started outside the agent."""
+        try:
+            from agent_detect import detect_local_runtime
+            runtime = detect_local_runtime()
+        except Exception:
+            return
+        with self._lock:
+            for module, item in runtime.items():
+                if not item:
+                    continue
+                owned = self.procs.get(module)
+                if owned and owned["proc"].poll() is None:
+                    continue
+                pid = int(item.get("pid") or 0)
+                if pid and not self._pid_alive(pid):
+                    continue
+                self.attached[module] = {
+                    "pid": pid,
+                    "started": time.strftime("%H:%M:%S"),
+                    "cwd": item.get("cwd") or "",
+                    "datadir": item.get("datadir"),
+                    "rpcport": item.get("rpcport"),
+                    "cookie": item.get("cookie"),
+                }
+            for module in list(self.attached):
+                pid = int(self.attached[module].get("pid") or 0)
+                if pid and not self._pid_alive(pid):
+                    # Keep the attach if the host node is still listening.
+                    if module == "node":
+                        try:
+                            from agent_detect import _port_open
+                            if _port_open(self.attached[module].get("rpcport") or 8332):
+                                continue
+                        except Exception:
+                            pass
+                    self.attached.pop(module, None)
+
+    @staticmethod
+    def _pid_alive(pid):
+        try:
+            import psutil
+            if not psutil.pid_exists(pid):
+                return False
+            proc = psutil.Process(pid)
+            try:
+                return proc.is_running() and proc.status() != psutil.STATUS_ZOMBIE
+            except (psutil.AccessDenied, psutil.Error):
+                # The node is owned by this PC. A permission error is not a stop.
+                return True
+        except Exception:
+            return False
 
     def _spec(self, module):
         py = self.cfg.get("python", "python")
@@ -343,17 +398,27 @@ class LocalController:
         return base
 
     def status(self, module):
+        self.refresh_attached()
         with self._lock:
             p = self.procs.get(module)
-        if not p:
-            return {"module": module, "reachable": True, "active": False,
-                    "substate": "stopped", "pid": 0, "since": ""}
-        proc = p["proc"]
-        alive = proc.poll() is None
-        return {"module": module, "reachable": True, "active": alive,
-                "substate": "running" if alive else f"exited({proc.returncode})",
-                "pid": proc.pid if alive else 0,
-                "since": p["started"]}
+            attached = self.attached.get(module)
+        if p:
+            proc = p["proc"]
+            alive = proc.poll() is None
+            return {"module": module, "reachable": True, "active": alive,
+                    "substate": "running" if alive else f"exited({proc.returncode})",
+                    "pid": proc.pid if alive else 0,
+                    "since": p["started"], "attached": False}
+        if attached:
+            pid = int(attached.get("pid") or 0)
+            alive = self._pid_alive(pid) if pid else True
+            return {"module": module, "reachable": True, "active": alive,
+                    "substate": "running (already started)" if alive else "stopped",
+                    "pid": pid if alive else 0,
+                    "since": attached.get("started", ""),
+                    "attached": True}
+        return {"module": module, "reachable": True, "active": False,
+                "substate": "stopped", "pid": 0, "since": ""}
 
     def _reader(self, module, stream):
         q = self.procs[module]["log_queue"]
@@ -364,9 +429,13 @@ class LocalController:
             pass
 
     def start(self, module):
+        self.refresh_attached()
         with self._lock:
             p = self.procs.get(module)
             if p and p["proc"].poll() is None:
+                return True, "already running"
+            attached = self.attached.get(module)
+            if attached and (not attached.get("pid") or self._pid_alive(attached["pid"])):
                 return True, "already running"
             cmd = self._spec(module)
             try:
@@ -389,23 +458,43 @@ class LocalController:
     def stop(self, module, timeout=15):
         with self._lock:
             p = self.procs.get(module)
-        if not p:
-            return True, "not running"
-        proc = p["proc"]
-        if proc.poll() is not None:
-            return True, "already stopped"
-        proc.terminate()
-        try:
-            proc.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
-        return True, "stopped"
+            attached = self.attached.get(module)
+        if p:
+            proc = p["proc"]
+            if proc.poll() is not None:
+                return True, "already stopped"
+            proc.terminate()
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+            return True, "stopped"
+        if attached and attached.get("pid"):
+            try:
+                import psutil
+                proc = psutil.Process(int(attached["pid"]))
+                proc.terminate()
+                try:
+                    proc.wait(timeout=timeout)
+                except Exception:
+                    proc.kill()
+                with self._lock:
+                    self.attached.pop(module, None)
+                return True, "stopped"
+            except Exception as e:
+                return False, str(e)
+        return True, "not running"
 
     def logs(self, module, n=80):
         with self._lock:
             p = self.procs.get(module)
         if not p:
+            with self._lock:
+                attached = self.attached.get(module)
+            if attached:
+                return ("Attached to a process that was already running.\n"
+                        "Live logs stay in the original node/miner window.")
             return ""
         lines = []
         q = p["log_queue"]
@@ -426,8 +515,13 @@ class LocalController:
         return "\n".join(tmp[-n:])
 
     def close_all(self):
+        # Only stop processes this agent started. A node/miner that was
+        # already running must keep hashing after the agent window closes.
         for m in MODULES:
-            self.stop(m)
+            with self._lock:
+                owned = m in self.procs
+            if owned:
+                self.stop(m)
 
 
 class AgentBackend:
@@ -437,18 +531,53 @@ class AgentBackend:
         self.cfg = cfg
         self.mode = cfg["mode"]
         self.remote = RemoteController(cfg) if self.mode == "remote" else None
-        self.local = LocalController(cfg) if self.mode == "local" else None
+        # This PC always has a local controller so a running node can attach
+        # even when the saved mode is still remote.
+        self.local = LocalController(cfg)
         self.auto_restart = cfg.get("auto_restart", True)
         self._restart_counts = {m: 0 for m in MODULES}
         self._events = queue.Queue()
+        self._cache = {}
+
+    def _cached(self, key, ttl, fn):
+        now = time.time()
+        hit = self._cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+        val = fn()
+        self._cache[key] = (now, val)
+        return val
+
+    def use_local(self):
+        """Control this PC. Never stops a node that is already running."""
+        self.mode = "local"
+        self.cfg["mode"] = "local"
+        if self.local is None:
+            self.local = LocalController(self.cfg)
+        self.local.refresh_attached()
+        return self.local
+
+    def attach_local_if_running(self):
+        try:
+            from agent_detect import detect_local_runtime
+            runtime = detect_local_runtime()
+        except Exception:
+            runtime = {}
+        if runtime.get("node") or runtime.get("miner"):
+            self.use_local()
+            return runtime
+        if self.local:
+            self.local.refresh_attached()
+        return runtime
 
     # ---- status ------------------------------------------------------
     def module_status(self, module):
-        if self.mode == "remote":
+        if self.mode == "remote" and self.remote:
             return self.remote.service_state(module)
         return self.local.status(module)
 
     def all_status(self):
+        self.attach_local_if_running()
         out = {}
         for m in MODULES:
             try:
@@ -460,7 +589,7 @@ class AgentBackend:
 
     # ---- control ------------------------------------------------------
     def action(self, module, action):
-        if self.mode == "remote":
+        if self.mode == "remote" and self.remote:
             return self.remote.service_action(module, action)
         if action == "start":
             return self.local.start(module)
@@ -483,25 +612,51 @@ class AgentBackend:
 
     # ---- metrics ------------------------------------------------------
     def network_stats(self):
-        base = self.cfg["api_base"].rstrip("/")
-        try:
-            return _http_json(f"{base}/api/stats", timeout=12)
-        except Exception as e:
-            return {"error": str(e)}
+        def load():
+            self.attach_local_if_running()
+            if self.mode == "local" or (self.local and self.local.attached.get("node")):
+                try:
+                    from agent_detect import local_node_stats
+                    local = local_node_stats()
+                    if local:
+                        return local
+                except Exception:
+                    pass
+            base = self.cfg["api_base"].rstrip("/")
+            try:
+                return _http_json(f"{base}/api/stats", timeout=8)
+            except Exception as e:
+                return {"error": str(e)}
+        return self._cached("network", 3, load)
 
-    def pool_stats(self):
-        base = self.cfg["api_base"].rstrip("/")
-        try:
-            return _http_json(f"{base}/api/poolinfo", timeout=12)
-        except Exception as e:
-            return {"error": str(e)}
+    def pool_stats(self, address=None):
+        def load():
+            if self.mode == "local" or (self.local and self.local.attached.get("node")):
+                try:
+                    from agent_detect import local_pool_stats
+                    local = local_pool_stats(address)
+                    if local:
+                        return local
+                except Exception:
+                    pass
+            base = self.cfg["api_base"].rstrip("/")
+            url = f"{base}/api/poolinfo"
+            if address:
+                url += "?address=" + address
+            try:
+                return _http_json(url, timeout=8)
+            except Exception as e:
+                return {"error": str(e)}
+        return self._cached("pool:" + str(address or ""), 4, load)
 
     def pos_stats(self):
-        base = self.cfg["api_base"].rstrip("/")
-        try:
-            return _http_json(f"{base}/api/pos", timeout=12)
-        except Exception as e:
-            return {"error": str(e)}
+        def load():
+            base = self.cfg["api_base"].rstrip("/")
+            try:
+                return _http_json(f"{base}/api/pos", timeout=8)
+            except Exception as e:
+                return {"error": str(e)}
+        return self._cached("pos", 6, load)
 
     def peers(self):
         base = self.cfg["api_base"].rstrip("/")
@@ -522,14 +677,37 @@ class AgentBackend:
                           "connections": s.get("connections"),
                           "mempool": s.get("mempool")})
         elif module == "miner":
-            p = self.pool_stats()
+            local = {}
+            try:
+                from agent_detect import local_miner_stats
+                local = local_miner_stats()
+            except Exception:
+                local = {}
+            address = local.get("address")
+            p = self.pool_stats(address)
+            m.update({
+                "running": bool(local.get("running")),
+                "cpu": local.get("cpu"),
+                "threads": local.get("threads"),
+                "pid": local.get("pid") or 0,
+                "address": address,
+                "hashrate": local.get("hashrate"),
+            })
+            if not m.get("hashrate"):
+                try:
+                    from agent_detect import local_node_stats
+                    stats = local_node_stats() or {}
+                    if stats.get("hashrate"):
+                        m["hashrate"] = stats.get("hashrate")
+                except Exception:
+                    pass
             if "error" not in p:
                 m.update({"round_shares": p.get("round_shares_total"),
                           "miners": p.get("miners_in_round"),
                           "pending_alpha": p.get("pending_alpha"),
                           "vested_alpha": p.get("vested_alpha"),
                           "paid_alpha": (p.get("paid_total_sats") or 0) / 1e8,
-                          "payout": p.get("payout_address")})
+                          "payout": p.get("payout_address") or address})
         elif module == "validator":
             p = self.pos_stats()
             if isinstance(p, dict) and "info" in p:
@@ -582,7 +760,7 @@ class AgentBackend:
         return res
 
     def logs(self, module, n=120):
-        if self.mode == "remote":
+        if self.mode == "remote" and self.remote:
             return self.remote.logs(module, n)
         return self.local.logs(module, n)
 

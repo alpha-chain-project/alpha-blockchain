@@ -8,6 +8,8 @@ Endpoints:
   GET  /api/agent/info     -> {name, version, modules:[...]}
   GET  /api/agent/status   -> full live status + metrics (token required)
   POST /api/agent/control  -> {"module":"miner","action":"start|stop|restart"}
+  POST /api/agent/pair-request -> nearby device asks this PC to allow pairing
+  POST /api/agent/pair-code    -> pair with the 6-digit code shown on this PC
 """
 
 import json
@@ -33,11 +35,12 @@ def ensure_token(cfg):
 
 
 class AgentAPI:
-    def __init__(self, backend, cfg, port=None):
+    def __init__(self, backend, cfg, port=None, pairing=None):
         self.backend = backend
         self.cfg = cfg
         self.token = ensure_token(cfg)
         self.port = int(port or cfg.get("api_port") or DEFAULT_PORT)
+        self.pairing = pairing
         self._httpd = None
         self._thread = None
         outer = self
@@ -72,15 +75,29 @@ class AgentAPI:
             def do_GET(self):
                 path = urlparse(self.path).path.rstrip("/") or "/"
                 if path == "/api/agent/info":
-                    self._send({"name": AGENT_NAME, "version": AGENT_VERSION,
-                                "mode": outer.backend.mode,
-                                "modules": list(MODULES)})
+                    runtime = {}
+                    try:
+                        outer.backend.attach_local_if_running()
+                        runtime = outer.backend.all_status()
+                    except Exception:
+                        runtime = {}
+                    self._send({
+                        "name": outer.cfg.get("agent_name") or AGENT_NAME,
+                        "version": AGENT_VERSION,
+                        "mode": outer.backend.mode,
+                        "modules": list(MODULES),
+                        "agent_id": outer.cfg.get("agent_id", ""),
+                        "hostname": __import__("socket").gethostname(),
+                        "node": bool((runtime.get("node") or {}).get("active")),
+                        "miner": bool((runtime.get("miner") or {}).get("active")),
+                    })
                     return
                 if not self._auth():
                     self._send({"error": "unauthorized"}, 401)
                     return
                 if path == "/api/agent/status":
                     try:
+                        outer.backend.attach_local_if_running()
                         status = outer.backend.all_status()
                         metrics = {m: outer.backend.module_metrics(m) for m in MODULES}
                         self._send({
@@ -98,6 +115,9 @@ class AgentAPI:
 
             def do_POST(self):
                 path = urlparse(self.path).path.rstrip("/") or "/"
+                if path in ("/api/agent/pair-request", "/api/agent/pair-code"):
+                    self._pair(path)
+                    return
                 if not self._auth():
                     self._send({"error": "unauthorized"}, 401)
                     return
@@ -120,6 +140,41 @@ class AgentAPI:
                     self._send({"ok": bool(ok), "message": str(msg)})
                 except Exception as e:
                     self._send({"error": str(e)}, 500)
+
+            def _pair(self, path):
+                pairing = outer.pairing
+                if pairing is None:
+                    self._send({"error": "pairing unavailable"}, 503)
+                    return
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                    body = json.loads(self.rfile.read(min(n, 65536)).decode() or "{}")
+                except Exception:
+                    self._send({"error": "bad request"}, 400)
+                    return
+                if path == "/api/agent/pair-code":
+                    if not pairing.check_code(body.get("code")):
+                        self._send({"error": "wrong or expired pairing code"}, 403)
+                        return
+                    self._send({
+                        "ok": True,
+                        "token": outer.token,
+                        "agent_id": outer.cfg.get("agent_id", ""),
+                        "name": outer.cfg.get("agent_name") or AGENT_NAME,
+                    })
+                    return
+                from_name = str(body.get("name") or "Nearby device")[:40]
+                from_ip = self.client_address[0]
+                allowed = pairing.begin_request(from_name, from_ip)
+                if not allowed:
+                    self._send({"error": "pairing declined or timed out"}, 403)
+                    return
+                self._send({
+                    "ok": True,
+                    "token": outer.token,
+                    "agent_id": outer.cfg.get("agent_id", ""),
+                    "name": outer.cfg.get("agent_name") or AGENT_NAME,
+                })
 
         self._httpd = ThreadingHTTPServer(("0.0.0.0", self.port), Handler)
         self._httpd.daemon_threads = True
