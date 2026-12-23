@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roadmap — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain development roadmap: 16 phases from codebase audit to mainnet launch, including the completed post-quantum security upgrade.">
+<meta name="description" content="Alpha Blockchain roadmap: completed mainnet, post-quantum wallets, validator pool split, Android mining, Node Agent, and the work that is still open.">
 <link rel="canonical" href="https://alphacoin.network/roadmap.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Roadmap — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain development roadmap: 16 phases from codebase audit to mainnet launch, including the completed post-quantum security upgrade.">
+<meta property="og:description" content="Alpha Blockchain roadmap: live mainnet, hybrid wallets, validator pool split, and remaining audit and network work.">
 <meta name="robots" content="index, follow">
 <link rel="stylesheet" href="assets/site.css?v=5">
 <style>
 .rm-hero{padding:0 0 4px;text-align:center}
 .rm-hero h1{font-size:clamp(30px,4.5vw,46px);letter-spacing:-.5px}
-.rm-hero .sub{max-width:640px;margin:14px auto 0}
+.rm-hero .sub{max-width:720px;margin:14px auto 0}
 .rm-counts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
 .rm-count{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;
   background:var(--surface);border:1px solid var(--line-soft);font-size:13px;color:var(--ink-dim)}
@@ -54,11 +54,14 @@
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .badge.todo{color:var(--ink-faint)}
+.rm-now{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 8px}
+@media(max-width:800px){.rm-now{grid-template-columns:1fr 1fr}}
+.rm-now .stat{background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;padding:14px}
 </style>
 <meta property="og:url" content="https://alphacoin.network/roadmap.html">
 <meta name="twitter:title" content="Roadmap — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain development roadmap: 16 phases from codebase audit to mainnet launch, including the completed post-quantum security upgrade.">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Roadmap — Alpha Blockchain", "url": "https://alphacoin.network/roadmap.html", "description": "Alpha Blockchain development roadmap: 16 phases from codebase audit to mainnet launch, including the completed post-quantum security upgrade.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<meta name="twitter:description" content="Alpha Blockchain roadmap: live mainnet, hybrid wallets, validator pool split, and remaining audit and network work.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Roadmap — Alpha Blockchain", "url": "https://alphacoin.network/roadmap.html", "description": "Alpha Blockchain roadmap: completed mainnet, post-quantum wallets, validator pool split, Android mining, Node Agent, and the work that is still open.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
@@ -78,11 +81,29 @@
 <section><div class="wrap">
 <div class="rm-hero">
   <h1>Development roadmap</h1>
-  <p class="sub">16 phases — from codebase audit to a quantum-ready mainnet.
-  Every phase below lists what was <b>delivered and tested</b> versus what remains.
-  Status reflects executed code and tests only — nothing is marked done
-  without proof.</p>
+  <p class="sub">From the first codebase audit to a live quantum-ready mainnet,
+  then the work that remains after launch. Each phase lists what was
+  <b>delivered and tested</b> and what is still open. A phase is marked
+  complete only when the code and tests exist. Live chain height is on the
+  <a href="explorer.html">explorer</a>.</p>
   <div class="rm-counts" id="rmcounts"></div>
+</div>
+
+<div class="rm-now" id="rmnow">
+  <div class="stat"><b>…</b><span>block height</span></div>
+  <div class="stat"><b>…</b><span>supply (ALPHA)</span></div>
+  <div class="stat"><b>120s</b><span>block target</span></div>
+  <div class="stat"><b>210240</b><span>pool split height</span></div>
+</div>
+<p class="sub" style="text-align:center;margin-top:0">Height and supply come from this node. The pool split height is a consensus constant: from block 210240 the coinbase pays 95/5 of subsidy and 80/20 of fees.</p>
+
+<div class="grid g3" style="margin:22px 0 8px">
+  <div class="card"><h3>Already live</h3>
+    <p>Mainnet, PoW-v2, hybrid spends, PQ validator votes, browser and Android wallets, desktop mining, two public seeds, and the validator pool split.</p></div>
+  <div class="card"><h3>In progress</h3>
+    <p>External audit, extra seeds and DNS failover, remaining wallet hardening, peer-to-peer tests, and the first real DEX market.</p></div>
+  <div class="card"><h3>How to read a phase</h3>
+    <p>Green means the listed work shipped. Amber means the core landed and named items remain. Grey means the work is planned and is not claimed as live.</p></div>
 </div>
 
 <div class="legend">
@@ -93,11 +114,23 @@
 
 <div class="tl" id="timeline"></div>
 
+<div class="card" style="margin-top:26px">
+  <h3>What happens next</h3>
+  <ol style="color:var(--ink-dim);padding-left:20px">
+    <li>Keep both public seeds on the post-210240 miner and node rules so new blocks stay valid.</li>
+    <li>Finish the independent audit of consensus, wallets and the post-quantum path. Mainnet stays live while that review runs.</li>
+    <li>Add DNS failover so <code>alphacoin.network</code> can follow the second seed if the first host is down.</li>
+    <li>Open the first DEX market only when a real token and real orders exist. No placeholder price will be published.</li>
+    <li>Publish community channels on the community page when they exist. Until then, explorer and docs are the public record.</li>
+  </ol>
+</div>
+
 <div class="note" style="margin-top:26px">Public <b>mainnet is live</b> on the
 post-quantum codebase, on two public seeds. Block target is
-<b>120 seconds</b>. An external firm
-audit is still open; it is not a second launch gate.
-Full detail: <code>DEVELOPMENT_ROADMAP.md</code> · Changelog:
+<b>120 seconds</b>. The validator pool split started at height
+<b>210240</b>. An external firm audit is still open; it is not a second
+launch gate. Protocol detail: <a href="whitepaper.html">whitepaper</a>.
+Full engineering notes: <code>DEVELOPMENT_ROADMAP.md</code> · Changelog:
 <code>CHANGELOG.md</code>.</div>
 </div></section>
 </main>
@@ -105,73 +138,97 @@ Full detail: <code>DEVELOPMENT_ROADMAP.md</code> · Changelog:
 <script>
 const PH=[
 {n:1,t:"Existing codebase audit",s:"done",
- d:"Full repository inspection, documentation baseline, git checkpoint.",
- deliv:["Complete repo audit — every module traced","12 audit/planning documents produced","Git baseline checkpoint (bc6df75)"],
+ d:"The repository was inspected before new consensus work started. Every module was traced, a documentation baseline was written, and a git checkpoint froze the starting tree.",
+ deliv:["Complete repo audit — every module traced","12 audit and planning documents produced","Git baseline checkpoint (bc6df75)","Threat surface listed before feature work"],
  rem:[]},
-{n:2,t:"Threat models & emission simulation",s:"done",
- d:"Per-component threat models and architecture decisions locked before coding.",
- deliv:["Threat models for consensus, mining, validators, wallet, P2P, RPC, DB, website, deploy, supply-chain","TARGET_ARCHITECTURE decisions finalized (PoS state, bond script, vote transport, rewards, params)","Emission simulation proving exactly ≤21,000,000 ALPHA","Security disclosure process (SECURITY.md)"],
+{n:2,t:"Threat models and emission simulation",s:"done",
+ d:"Consensus, mining, validators, wallet, P2P, RPC, storage, website and deploy each received a threat model. The emission simulator proved the 21 million cap in integer units before the schedule was locked.",
+ deliv:["Threat models for consensus, mining, validators, wallet, P2P, RPC, DB, website, deploy, supply-chain","TARGET_ARCHITECTURE decisions locked: PoS state, bond script, vote transport, rewards, params","Emission simulation proving issuance never exceeds 21,000,000 ALPHA","Security disclosure process written"],
  rem:[]},
 {n:3,t:"Brand identity",s:"done",
- d:"Logo system, design tokens and marketing assets shipped.",
- deliv:["Chain logo masters — 3D renders + SVG + variants + favicon","Coin logo set","BRAND_GUIDELINES.md + design tokens","Component previews + OG/social images"],
+ d:"The public site, explorer and downloads share one visual system: logo, colour tokens, favicon and social images.",
+ deliv:["Chain logo masters — SVG, favicon and variants","Coin logo set","Brand guidelines and design tokens","Open Graph and social images"],
  rem:[]},
 {n:4,t:"Core PoW improvements",s:"wip",
- d:"Bitcoin-derived consensus hardening — reorg safety, signature and mempool rules.",
- deliv:["Reorg/UTXO integrity fix + regression tests","Parent-MTP, Schnorr leaf/version, PSBT, extranonce fixes","Mempool ancestor packages + CPFP + policy limits","Bitcoin Core known-answer vectors (script/tx/BIP32/BIP39)"],
- rem:["Full BIP143/BIP341 vector coverage"]},
-{n:5,t:"Mining security & reward verification",s:"done",
- d:"Pool, stratum and template security proven with adversarial tests.",
- deliv:["Share verification + stale-job rejection","Persistent pool DB + reorg journal","Stratum solo + pool modes with per-session VARDIFF","GBT proposal + longpoll (~60s tip-change hold)","Adversarial mining tests — bad PoW/coinbase/reorg rejected","MINING_SECURITY_REPORT.md"],
+ d:"Bitcoin-derived consensus was hardened: reorg safety, signature checks, mempool packages, and known-answer vectors. One vector set is still incomplete.",
+ deliv:["Reorg and UTXO integrity fix, with regression tests","Parent median-time-past, Schnorr leaf version, PSBT and extranonce fixes","Mempool ancestor packages, CPFP and policy limits","Bitcoin Core known-answer vectors for script, transactions, BIP32 and BIP39"],
+ rem:["Full BIP143 and BIP341 vector coverage"]},
+{n:5,t:"Mining security and reward verification",s:"done",
+ d:"Solo, pool and stratum paths were tested against bad proofs, stale jobs and reorgs. A miner cannot claim a reward the template does not allow.",
+ deliv:["Share verification and stale-job rejection","Persistent pool database and reorg journal","Stratum solo and pool modes with per-session difficulty","Block-template proposals and longpoll","Adversarial mining tests — bad PoW, coinbase and reorg rejected","Mining security report"],
  rem:[]},
-{n:6,t:"PoS validator & staking",s:"wip",
- d:"Bonded-validator finality layer — enabled on mainnet, PQ votes required.",
- deliv:["v1: validator registry, CLTV-stake bonds, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","v2: committed in-block POSV attestations, consensus reward split, slash confiscation accounting","6d: POSBOND consensus bonds, committee sampling, testnet pool split live","6e: delegation + pro-rata epoch reward accounting","OP_CLAIM / OP_CLAIMD reward claims — signed, pool-funded, balance-checked","OP_ROTATE key rotation, journaled so a reorg restores the old key","26 PoS regression tests + fuzz clean","pos_enabled on mainnet — classical votes rejected, hybrid PQ votes required","Mainnet pool script 1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf — coinbase split starts at height 210240 so earlier blocks stay valid","First mainnet validator bonded (100 ALPHA, height 202811)"],
- rem:["Instant bond seizure inside the bond script itself","External audit sign-off for the PoS path"]},
+{n:6,t:"PoS validator and staking",s:"wip",
+ d:"Bonded validators finalize checkpoints on mainnet. Votes must be hybrid post-quantum signatures. The pool split is now a live consensus rule from height 210240.",
+ deliv:["Validator registry, POSBOND outputs, 2/3 checkpoint quorum, reorg finality guard, equivocation slashing","In-block POSV attestations and consensus reward accounting","Committee sampling, delegation, and pro-rata epoch rewards","OP_CLAIM and OP_CLAIMD reward claims","OP_ROTATE key rotation, journaled across reorgs","Mainnet requires hybrid PQ votes; classical-only votes are rejected","Pool script 1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf; split starts at height 210240","First mainnet validator bonded 100 ALPHA at height 202811"],
+ rem:["Instant bond seizure inside the bond script itself","External audit sign-off for the PoS path","More independent validators so finality is not a single-operator quorum"]},
 {n:7,t:"Exact 21M supply enforcement",s:"done",
- d:"Hard-capped emission — integer-exact, zero dust.",
- deliv:["Emission schedule implemented consensus-side","Supply cap enforced in validation","Subsidy + fees integer-exact (no rounding dust)","Supply-invariant test: era running total never exceeds 21M and finishes equal to it","Reward-split tests: 95/5 subsidy and 80/20 fees","Published supply audit: docs/SUPPLY_AUDIT.md"],
+ d:"Issuance is an integer schedule. The last era is truncated so the chain finishes at exactly 21,000,000 ALPHA. The cap is checked on every block connect, before the UTXO set changes.",
+ deliv:["Emission schedule implemented in consensus","Supply cap enforced in validation","Subsidy and fees integer-exact, with no rounding dust","Supply-invariant test: running total never exceeds 21M and finishes equal to it","Reward-split tests for 95/5 subsidy and 80/20 fees","Published supply audit"],
  rem:[]},
 {n:8,t:"High-performance execution",s:"wip",
- d:"Measured performance work — real benchmarks only, no fabricated numbers.",
- deliv:["Benchmark report — ~2.8k blocks/s connect, ~886 ECDSA sign/s","Parallel signature verification","O(1) UTXO lookups","Mempool caps + package limits","EVM decision: no EVM on this chain (docs/EVM_DECISION.md)"],
- rem:["Batched DB writes"]},
-{n:9,t:"Wallet & key-management security",s:"wip",
- d:"Self-custody key handling — encrypted at rest, never uploaded.",
- deliv:["cryptography-backed primitives","BIP39 seeds + BIP32 derivation","AES-256-CBC wallet encryption, Argon2id KDF, SHA-256 tag on the master key","Browser wallet — keys never leave device","WALLET_SECURITY_REPORT.md","Fee estimate from the mempool package rate (estimatesmartfee) — the fixed 0.00001 stub is gone"],
+ d:"Performance work is measured. Signature checks can run in parallel, UTXO lookups are constant time, and the mempool has package limits. Alpha does not add an EVM.",
+ deliv:["Benchmark report from real runs, not marketing figures","Parallel signature verification","O(1) UTXO lookups","Mempool caps and package limits","EVM decision recorded: no EVM on this chain"],
+ rem:["Batched database writes"]},
+{n:9,t:"Wallet and key-management security",s:"wip",
+ d:"Seeds are encrypted on the device that created them. The browser wallet, Android app and node wallet can restore the hybrid address from the same 12 words. Two wallet items remain.",
+ deliv:["Reviewed cryptography backend for classical primitives","BIP39 seeds and BIP32 derivation","Node wallet: Argon2id, AES-256-CBC, SHA-256 tag on the master key","Browser wallet: PBKDF2-310k and AES-256-GCM; keys never leave the device","Hybrid ML-DSA address on website, Android and node wallets","Fee estimate from the mempool package rate"],
  rem:["BIP44 change-chain derivation","Browser-wallet hardening pass"]},
-{n:10,t:"Explorer, RPC & REST APIs",s:"done",
- d:"Node interfaces — authenticated, rate-limited, documented.",
- deliv:["txindex spend-value fix + O(1) intra-block lookups","Fail-closed RPC auth + sensitive-method ACL","Rate limits on RPC + REST","Full public API guide (api.html)","API_SECURITY_REPORT.md","API v1 policy: /api/v1/ aliases /api/, breaks ship as /api/v2 (docs/API_VERSIONING.md)","Public-endpoint review: allowlist, rate limit, 1MiB body cap (docs/PUBLIC_API_REVIEW.md)"],
+{n:10,t:"Explorer, RPC and REST APIs",s:"done",
+ d:"The public explorer and REST API read the node. JSON-RPC stays on localhost, fails closed, and rate-limits callers. Breaking API changes would ship as a new version, not as a silent rewrite of /api.",
+ deliv:["Transaction index spend-value fix and intra-block lookups","Fail-closed RPC auth and sensitive-method access control","Rate limits on RPC and REST","Public API guide","API v1 aliases /api/; a break ships as /api/v2","Public endpoint allowlist, rate limit and 1 MiB body cap"],
  rem:[]},
 {n:11,t:"Multi-product ecosystem",s:"wip",
- d:"Products as hardened modules on one chain.",
- deliv:["Alpha Wallet (HD, encrypted, PSBT-ready)","Alpha Explorer (blocks/txs/addresses/mempool)","Alpha Mining (browser/getwork/stratum)","Payments — invoices + merchant checkout","Market data + DEX/AMM modules with OHLCV","All modules with tests","DEX architecture note: docs/DEX_ARCHITECTURE.md"],
- rem:["Per-product security reviews","Indexer reorg-consistency harness"]},
-{n:12,t:"Website redesign & SEO",s:"wip",
- d:"Full site rebuild on a shared design system.",
- deliv:["21-page rebuild — consistent design system","SEO metadata + sitemap + robots","Responsive verified 360–2560px","SEO_AUDIT.md + SEO_METADATA_MAP.md"],
- rem:["Admin dashboard auth + MFA + RBAC"]},
+ d:"Wallet, explorer, mining, payments, tokens and the DEX engine run as modules on one chain. The DEX engine is deployed. No market is open until someone lists a real token.",
+ deliv:["Alpha Wallet with HD keys, encryption and PSBT support","Alpha Explorer for blocks, transactions, addresses and mempool","Alpha Mining: browser, getwork and stratum","Payments: invoices and merchant checkout","Market data, order book and AMM modules","DEX architecture note"],
+ rem:["Per-product security reviews","Indexer reorg-consistency harness","First live DEX market, opened by real orders rather than a demo price"]},
+{n:12,t:"Website redesign and SEO",s:"wip",
+ d:"The public site uses one design system, shared navigation, and metadata for search. Live numbers come from the node. An operator dashboard with login and roles is still open.",
+ deliv:["Full page rebuild on a shared design system","SEO metadata, sitemap and robots","Responsive layout from phone to desktop","Whitepaper and roadmap rewritten against live mainnet rules"],
+ rem:["Admin dashboard auth, MFA and role checks"]},
 {n:13,t:"Adversarial testing",s:"wip",
- d:"Attack-surface testing across consensus, network and APIs.",
- deliv:["11 consensus attack tests","100k-iteration × 4-surface fuzz — clean","Pool/stratum abuse tests","SECURITY_AUDIT_REPORT.md + component reports"],
+ d:"Consensus, mining, pool and API surfaces have attack tests and fuzz runs. Network-level tests that need a larger peer set are still open.",
+ deliv:["Consensus attack tests","Multi-surface fuzz run that stayed clean","Pool and stratum abuse tests","Security audit report and component reports"],
  rem:["Eclipse-attack simulation","Load testing","Dependency scanning"]},
 {n:14,t:"Public testnet",s:"done",
- d:"Public test network live with faucet and ops runbooks — relaunched fresh on the post-quantum codebase.",
- deliv:["Testnet relaunched from genesis on PQ-secure code — P2P :18333, RPC :18332, stratum :18335","Public faucet (rate-limited)","OPS_RUNBOOK — backup/restore verified","Install + ops guides"],
- rem:["Extended soak period (ongoing)"]},
+ d:"A public test network ran from genesis on the post-quantum code, with a faucet and restore runbooks. Testnet is paused while mainnet is the public chain. Testnet coins never had value.",
+ deliv:["Testnet relaunched from genesis on PQ-secure code — P2P 18333, RPC 18332, stratum 18335","Public faucet, rate-limited","Backup and restore verified","Install and ops guides"],
+ rem:["Bring testnet back when a public test window is needed"]},
 {n:15,t:"Post-quantum security upgrade",s:"done",
- d:"Full quantum-readiness program — hybrid signatures, PQ validators, PoW-v2, hardened wallets.",
- deliv:["alpha/pqc.py — ML-DSA (FIPS 204) + SLH-DSA primitives, versioned algorithm IDs","Hybrid secp256k1+ML-DSA-65 signatures — BOTH halves must verify","PQ witness program + alphart1-style PQ spend type in script layer","Node wallet: Argon2id KDF + encrypted PQ key storage","Browser wallet: PBKDF2-310k passphrase envelope (was single-round SHA-256)","Validator PQ attestations — OP_REGISTER_PQ binding + hybrid-signed votes","PoW-v2: SHA3-256(SHA256d) work hash, version-gated + mandatory-height rule","208-test suite green incl. PQ vectors","Security audit pass — RPC/P2P/stratum/mempool defenses verified"],
- rem:["External audit of PQ code path","PQ-only (non-hybrid) spend type — documented follow-up"]},
-{n:16,t:"Independent audit & mainnet",s:"done",
- d:"External-grade audit → mainnet launch. LAUNCH GATE phase.",
- deliv:["Mainnet live — PoW-v2, PoS, and PQ-mandatory attestations, chain past block 202,000","208-test suite green after the consensus audit fixes","Audit fixes on the live chain: tapscript must leave a true stack, BIP68 lock distance, Taproot SINGLE/NONE commits to nSequence, mutated merkle roots rejected, supply cap checked before the UTXO set changes","Two seeds: VPS runs node + website + miner; AWS runs node + website. Both come back on server reboot","Website on https://alphacoin.network/ and https://seed2.alphacoin.network/","First validator on chain (100 ALPHA at height 202811)","Pool payout script set; split starts at height 210240"],
- rem:["External human security audit (firm engagement)","GoDaddy failover so alphacoin.network follows AWS if the VPS machine is off","Mainnet monitoring + soak period"]},
+ d:"Hybrid signatures, PQ validator votes, PoW-v2 and hardened wallets shipped together. Mainnet requires the new rules. The external audit of this path is still open.",
+ deliv:["ML-DSA and SLH-DSA primitives with versioned algorithm IDs","Hybrid secp256k1 + ML-DSA-65 signatures — both halves must verify","Witness-v2 PQ spend type","Node wallet Argon2id and encrypted PQ keys","Browser wallet PBKDF2-310k envelope","Validator OP_REGISTER_PQ binding and hybrid votes","PoW-v2 work hash, mandatory from mainnet height 1"],
+ rem:["External audit of the PQ code path","PQ-only spend type, documented as a follow-up"]},
+{n:16,t:"Mainnet launch",s:"done",
+ d:"Mainnet started from genesis on the post-quantum codebase. Two seeds serve the chain. The first validator bonded. The launch did not wait for the external audit; that audit remains a separate open item.",
+ deliv:["Mainnet live with PoW-v2, PoS and PQ-mandatory attestations","Consensus audit fixes on the live chain: tapscript true-stack rule, BIP68 lock distance, Taproot sighash commits, mutated merkle rejection, supply cap before UTXO update","Two seeds: primary VPS and seed2; both return after reboot","Website on alphacoin.network and seed2.alphacoin.network","First validator on chain at height 202811"],
+ rem:["External human security audit","GoDaddy failover so alphacoin.network follows seed2 if the primary host is off","Mainnet monitoring and a longer soak period"]},
 {n:17,t:"Hybrid wallet on every client",s:"done",
- d:"The 12-word wallet now shows a hybrid ML-DSA-65 address on the website, the Android app, and the node wallet. BIP86 Taproot is derived from the same seed. Old BIP84 coins stay spendable and can be moved to the new address.",
- deliv:["Website wallet shows the quantum address and can move coins from the previous address","Android wallet restores the same hybrid address from the 12 words","Node wallet upgradewallet adds BIP84, BIP86, and hybrid keys","Previous addresses remain valid"],
+ d:"The 12-word wallet shows a hybrid ML-DSA-65 address on the website, the Android app and the node wallet. BIP86 Taproot is derived from the same seed. Old BIP84 coins stay spendable and can be moved.",
+ deliv:["Website wallet shows the quantum address and can move coins from the previous address","Android wallet restores the same hybrid address from the 12 words","Node wallet upgradewallet adds BIP84, BIP86 and hybrid keys","Previous addresses remain valid"],
  rem:["External audit of the hybrid wallet spend path"]},
+{n:18,t:"Android wallet and 24-hour mining",s:"done",
+ d:"The Android app holds the same 12-word wallet as the website and can mine in the background for 24 hours after one tap. iPhone users stay on browser mining.",
+ deliv:["Android wallet create, restore and hybrid receive address","Pool mining selected by default, with solo still available","24-hour mining session with a persistent notification","Devices tab for pairing with a Node Agent"],
+ rem:["iOS native app — not scheduled; iPhone uses the browser"]},
+{n:19,t:"Node Agent and device pairing",s:"done",
+ d:"The desktop Node Agent starts, stops and monitors the node, miner, validator and website. The Android app can watch the same machine. Validator keys stay on the node.",
+ deliv:["Windows Node Agent download","Local attach to an already running node or miner","Pairing by QR, agent ID or pairing code","Android Devices tab shows live module status"],
+ rem:["Signed desktop installers for macOS and Linux packages"]},
+{n:20,t:"Desktop GPU mining",s:"done",
+ d:"The desktop miner hashes on the CPU threads the operator chooses. When OpenCL is available and the GPU digest matches the node, it also hashes on the graphics card.",
+ deliv:["CPU thread selection in the miner bundle","OpenCL path that submits only a digest the node would accept","--no-gpu switch","Printed hashrate is the measured rate"],
+ rem:[]},
+{n:21,t:"Validator pool activation",s:"done",
+ d:"The pool script was written into mainnet parameters with a future activation height so older coinbases stayed valid. From height 210240 a coinbase that omits the pool output is rejected.",
+ deliv:["Pool address 1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf in consensus","Activation height 210240","Miner and both seeds upgraded before the gate","Blocks before 210240 remain valid under the old 100 percent miner rule"],
+ rem:["Public claim flow that ordinary validators can run without operator help"]},
+{n:22,t:"External audit and network resilience",s:"todo",
+ d:"Launch is done. The remaining public-network work is review, redundancy and monitoring. None of these items is marked complete in advance.",
+ deliv:[],
+ rem:["Independent firm audit of consensus, wallet and PQ code","At least one more public seed","DNS failover from the primary website host to seed2","Health checks for height, peers, stratum and the website","Published community channels and a security contact that does not depend on those channels"]},
+{n:23,t:"Open markets and remaining product work",s:"todo",
+ d:"Tokens, the order book and AMM pools are in the node. A market is real only after someone opens one. Product reviews stay open until those reviews exist.",
+ deliv:[],
+ rem:["First token market with real orders","Per-product security review","Reorg-safe market indexer harness","No invented price, listing or volume"]},
 ];
 const CLS={done:'done',wip:'wip',todo:'todo'};
 const LBL={done:'Complete',wip:'Partial',todo:'Planned'};
@@ -194,16 +251,26 @@ el('timeline').innerHTML=PH.map(p=>`
    </div>
    <p style="color:var(--ink-dim);font-size:14px;margin:8px 0 0">${p.d}</p>
    <div class="tl-cols">
-    <div class="tl-col deliv"><h4>✓ Delivered &amp; tested</h4><ul>
-     ${p.deliv.map(x=>`<li>${x}</li>`).join('')||'<li style="color:var(--ink-faint)">—</li>'}
+    <div class="tl-col deliv"><h4>Delivered and tested</h4><ul>
+     ${p.deliv.map(x=>`<li>${x}</li>`).join('')||'<li style="color:var(--ink-faint)">Nothing shipped yet</li>'}
     </ul></div>
     <div class="tl-col remain"><h4>Remaining</h4><ul>
      ${p.rem.map(x=>`<li>${x}</li>`).join('')||'<li style="color:var(--green)">Nothing — phase complete</li>'}
     </ul></div>
    </div>
-   ${p.n===16?'<div class="tl-note">⛁ Launch gate — <b>mainnet launched</b> on PQ-secure code; external audit program continues post-launch.</div>':''}
+   ${p.n===16?'<div class="tl-note">Mainnet launched on the post-quantum code. The external audit continues after launch.</div>':''}
+   ${p.n===21?'<div class="tl-note">Height 210240 is the first block that must pay the validator pool.</div>':''}
   </div>
  </div>`).join('');
 nav('rm');footer();
+api('stats').then(s=>{
+  const box=el('rmnow');
+  if(!box||!s) return;
+  box.innerHTML=`
+    <div class="stat"><b>${fmt(s.height)}</b><span>block height</span></div>
+    <div class="stat"><b>${fmt(s.supply)}</b><span>supply (ALPHA)</span></div>
+    <div class="stat"><b>120s</b><span>block target</span></div>
+    <div class="stat"><b>${s.height>=210240?'live':'pending'}</b><span>pool split</span></div>`;
+}).catch(()=>{});
 </script>
 </body></html>

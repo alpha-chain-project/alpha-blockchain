@@ -150,12 +150,12 @@ testing and liquidity — that is exactly what the early mainnet phase is for.</
       <li>CLTV/CSV median-time-past context fix</li>
       <li>RPC authentication fail-closed + constant-time compare</li>
       <li>Browser-wallet passphrase KDF upgraded: SHA-256 → PBKDF2-310k + salt</li>
-      <li>PQ signature paths fuzz/unit-tested (208-test suite green)</li>
+      <li>PQ signature paths covered by unit tests, hybrid spend vectors and fuzz runs</li>
     </ul></div>
   <div class="card"><h3 style="color:var(--danger)">Open — tracked items</h3>
     <ul>
-      <li>Exposed secrets in local files — rotation required before mainnet</li>
-      <li>PQ signatures implemented + tested; external audit of the PQ code path pending</li>
+      <li>Operator secrets stay out of git; pool and wallet keys must remain offline backups</li>
+      <li>PQ signatures implemented and tested; external audit of the PQ code path pending</li>
       <li>P2P eclipse/DoS hardening continues (Phase 13)</li>
       <li>PoS enabled on mainnet — instant bond seizure (CLTV limitation), external audit coverage remains open</li>
       <li>No independent firm audit yet — mainnet is already live; the external audit is still open</li>
@@ -164,7 +164,7 @@ testing and liquidity — that is exactly what the early mainnet phase is for.</
 <h3 style="margin-top:16px">Security program</h3>
 <div class="grid g3" style="margin-top:16px">
   <div class="card"><h3>Threat models</h3><p>Per-component models: consensus, mining, validators, wallet, PQ layer, P2P, RPC, data, website, ops, ecosystem — in THREAT_MODELS.md.</p></div>
-  <div class="card"><h3>Testing</h3><p>208 tests pass (1 skipped), including PQ sign/verify/hybrid vectors, emission checks, reorg tests, adversarial mining tests, and a multi-surface fuzz run that stayed clean.</p></div>
+  <div class="card"><h3>Testing</h3><p>The suite covers PQ sign/verify/hybrid vectors, emission checks, reorg tests, adversarial mining tests, pool and stratum abuse, and a multi-surface fuzz run. A passing suite is not a substitute for the external audit.</p></div>
   <div class="card"><h3>Disclosure</h3><p>Report vulnerabilities privately via the community channels; we aim for coordinated disclosure.</p></div>
 </div>
 <div class="note"><b>Honest status:</b> Alpha <b>mainnet is live</b> from genesis with the full

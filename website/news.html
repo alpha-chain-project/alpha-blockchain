@@ -51,8 +51,26 @@
   FIPS 204), PoW-v2 double hashing (SHA256d + SHA3-256), PQ-signed validator
   attestations, and Argon2id/PBKDF2-hardened wallets. Exactly 21,000,000 ALPHA
   hard cap unchanged. P2P <code>:18333</code>, stratum <code>:18335</code>,
-  explorer at this site. Mainnet launch follows the external audit program —
-  see the <a href="roadmap.html">roadmap</a> and <a href="security.html">security</a>.</p>
+  explorer at this site. Testnet is paused while mainnet is the public
+  chain. Testnet coins have no value. See the <a href="roadmap.html">roadmap</a>
+  and <a href="security.html">security</a>.</p>
+</div>
+<div class="card" style="max-width:760px;margin-top:14px">
+  <h3>Validator pool split starts at height 210240 <span class="pill ok">active</span></h3>
+  <p style="color:var(--ink-faint);font-size:13px">Consensus update</p>
+  <p>From block <b>210240</b>, a mainnet coinbase must pay the validator pool
+  <code>1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf</code>. The miner receives 95% of
+  the subsidy and 80% of fees. Earlier blocks paid the miner 100% and stay
+  valid. Miners and both public seeds had to run the upgraded rules before
+  that height. Details: <a href="tokenomics.html">tokenomics</a>.</p>
+</div>
+<div class="card" style="max-width:760px;margin-top:14px">
+  <h3>Hybrid wallet address on website and Android <span class="pill ok">shipped</span></h3>
+  <p style="color:var(--ink-faint);font-size:13px">Wallet update</p>
+  <p>The same 12 words now restore a hybrid secp256k1 + ML-DSA-65 receive
+  address on the website wallet, the Android app and the node wallet.
+  Coins on the previous BIP84 address stay spendable and can be moved to
+  the quantum address. See <a href="wallet.html">wallet</a>.</p>
 </div>
 <div class="note">Announcements are published as milestones actually ship.
 We do not announce features before they are implemented and tested.</div>

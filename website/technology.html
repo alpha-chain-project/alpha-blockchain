@@ -48,7 +48,7 @@ stack — live on public mainnet.</p>
     <ul>
       <li><b>ML-DSA (FIPS 204)</b> — Dilithium-family lattice signatures via liboqs</li>
       <li><b>Hybrid mode</b> — secp256k1 ECDSA ‖ ML-DSA-65; both halves must verify</li>
-      <li><b>PQ spend type</b> — witness program v1, versioned algorithm IDs</li>
+      <li><b>PQ spend type</b> — witness program v2, versioned algorithm IDs</li>
       <li><b>PQ validator votes</b> — OP_REGISTER_PQ binding + hybrid attestations;
         <b>mandatory on mainnet</b> (<code>pos_require_pq</code>) — classical-only votes are rejected</li>
       <li><b>Wallet KDF</b> — node: Argon2id + AES-256-CBC. Browser: PBKDF2-310k + AES-256-GCM</li>
@@ -61,7 +61,7 @@ stack — live on public mainnet.</p>
       <li>In-block attestations, 2/3 quorum checkpoints, finality</li>
       <li>Slashing for provable equivocation — evidence-based only</li>
       <li>Delegation, unbonding delay, inactivity handling, key rotation (OP_ROTATE)</li>
-      <li>Reward accounting with OP_CLAIM. A pool split pays out only after a pool address is set; mainnet does not have one yet</li>
+      <li>Reward accounting with OP_CLAIM. The pool script is set. Blocks before height 210240 paid the miner 100%. From 210240 the coinbase pays 95/5 of subsidy and 80/20 of fees.</li>
       <li><b>Status:</b> live on mainnet; external audit coverage ongoing</li>
     </ul></div>
   <div class="card"><h3>L0 — Networking</h3>

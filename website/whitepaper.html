@@ -3,23 +3,34 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Whitepaper — Alpha Blockchain</title>
-<meta name="description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum signatures, 21M ALPHA tokenomics, security model and roadmap.">
+<meta name="description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, exact 21M ALPHA supply, wallets, mining, validators and security model.">
 <link rel="canonical" href="https://alphacoin.network/whitepaper.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Whitepaper — Alpha Blockchain">
-<meta property="og:description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, 21M ALPHA tokenomics, security model and roadmap.">
+<meta property="og:description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS, post-quantum signatures, exact 21M ALPHA supply, and the live mainnet security model.">
 <meta name="twitter:title" content="Whitepaper — Alpha Blockchain">
-<meta name="twitter:description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, 21M ALPHA tokenomics, security model and roadmap."><meta name="robots" content="index, follow">
+<meta name="twitter:description" content="Alpha Blockchain whitepaper: hybrid PoW + PoS, post-quantum signatures, exact 21M ALPHA supply, and the live mainnet security model.">
+<meta name="robots" content="index, follow">
 <link rel="stylesheet" href="assets/site.css?v=5">
 <style>
-.wp h2{margin-top:22px}
-.wp p,.wp li{color:var(--ink-dim)}
-.wp ul{padding-left:22px}
+.wp h2{margin-top:28px}
+.wp h3{margin-top:18px;font-size:18px}
+.wp p,.wp li,.wp td,.wp dd{color:var(--ink-dim)}
+.wp ul,.wp ol{padding-left:22px}
 .wp li{margin:6px 0}
 .wp .card{margin:14px 0}
+.wp-meta{color:var(--ink-faint);font-size:13.5px;margin:8px 0 18px}
+.wp-toc{background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;padding:16px 20px;margin:16px 0 8px}
+.wp-toc ol{margin:8px 0 0;padding-left:20px}
+.wp-toc a{color:var(--ink-dim)}
+.wp-toc a:hover{color:var(--accent-1)}
+.wp table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0 8px}
+.wp th,.wp td{padding:8px 10px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top}
+.wp th{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-faint)}
+.wp .kv{margin:12px 0}
 </style>
 <meta property="og:url" content="https://alphacoin.network/whitepaper.html">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Whitepaper — Alpha Blockchain", "url": "https://alphacoin.network/whitepaper.html", "description": "Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum signatures, 21M ALPHA tokenomics, security model and roadmap.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Whitepaper — Alpha Blockchain", "url": "https://alphacoin.network/whitepaper.html", "description": "Alpha Blockchain whitepaper: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, exact 21M ALPHA supply, wallets, mining, validators and security model.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
@@ -38,104 +49,238 @@
 <body><nav></nav><main>
 <section><div class="wrap wp" style="max-width:860px">
 <h1>Alpha Blockchain Whitepaper</h1>
-<p><b>Version 0.1 — development draft.</b> This document describes the protocol as
-implemented and specified to date. Sections marked <i>planned</i> are not yet live;
-we distinguish implemented behavior from roadmap explicitly.</p>
+<p class="wp-meta"><b>Version 1.0 — mainnet specification.</b> This document describes the protocol as implemented on public mainnet. Planned work is labelled as planned. Live numbers belong on the <a href="explorer.html">explorer</a>; this page states the rules.</p>
 
-<h2>1. Overview</h2>
-<p>Alpha Blockchain is a security-first, <b>quantum-ready</b> hybrid blockchain:
-a Bitcoin-derived UTXO/Proof-of-Work base layer extended with a Proof-of-Stake
-finality layer and a post-quantum signature stack, live on public mainnet.
-The native currency ALPHA has a hard maximum supply of exactly 21,000,000 coins.</p>
-<p>Design priorities, in order: security (including post-quantum),
-independently verifiable mining, secure validation, exact supply enforcement,
-performance, wallet safety, ecosystem breadth, and launch readiness.</p>
+<div class="wp-toc">
+  <b>Contents</b>
+  <ol>
+    <li><a href="#s1">Abstract</a></li>
+    <li><a href="#s2">Why Alpha exists</a></li>
+    <li><a href="#s3">Design principles</a></li>
+    <li><a href="#s4">Ledger and transactions</a></li>
+    <li><a href="#s5">Proof of work</a></li>
+    <li><a href="#s6">Proof of stake finality</a></li>
+    <li><a href="#s7">Post-quantum signatures</a></li>
+    <li><a href="#s8">Supply and tokenomics</a></li>
+    <li><a href="#s9">Wallets and keys</a></li>
+    <li><a href="#s10">Mining</a></li>
+    <li><a href="#s11">Network, RPC and APIs</a></li>
+    <li><a href="#s12">Products on the chain</a></li>
+    <li><a href="#s13">Security model</a></li>
+    <li><a href="#s14">Network parameters</a></li>
+    <li><a href="#s15">Current status and remaining work</a></li>
+    <li><a href="#s16">Risks and disclaimers</a></li>
+  </ol>
+</div>
 
-<h2>2. Consensus — implemented (PoW)</h2>
+<h2 id="s1">1. Abstract</h2>
+<p>Alpha Blockchain is a public, security-first ledger. Miners produce blocks with proof of work. Bonded validators lock selected blocks with proof-of-stake checkpoints. Spends can carry a classical secp256k1 signature and a post-quantum ML-DSA-65 signature together, so an attacker must break both families to steal a hybrid coin.</p>
+<p>The native coin is ALPHA. Consensus tracks issuance in integer alphasats and refuses any block that would push cumulative supply past <b>21,000,000 ALPHA</b>. One ALPHA equals 100,000,000 alphasats. There is no premine, no foundation allocation, and no second issuance schedule.</p>
+<p>Public mainnet is live. Two public seeds serve the chain and the website: <a href="https://alphacoin.network/">alphacoin.network</a> and <a href="https://seed2.alphacoin.network/">seed2.alphacoin.network</a>. The independent external audit is still open. This paper does not treat that audit as complete.</p>
+
+<h2 id="s2">2. Why Alpha exists</h2>
+<p>Bitcoin proved that a UTXO ledger, proof of work, and a hard supply cap can run without a custodian. That design still has three gaps that Alpha treats as protocol work, not as a later patch:</p>
 <ul>
-  <li><b>Proof of work v1:</b> SHA-256d over an 80-byte header (legacy blocks).</li>
-  <li><b>Proof of work v2 (quantum margin):</b> blocks with <code>version ≥ 0x40000000</code> use <code>SHA3-256(SHA256d(header))</code> — two structurally different hash functions, so no single hash break suffices. Mandatory past a per-network activation height.</li>
-  <li><b>Target spacing:</b> 120 seconds; difficulty retargets every 720 blocks with Bitcoin's clamp rule (actual timespan clamped to [¼, 4×]).</li>
-  <li><b>Subsidy:</b> 10 ALPHA at genesis, halving every 1,051,200 blocks; integer alphasats only.</li>
-  <li><b>Hard cap:</b> cumulative issuance is tracked in consensus and may never exceed 21,000,000 ALPHA; issuance ends at height 10,334,400.</li>
-  <li><b>Coinbase maturity:</b> 100 blocks.</li>
-  <li><b>Block weight:</b> 4,000,000 WU (BIP141); sigops limit 80,000.</li>
-  <li><b>Mempool:</b> fee-rate ordered, ancestor-aware policy with package acceptance + CPFP.</li>
+  <li><b>Signature lifetime.</b> secp256k1 is safe against classical computers. A large quantum computer running Shor’s algorithm could forge those signatures. Hybrid ML-DSA spends put a NIST-standard lattice signature on the same coin.</li>
+  <li><b>Hash diversity.</b> Bitcoin hashes a header with SHA-256 twice. Alpha’s PoW-v2 hashes that digest again with SHA3-256, so a break of one hash family is not enough to rewrite work.</li>
+  <li><b>Finality.</b> Proof of work chooses the chain with the most work. A deep reorg is expensive, not impossible. Alpha adds validator checkpoints: once two-thirds of the committee attests to a block, an ordinary proof-of-work reorg cannot silently replace it.</li>
 </ul>
+<p>Alpha keeps Bitcoin’s accounting model on purpose. Coins are unspent outputs. Scripts stay small. There is no EVM and no general smart-contract virtual machine. Tokens, the DEX, escrow and payments are script and OP_RETURN modules that every node replays from blocks.</p>
 
-<h2>3. Consensus — implemented (PoS finality)</h2>
-<p>Bonded validators (POSBOND outputs) are selected into a deterministic
-committee and cast attestations inside blocks; a 2/3 supermajority finalizes
-checkpoints, making finalized history immune to ordinary PoW reorganizations.
-Slashing applies only to objectively verifiable equivocation. Delegation,
-unbonding delay, inactivity handling, key rotation (OP_ROTATE) and OP_CLAIM
-reward payouts are implemented; the subsidy/fee split to the validator pool is
-enforced by consensus. Full specification and threat model: THREAT_MODELS.md.</p>
+<h2 id="s3">3. Design principles</h2>
+<ol>
+  <li><b>Security first.</b> Consensus, wallet, mining and API changes ship with tests. A feature that cannot be checked by a node is not a consensus feature.</li>
+  <li><b>Exact money.</b> Subsidy, fees, the 21 million cap, and the miner/validator split are integer rules. Floating point is not used in consensus.</li>
+  <li><b>Self-custody.</b> Seeds stay on the device that created them. The public website never receives a private key.</li>
+  <li><b>Verifiability.</b> Supply, rewards, bonds and history are facts a full node can recompute. The explorer reads the node; it does not invent balances.</li>
+  <li><b>Honest status.</b> Implemented work, partial work and planned work are labelled separately. No page on this site publishes a price, a market cap, or an audit that does not exist.</li>
+  <li><b>Preservation.</b> Bitcoin-derived rules stay where they are sound: UTXO, SegWit, Taproot, median-time-past, coinbase maturity, and fail-closed RPC.</li>
+</ol>
 
-<h2>3a. Post-quantum security layer — implemented</h2>
+<h2 id="s4">4. Ledger and transactions</h2>
+<p>Alpha is a UTXO chain. A transaction consumes previous outputs and creates new ones. The sum of inputs must cover the sum of outputs; the difference is the fee. Nodes reject a transaction that spends an output twice, spends an immature coinbase, or fails script.</p>
+<h3>4.1 Script</h3>
 <ul>
-  <li><b>ML-DSA signatures (NIST FIPS 204):</b> lattice-based, quantum-resistant signing via the <code>pqcrypto</code>/liboqs bindings. Parameter sets ML-DSA-44/65/87.</li>
-  <li><b>Hybrid signatures:</b> <code>secp256k1-ECDSA(64B) ‖ ML-DSA-65(3309B)</code> — BOTH halves must verify. An attacker must break classical ECC <i>and</i> lattice crypto simultaneously.</li>
-  <li><b>PQ spend type:</b> witness program v2. The commitment is <code>SHA256d("ALPHAPQ1" || alg || keys)</code>. A hybrid spend reveals the secp256k1 key and the ML-DSA-65 key, and both signatures must verify.</li>
-  <li><b>Wallet upgrade:</b> the same 12 words still open the old BIP84 address. The wallet also derives BIP86 Taproot and a hybrid ML-DSA address. Coins on the old address can be sent to the new address at any time. Old addresses are not deleted.</li>
-  <li><b>Validator PQ attestations:</b> <code>OP_REGISTER_PQ</code> binds an ML-DSA pubkey to a validator; votes carry hybrid signatures over a domain-separated digest (<code>ALPHA-POS-VOTE-PQ-v1</code>).</li>
-  <li><b>Wallet:</b> node wallet derives encrypted PQ keypairs (Argon2id KDF + AES-256-CBC); browser wallet passphrase envelope is PBKDF2-SHA-256 (310k iterations) + AES-256-GCM with per-wallet salt. Website and Android wallets restore the hybrid address from the 12 words.</li>
-  <li><b>Honest scope:</b> PQ-only (non-hybrid) spend types and external audit of the PQ path are tracked follow-ups — nothing here is claimed beyond implemented, tested code.</li>
+  <li>Legacy pay-to-pubkey-hash and pay-to-script-hash.</li>
+  <li>SegWit v0: P2WPKH and P2WSH.</li>
+  <li>Taproot: BIP341 key path and BIP342 script path.</li>
+  <li>Witness program v2: hybrid post-quantum spends. The commitment is <code>SHA256d("ALPHAPQ1" || alg || keys)</code>.</li>
+  <li>Timelocks: absolute locktime, BIP68 sequence locks, BIP112 CSV, and CLTV against median-time-past.</li>
 </ul>
+<p>From genesis, Alpha enforces BIP34 height-in-coinbase, BIP66 strict DER signatures, BIP141 witness rules, and BIP147 NULLDUMMY. Block weight is capped at 4,000,000 weight units. The weighted sigop limit is 80,000. A single transaction may not exceed 400,000 weight units.</p>
+<h3>4.2 Addresses</h3>
+<p>Mainnet SegWit and hybrid addresses use the human-readable prefix <code>alpha</code>, so they start with <code>alpha1</code>. Testnet uses <code>alphat1</code>. Regtest uses <code>alphart1</code>. Legacy base58 addresses also exist: mainnet P2PKH starts with <code>1</code>, P2SH with <code>3</code>. The hybrid receive address on the website wallet and the Android app is an <code>alpha1</code> witness-v2 address derived from the same 12 words as the older BIP84 address.</p>
+<h3>4.3 Mempool</h3>
+<p>Unconfirmed transactions wait in the mempool, ordered by fee rate. Ancestor packages are accepted together, so a child can pay for a parent (CPFP). Replace-by-fee is supported. Policy limits stop a single peer from filling the mempool with dust or oversized packages.</p>
 
-<h2>4. Transaction layer</h2>
+<h2 id="s5">5. Proof of work</h2>
+<p>A miner builds a block, then searches for a nonce whose work hash is below the current target. The node that receives the block recomputes the same hash. If the hash is too high, the block is rejected, whoever sent it.</p>
+<h3>5.1 PoW-v1 and PoW-v2</h3>
 <ul>
-  <li>UTXO model; canonical serialization; no floating point in consensus.</li>
-  <li>Script: legacy + SegWit v0 (P2WPKH/P2WSH) + Taproot key-path and script-path (BIP341/342).</li>
-  <li>Relative/absolute timelocks: BIP68 sequence locks, BIP112 CSV/CLTV with median-time-past.</li>
-  <li>Replace-by-fee, CPFP, coin selection and PSBT support in the wallet.</li>
+  <li><b>PoW-v1:</b> <code>SHA256d(header)</code> over the 80-byte header. Kept so a node can still describe the older rule.</li>
+  <li><b>PoW-v2:</b> <code>SHA3-256(SHA256d(header))</code> for blocks with <code>version ≥ 0x40000000</code>.</li>
 </ul>
-
-<h2>5. Tokenomics</h2>
-<p>Emission is a truncated geometric series verified to sum to exactly
-21,000,000 ALPHA in integer alphasats — zero dust. The untruncated schedule
-would exceed the cap by 24,000 ALPHA, so the final era is truncated to
-873,600 blocks. After issuance ends, miners earn transaction fees only.
-Reward split (consensus rule; activates on mainnet once the validator pool
-payout address is configured — until then 100% of rewards go to miners):
-95/5 miner/validator on subsidy, 80/20 on fees —
-paid from the same 21M supply, never new issuance.</p>
-<p>Stablecoin issuance is postponed; no pegged asset exists or is planned for
-launch. The DEX will distinguish native assets from any future bridged assets.</p>
-
-<h2>6. Security model</h2>
+<p>On mainnet, PoW-v2 is mandatory from block 1. Every public block on the live chain is a v2 block. SHA-256 and SHA3-256 are different constructions. A future weakness in one function does not automatically weaken the other.</p>
+<p>Grover’s algorithm can speed up a preimage search by a square root. It does not turn mining into a free operation, and it does not let a quantum miner skip the second hash. PoW-v2 is a margin, not a claim that proof of work becomes quantum-proof.</p>
+<h3>5.2 Timing and difficulty</h3>
 <ul>
-  <li>Defense in depth: consensus rules, mempool policy, P2P hardening, RPC auth, encrypted wallet storage, post-quantum signatures.</li>
-  <li>RPC is fail-closed: without configured credentials every request is rejected; binds localhost only.</li>
-  <li>Wallet seeds are encrypted at rest — node wallet uses <b>Argon2id</b> KDF + AES-256-CBC; browser wallet uses PBKDF2-SHA-256 (310k) + AES-256-GCM with per-wallet salt. Private keys never leave the device.</li>
-  <li>Custom cryptography was replaced with the reviewed <code>cryptography</code> library; PQ primitives use the NIST-standardized <code>pqcrypto</code>/liboqs bindings.</li>
-  <li>P2P hardening: per-peer rate limits, strike→ban, peer-count caps, orphan/message-size limits; stratum requires password auth + rate-limited submits.</li>
-  <li>Known critical items tracked openly: see SECURITY_RISK_REPORT.md — nothing is claimed "unhackable".</li>
+  <li>Target spacing: <b>120 seconds</b>.</li>
+  <li>Retarget window: <b>720 blocks</b>, about 24 hours at the target.</li>
+  <li>Clamp: the measured timespan is limited to between one quarter and four times the expected window, the same shape as Bitcoin’s rule.</li>
+  <li>A block timestamp more than two hours ahead of the node clock is rejected.</li>
+  <li>Median-time-past uses the previous 11 blocks.</li>
 </ul>
+<p>Mainnet launched at a CPU-friendly difficulty limit so a small miner could find blocks. Historical difficulty resets are recorded in chain parameters and stay there, because old blocks must keep validating under the rule they were mined with. After height 202118 the original limit is restored and the 120 second target applies again. Difficulty then moves only through the normal retarget.</p>
+<h3>5.3 Coinbase</h3>
+<p>The first transaction in a block is the coinbase. It pays the subsidy plus the fees of the transactions in that block. A coinbase output cannot be spent until <b>100</b> further blocks have been added. The coinbase script must carry the block height. A coinbase that claims more than the schedule allows is invalid, and the supply-cap check runs before the UTXO set changes.</p>
 
-<h2>7. Network parameters</h2>
+<h2 id="s6">6. Proof of stake finality</h2>
+<p>Proof of work decides which blocks exist. Proof of stake decides which recent history is locked. A validator is a node operator who locks ALPHA and signs checkpoints. The website wallet is not a validator. The validator key lives in the node wallet on the machine that runs the node.</p>
+<h3>6.1 Bond and registration</h3>
+<ul>
+  <li>Minimum bond: <b>100 ALPHA</b>. There is no consensus maximum.</li>
+  <li>The bond is a <code>POSBOND</code> output. It is collateral, and it can be slashed for proven equivocation.</li>
+  <li>The validator publishes a public key on chain. On mainnet the validator must also bind an ML-DSA key with <code>OP_REGISTER_PQ</code>.</li>
+  <li>The setup wizard uses a 1000-block lock, about 33 hours at the 120 second target. Consensus also applies a 100-block unbonding delay before withdrawing stake stops counting toward voting weight.</li>
+</ul>
+<h3>6.2 Checkpoints and quorum</h3>
+<p>Mainnet checkpoints fall every <b>720 blocks</b>. Eligible validators attest to a height and a block hash. Votes travel inside blocks as <code>POSV</code> attestations and are also gossiped. A checkpoint finalizes when at least two-thirds of eligible bonded stake signs the same hash. Committee size on mainnet is 0, which means every eligible validator may vote.</p>
+<p>After a checkpoint is finalized, consensus rejects a reorganization that would undo it. Ordinary proof-of-work competition can still replace unfinalized tip blocks. Finality is a lock on history, not a replacement for mining.</p>
+<h3>6.3 Rewards, claims and slashing</h3>
+<p>The validator pool address is <code>1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf</code>. Blocks before height <b>210240</b> paid the miner 100 percent of subsidy and fees, and those blocks stay valid. From height 210240, consensus requires the coinbase to pay:</p>
+<ul>
+  <li><b>95%</b> of the subsidy to the miner and <b>5%</b> to the validator pool.</li>
+  <li><b>80%</b> of fees to the miner and <b>20%</b> to the validator pool.</li>
+</ul>
+<p>Those coins come from the same 21 million supply. The split does not mint extra ALPHA. Validators claim with <code>OP_CLAIM</code>. Delegators claim with <code>OP_CLAIMD</code>. Of rewards attributed to delegated bond weight, <b>80%</b> goes to delegators and <b>20%</b> is the operator share.</p>
+<p>Slashing applies only to equivocation a node can verify: two conflicting votes for the same checkpoint. An offline validator misses rewards. Going offline is not itself a slash. A delegator shares the validator’s slash risk.</p>
+<h3>6.4 Keys and inactivity</h3>
+<p><code>OP_ROTATE</code> changes a validator key without throwing away the bond. The rotation is journaled, so a reorg restores the previous key. Stake that can be withdrawn inside the unbonding delay does not count toward voting weight. Mainnet votes must be hybrid. A classical-only attestation is rejected.</p>
+
+<h2 id="s7">7. Post-quantum signatures</h2>
+<p>Alpha’s spend rule for a hybrid output is conjunction, not a choice. Both signatures must verify.</p>
+<ul>
+  <li><b>Classical half:</b> secp256k1 ECDSA, 64 bytes. This is the curve Bitcoin uses.</li>
+  <li><b>Post-quantum half:</b> ML-DSA-65, NIST FIPS 204, 3309 bytes. Lattice signatures have no known practical break from Shor’s algorithm.</li>
+  <li><b>Hybrid blob:</b> the two signatures concatenated. If either half fails, the spend fails.</li>
+</ul>
+<p>ML-DSA-44, ML-DSA-65 and ML-DSA-87 are implemented as versioned algorithm IDs. Hybrid wallet spends use ML-DSA-65. SLH-DSA primitives are also present in the post-quantum module for algorithm agility. A later scheme can be added under a new ID without rewriting the meaning of old outputs.</p>
+<p>A hybrid spend reveals the secp256k1 public key and the ML-DSA-65 public key. The chain stores the hash commitment until the coin is spent, the same privacy pattern as hashed Bitcoin addresses.</p>
+<p>Validator votes use a domain-separated digest, <code>ALPHA-POS-VOTE-PQ-v1</code>, and the same hybrid signature rule. A quantum attacker who can forge only secp256k1 still cannot forge a mainnet attestation.</p>
+<p>What is not claimed: a PQ-only spend type that drops the classical half is a documented follow-up, not a live rule. The external audit of the post-quantum path is still open. Hybrid mode exists so that a later break of either family does not, by itself, empty a wallet.</p>
+
+<h2 id="s8">8. Supply and tokenomics</h2>
+<p>Issuance is a truncated geometric series. The first era pays 10 ALPHA per block. The subsidy halves every 1,051,200 blocks, about four years at the 120 second target. The untruncated series would pay 21,024,000 ALPHA, which is 24,000 over the cap. Era 9 is therefore shortened to 873,600 blocks. Issuance ends at height <b>10,334,400</b>. After that, miners earn fees only.</p>
+<table>
+  <tr><th>Era</th><th>Start height</th><th>Subsidy</th><th>Cumulative ALPHA</th></tr>
+  <tr><td>0</td><td>0</td><td>10</td><td>10,512,000</td></tr>
+  <tr><td>1</td><td>1,051,200</td><td>5</td><td>15,768,000</td></tr>
+  <tr><td>2</td><td>2,102,400</td><td>2.5</td><td>18,396,000</td></tr>
+  <tr><td>3</td><td>3,153,600</td><td>1.25</td><td>19,710,000</td></tr>
+  <tr><td>4</td><td>4,204,800</td><td>0.625</td><td>20,367,000</td></tr>
+  <tr><td>5</td><td>5,256,000</td><td>0.3125</td><td>20,695,500</td></tr>
+  <tr><td>6</td><td>6,307,200</td><td>0.15625</td><td>20,859,750</td></tr>
+  <tr><td>7</td><td>7,358,400</td><td>0.078125</td><td>20,941,875</td></tr>
+  <tr><td>8</td><td>8,409,600</td><td>0.0390625</td><td>20,982,937.50</td></tr>
+  <tr><td>9</td><td>9,460,800</td><td>0.01953125</td><td>21,000,000.00</td></tr>
+</table>
+<p>The full table, including block counts, is on the <a href="tokenomics.html">tokenomics</a> page. <code>tools/emission_sim.py</code> recomputes the same schedule in integer alphasats. Consensus rejects a block whose cumulative issuance would exceed <code>MAX_MONEY</code>.</p>
+<p>User-issued tokens are a separate registry. A token is not ALPHA, and listing a token is not an endorsement. No ALPHA-pegged stablecoin exists. Bridged assets, if they are ever supported, will be labelled as bridged.</p>
+
+<h2 id="s9">9. Wallets and keys</h2>
+<p>Alpha has more than one wallet, and they are not interchangeable.</p>
+<ul>
+  <li><b>Website wallet.</b> Runs in the browser. A 12-word BIP39 seed derives BIP84, BIP86 Taproot, and the hybrid ML-DSA address. The passphrase envelope is PBKDF2-SHA-256 with 310,000 iterations, a per-wallet salt, and AES-256-GCM. Ciphertext may sit in local storage. The seed is not uploaded.</li>
+  <li><b>Android app.</b> Restores the same hybrid address from the same 12 words. Mining in the app pays that address.</li>
+  <li><b>Node wallet.</b> Used by a full node and by validators. Encryption is Argon2id plus AES-256-CBC, with a SHA-256 tag on the master key so a wrong passphrase fails closed. <code>upgradewallet</code> adds BIP84, BIP86 and hybrid keys. Post-quantum secrets are stored encrypted with the other keys.</li>
+</ul>
+<p>Old BIP84 coins remain spendable. The website wallet can move those coins to the quantum address. Old addresses are not deleted. Anyone who still holds a 12-word backup can restore every derived address.</p>
+<p>A validator must not treat the browser wallet as the bond key. Bonding, voting and unstaking happen on the node that holds <code>wallet.json</code>.</p>
+
+<h2 id="s10">10. Mining</h2>
+<p>Mining is permissionless. A miner needs a payout address and a way to obtain work. The node checks the proof. Software cannot award itself a larger subsidy than consensus allows.</p>
+<ul>
+  <li><b>Browser mining.</b> The page hashes PoW-v2 in the tab and can submit pool shares. Leaving the tab pauses the work.</li>
+  <li><b>Android mining.</b> One tap starts a 24-hour session. The screen may turn off while the notification stays up. Swiping the app away stops the session.</li>
+  <li><b>Desktop miner.</b> CPU threads are chosen by the operator. When OpenCL is available and the GPU digest matches the node, the miner also hashes on the graphics card. <code>--no-gpu</code> turns that off.</li>
+  <li><b>Solo, getwork and stratum.</b> Solo pays the finder of the block. Pool shares pay for contributed work after the pool finds a block. Public stratum is password-protected and rate-limited.</li>
+</ul>
+<p>From height 210240 the miner’s coinbase must include the validator-pool output. An old miner that still builds a 100-percent miner coinbase produces a block the upgraded nodes reject.</p>
+
+<h2 id="s11">11. Network, RPC and APIs</h2>
+<p>Nodes speak a Bitcoin-style peer protocol: version handshake, headers-first sync, inventory relay, and block download. Mainnet magic is <code>0xD9B4BEF9</code>. The public peer port is <b>8333</b>. Seeds in the node software are <code>68.178.163.58</code>, <code>seed.alphacoin.network</code> and <code>seed2.alphacoin.network</code>.</p>
+<p>JSON-RPC binds to localhost. Mainnet RPC is <code>127.0.0.1:8332</code>. Authentication uses the datadir cookie and fails closed: a request without credentials is rejected. Sensitive methods stay behind that local gate. The public website does not expose RPC.</p>
+<p>The public REST API is <code>https://alphacoin.network/api</code>. It serves chain stats, blocks, transactions, addresses, mining work, tokens and market data. It is rate-limited. It can broadcast a signed transaction. It cannot spend a wallet. The API guide is <a href="api.html">api.html</a>.</p>
+<p>Peer policy includes rate limits, strike-and-ban, peer-count caps, and message-size limits. Eclipse resistance and load testing remain on the open security list.</p>
+
+<h2 id="s12">12. Products on the chain</h2>
+<p>The products are clients of the same ledger. None of them is a second consensus.</p>
+<ul>
+  <li><b>Explorer</b> — blocks, transactions, addresses, mempool.</li>
+  <li><b>Wallet</b> — self-custody receive and send, including the hybrid address.</li>
+  <li><b>Mining tools</b> — browser, Android, desktop CPU/GPU, pool and stratum.</li>
+  <li><b>Validators</b> — bond, PQ key binding, attestations, claims.</li>
+  <li><b>Node Agent</b> — a desktop window that starts, stops and monitors the node, miner, validator and website processes. The Android Devices tab pairs with that agent. Validator keys stay on the node.</li>
+  <li><b>Tokens</b> — user issuance through OP_RETURN. Supply of a token is independent of the 21 million ALPHA cap.</li>
+  <li><b>DEX and AMM</b> — order book and constant-product pools, replayed by every node. The engine is on mainnet. A market appears only after someone opens one. This paper does not invent a price.</li>
+  <li><b>Payments</b> — invoices and merchant checkout, settled as ordinary ALPHA transfers.</li>
+</ul>
+<p>NFT, identity, domains, RWA and enterprise modules exist in the node software as optional OP_RETURN applications. They are not required to use ALPHA, and they are not a promise of a listed market.</p>
+
+<h2 id="s13">13. Security model</h2>
+<p>An attacker who wants to rewrite a finalized payment has to beat several independent checks at once: more proof of work than the honest chain, a valid script on every spend, and a two-thirds hybrid-signed validator quorum if the target block is already finalized.</p>
+<ul>
+  <li>Consensus re-verifies every rule on every node. A website cannot declare a block valid.</li>
+  <li>Hybrid spends need both signature families. Validator votes on mainnet need both families.</li>
+  <li>PoW-v2 needs both hash functions.</li>
+  <li>Wallet ciphertext is useless without the passphrase. Browser wallets use PBKDF2-310k. Node wallets use Argon2id.</li>
+  <li>RPC stays on localhost. Public endpoints are an allowlist with rate limits and a body-size cap.</li>
+  <li>Classical cryptography uses the reviewed <code>cryptography</code> library. Post-quantum signatures use NIST ML-DSA through the project’s PQ bindings.</li>
+</ul>
+<p>Known open items are listed on the <a href="security.html">security</a> page and the <a href="roadmap.html">roadmap</a>. They include the external firm audit, further peer-to-peer hardening, and remaining wallet work. Nothing in this paper claims the system is unhackable.</p>
+
+<h2 id="s14">14. Network parameters</h2>
 <dl class="kv">
-  <dt>Chains</dt><dd><b>mainnet live</b> · testnet · regtest</dd>
-  <dt>Testnet magic</dt><dd>0x0709110B · P2P :18333 · stratum :18335 · RPC :18332 (localhost, cookie auth)</dd>
-  <dt>Mainnet magic</dt><dd>0xD9B4BEF9 · P2P :8333 · RPC :8332 (planned)</dd>
-  <dt>Address HRIs</dt><dd>alpha1… / alphat1… (bech32), base58 legacy/P2SH</dd>
-  <dt>Genesis</dt><dd>"The Times 03/Jan/2009 Chancellor on brink of second bailout for banks"</dd>
+  <dt>Mainnet</dt><dd>live · magic 0xD9B4BEF9 · P2P :8333 · stratum :8335 · RPC 127.0.0.1:8332</dd>
+  <dt>Testnet</dt><dd>magic 0x0709110B · P2P :18333 · stratum :18335 · RPC :18332 · currently paused while mainnet is the public network</dd>
+  <dt>Regtest</dt><dd>local chain · magic 0xDAB5BFFA · addresses alphart1…</dd>
+  <dt>Addresses</dt><dd>alpha1… mainnet · alphat1… testnet · legacy 1… and 3…</dd>
+  <dt>Block target</dt><dd>120 seconds · retarget every 720 blocks</dd>
+  <dt>Subsidy</dt><dd>10 ALPHA · halving every 1,051,200 blocks · ends at height 10,334,400</dd>
+  <dt>Cap</dt><dd>exactly 21,000,000 ALPHA</dd>
+  <dt>PoW-v2</dt><dd>mandatory from mainnet height 1</dd>
+  <dt>PoS</dt><dd>enabled · 100 ALPHA minimum bond · checkpoint every 720 blocks · PQ votes required</dd>
+  <dt>Pool split</dt><dd>starts at height 210240 · pool 1MhJ4VsCgwtQ41VCwZmhNt4pDwiHU65agf</dd>
+  <dt>Maturity</dt><dd>coinbase outputs spendable after 100 blocks</dd>
+  <dt>Genesis</dt><dd>The Times 03/Jan/2009 Chancellor on brink of second bailout for banks</dd>
+  <dt>Seeds</dt><dd>alphacoin.network · seed.alphacoin.network · seed2.alphacoin.network</dd>
 </dl>
 
-<h2>8. Roadmap</h2>
-<p><b>Mainnet is live</b> on the post-quantum codebase. In progress:
-external audit coverage (including the PQ path), performance work, wallet
-remainder, API polish, adversarial testing, and further module rollout.
-Mainnet launch is gated on the audit program.</p>
-<p>See <a href="roadmap.html">roadmap.html</a> for the live status board.</p>
-
-<h2>9. Risks &amp; disclaimers</h2>
+<h2 id="s15">15. Current status and remaining work</h2>
+<p>Mainnet produces blocks, serves the explorer, and accepts hybrid spends. The validator pool split is consensus-active from height 210240. The website wallet, Android app and node wallet can all show the hybrid address from the same 12 words.</p>
+<p>Work that is still open, and is not described here as finished:</p>
 <ul>
-  <li>Alpha <b>mainnet is live</b> from genesis on the post-quantum codebase; the external audit program continues in parallel.</li>
-  <li>The post-quantum signature layer is implemented and unit-tested; it has not yet undergone independent external audit.</li>
-  <li>ML-DSA is a NIST standard, but no cryptographic construction should be assumed permanently unbreakable — hybrid mode exists precisely so a future break of either family does not compromise funds.</li>
-  <li>Nothing on this site is financial advice; testnet ALPHA has no value; mainnet ALPHA is mineable.</li>
+  <li>Independent external audit of consensus, wallet and the post-quantum path.</li>
+  <li>More public seeds, DNS failover if the primary website host is down, and a longer monitoring soak.</li>
+  <li>Remaining wallet items: BIP44 change-chain derivation and a further browser-wallet hardening pass.</li>
+  <li>Adversarial network tests that are still listed as remaining: eclipse simulation, load testing, dependency scanning.</li>
+  <li>A first public DEX market. The engine is deployed; an empty book means no market has been opened.</li>
+  <li>Official community channels. Until they are published on the community page, they are not official.</li>
 </ul>
+<p>The live status board is the <a href="roadmap.html">roadmap</a>. If this paper and a node disagree, the node is the authority.</p>
+
+<h2 id="s16">16. Risks and disclaimers</h2>
+<ul>
+  <li>Mainnet is live and still young. It does not have Bitcoin’s years of public attack history or liquidity.</li>
+  <li>The post-quantum layer is implemented and tested in this repository. It has not yet passed an independent external audit.</li>
+  <li>ML-DSA is a NIST standard. No signature scheme should be assumed safe forever. Hybrid verification is the hedge.</li>
+  <li>A validator bond can be slashed for equivocation. A delegator shares that risk. Locked coins cannot be spent until the bond unlocks.</li>
+  <li>Testnet and regtest coins have no value. Mainnet ALPHA is mineable. Nothing on this site is an offer, a yield promise, or financial advice.</li>
+  <li>Downloads are unsigned until signed releases exist. Check the source of any file before running it.</li>
+  <li>Official staff will never ask for a seed phrase, a private key, or a wallet password.</li>
+</ul>
+
+<div class="note">Related pages: <a href="technology.html">Technology</a> · <a href="architecture.html">Architecture</a> · <a href="tokenomics.html">Tokenomics</a> · <a href="security.html">Security</a> · <a href="roadmap.html">Roadmap</a> · <a href="api.html">API</a></div>
 </div></section>
 </main>
 <script src="assets/site.js?v=8"></script><script>nav('wp');footer();</script>

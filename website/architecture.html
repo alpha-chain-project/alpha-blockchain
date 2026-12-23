@@ -32,7 +32,9 @@
 <section><div class="wrap">
 <h1>Blockchain architecture</h1>
 <p class="sub">A layered design: each layer has its own security boundary and can be
-audited, upgraded and replaced independently.</p>
+audited, upgraded and replaced independently. Miners write blocks. Validators
+finalize checkpoints. Wallets, the explorer and the DEX only read or submit
+transactions; they do not change consensus.</p>
 
 <!-- Layer stack diagram -->
 <svg viewBox="0 0 720 396" style="width:100%;max-width:720px;display:block;margin:18px auto" role="img" aria-label="Alpha layered architecture L0 to L4">

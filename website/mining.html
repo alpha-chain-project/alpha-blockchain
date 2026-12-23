@@ -69,14 +69,13 @@
   <div class="step"><b>1</b><span>On the Android phone, open <a href="downloads.html">Downloads</a> in Chrome and tap <b>Alpha for Android</b>.</span></div>
   <div class="step"><b>2</b><span>If Android asks, allow installs from the browser, then open the downloaded file.</span></div>
   <div class="step"><b>3</b><span>In the app, open <b>Wallet</b>. Create a wallet, or paste the same 12 words as the website wallet. Write the words on paper. Mining pays that alpha1 address.</span></div>
-  <div class="step"><b>4</b><span>Open <b>Mining</b>. Two big buttons sit at the top: <b>Pool mining</b> (leave this on) and <b>Solo</b>. Set threads (1 is light), then tap <b>Start 24-hour mining</b>. A phone alone can take many days to find one coin; pool shares are how that work is paid.</span></div>
+  <div class="step"><b>4</b><span>Open <b>Mining</b>. <b>Pool mining</b> is selected by default, and <b>Solo</b> stays available. Set threads, then tap <b>Start 24-hour mining</b>. A phone alone can take many days to find one coin; pool shares are how that work is paid.</span></div>
   <div class="step"><b>5</b><span>Shares are tickets. Coins show as pool pending after the pool finds a block, then in the wallet balance. After 24 hours, tap once more.</span></div>
 </div>
-<p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android-v1.3.0.apk">Download Alpha for Android</a></p>
+<p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android-v1.4.7.apk">Download Alpha for Android</a></p>
 <h2 style="margin-top:28px">Mining guide</h2>
 <p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
-can never claim more than the protocol allows. CPU-only PoW; every miner below is a
-small Python script, no compile step.</p>
+can never claim more than the protocol allows. The desktop miner hashes on the CPU processes you choose and on the GPU when the graphics card produces the same digest as the node.</p>
 
 <div class="card" style="margin:18px 0;border-color:rgba(94,230,255,.35)">
 <h3 style="margin-top:0">What do you want to do?</h3>
@@ -107,7 +106,8 @@ small Python script, no compile step.</p>
 <p>Everything is in the public repo — no binaries to trust, you run the audited Python source:</p>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
 cd alpha-blockchain
-# requirements: Python 3.10+ — that's it, stdlib only</pre>
+pip install -r requirements.txt
+# Python 3.10+ · cryptography · pqcrypto · dilithium-py</pre>
 <p style="font-size:14px">Or download single files:
 <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alphad.py">alphad.py</a> (node) ·
 <a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a> (solo) ·
@@ -136,8 +136,9 @@ TCP port is exposed.</p>
 
 <h3 style="margin-top:26px">Step 2 — Get a payout address</h3>
 <p>Open <a href="wallet.html">the wallet</a> on this site and create a wallet — or run
-<code>python alpha_cli.py getnewaddress</code> on your node. Addresses look like
-<code>alphart1…</code> (regtest), <code>alphat1…</code> (testnet), <code>alpha1…</code> (mainnet).</p>
+<code>python alpha_cli.py getnewaddress</code> on your node. Mainnet addresses start with
+<code>alpha1…</code>. The website wallet pays mining to the quantum address. Testnet uses
+<code>alphat1…</code>. Regtest uses <code>alphart1…</code>.</p>
 
 <h3 style="margin-top:26px">How a mined block flows</h3>
 <svg viewBox="0 0 720 150" style="width:100%;max-width:720px;display:block;margin:14px auto" role="img" aria-label="Mining flow: miner requests work, grinds PoW-v2, submits, node verifies and pays reward">
@@ -203,8 +204,7 @@ python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
 
 # mainnet (live — local node, default rpc :8332):
 python mine_alpha.py --address alpha1…</pre>
-<p><b>CPU control:</b> <code>--threads N</code> (default <code>0</code> = every core), <code>--maxtries N</code> nonces per round, <code>--timeout N</code>
-RPC timeout. Each thread grinds a unique coinbase extranonce — no duplicate work.</p>
+<p><b>CPU and GPU:</b> <code>--threads N</code> starts N CPU processes (default <code>0</code> = every logical processor). The miner also uses the GPU unless you pass <code>--no-gpu</code>. The printed hashrate is the number of hashes actually performed in the last few seconds. A nonce is submitted only after the CPU digest meets the target.</p>
 
 <h3 style="margin-top:26px">Method B — Pool mining (getwork / submitwork)</h3>
 <p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/pool_miner.py">pool_miner.py</a>
@@ -270,9 +270,9 @@ currently offline while mainnet is the focus; it will return for testing.</p>
       <li>Share submissions are rate-limited; getwork is rate-limited per address</li>
     </ul></div>
 </div>
-<div class="note"><b>Choosing threads:</b> the miner at the top of this page defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). Other CPU miners default to every core.
-Mining is CPU-only proof-of-work. A graphics card is not used for this hash.
-More threads means more hashes per second until the processors are full.
+<div class="note"><b>Choosing threads:</b> the browser miner defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). The desktop miner defaults to every logical processor and also hashes on the GPU when OpenCL is available.
+More CPU processes use more of the machine. On a full desktop, 8 processes can keep the processors near full load.
+The hashrate shown by the desktop miner is counted from hashes it actually performed.
 SHA-256d (v1 blocks) / SHA3-256(SHA256d) (v2 blocks), same class as early
 Bitcoin CPU mining with an added quantum margin.</div>
 <div class="note"><b>Mainnet is live</b> — PoW-v2 mining from genesis; PoS finality and

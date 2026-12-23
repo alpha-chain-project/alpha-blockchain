@@ -40,9 +40,10 @@
 <div class="hero wrap">
   <img class="mark" src="assets/logo-mark.svg" alt="Alpha Blockchain logo">
   <h1>Alpha <span class="grad">Blockchain</span></h1>
-  <p class="lede">The <b>quantum-ready</b> hybrid <b>Proof-of-Work + Proof-of-Stake</b> ecosystem.
-     Exactly <b>21,000,000 ALPHA</b> — ever. Hybrid classical + post-quantum signatures,
-     double-hash mining, and a wallet hardened for the post-quantum era.</p>
+  <p class="lede">The <b>quantum-ready</b> hybrid <b>Proof-of-Work + Proof-of-Stake</b> chain.
+     Exactly <b>21,000,000 ALPHA</b> — ever. Miners produce 120-second blocks.
+     Validators lock checkpoints. Hybrid classical and post-quantum signatures
+     protect spends, and the same 12-word wallet works on the website and Android.</p>
   <div class="cta-row">
     <a class="btn btn-primary" href="wallet.html">Open Wallet</a>
     <a class="btn btn-ghost" href="explorer.html">Explore Mainnet</a>
@@ -54,6 +55,7 @@
     <span class="badge done">PoW-v2: SHA256d + SHA3-256</span>
     <span class="badge done">Argon2id wallet encryption</span>
     <span class="badge done">PQ-mandatory validator votes</span>
+    <span class="badge done">Pool split from height 210240</span>
     <span class="badge done">Mainnet live</span>
   </div>
 </div>
@@ -62,10 +64,10 @@
   <h2>How Alpha works</h2>
   <p class="sub">Miners find blocks. Validators lock those blocks in. Your wallet, explorer and miner all read the same chain.</p>
   <div class="steps">
-    <div class="step"><b>1 · Wallet</b><span>Create an address in the browser. The seed stays on your device.</span></div>
-    <div class="step"><b>2 · Coins</b><span>Mine a block, or receive ALPHA. Every coin is a UTXO on the chain.</span></div>
-    <div class="step"><b>3 · Mine</b><span>PoW-v2 (SHA256d then SHA3-256) every 120 seconds. Target, not a timer.</span></div>
-    <div class="step"><b>4 · Finalize</b><span>A validator bonds 100 ALPHA and signs checkpoints. 2/3 of the committee locks finality.</span></div>
+    <div class="step"><b>1 · Wallet</b><span>Create a 12-word wallet in the browser or the Android app. The seed stays on your device. Receive on the quantum address.</span></div>
+    <div class="step"><b>2 · Coins</b><span>Mine a block, earn pool shares, or receive ALPHA. Every coin is an unspent output on the chain.</span></div>
+    <div class="step"><b>3 · Mine</b><span>PoW-v2 hashes SHA256d, then SHA3-256. The target is 120 seconds. Difficulty retargets; the clock does not mint blocks.</span></div>
+    <div class="step"><b>4 · Finalize</b><span>A validator bonds 100 ALPHA and signs checkpoints with a hybrid vote. Two-thirds of eligible stake locks finality.</span></div>
   </div>
   <svg viewBox="0 0 720 170" style="width:100%;max-width:760px;display:block;margin:10px auto" role="img" aria-label="Alpha stack: miners produce PoW blocks, validators finalize checkpoints, products sit on top">
     <defs>
@@ -121,23 +123,26 @@
   <p class="sub">Modular products, each independently secured and tested.</p>
   <div class="grid g3">
     <div class="card hover"><span class="icon">◈</span><h3>Alpha Wallet</h3>
-      <p>Self-custody browser wallet. HD seed, PBKDF2-310k and AES-256-GCM. The node wallet is separate: Argon2id and AES-256-CBC, and it holds validator keys. Keys never leave the device that created them.</p>
+      <p>Self-custody wallet for the browser and Android. The same 12 words restore the hybrid quantum address. Browser encryption is PBKDF2-310k and AES-256-GCM. The node wallet is separate: Argon2id, and it holds validator keys. Keys never leave the device that created them.</p>
       <a href="wallet.html">Open wallet →</a></div>
     <div class="card hover"><span class="icon">🔍</span><h3>Alpha Explorer</h3>
       <p>Blocks, transactions, addresses and network stats — every claim independently verifiable on-chain.</p>
       <a href="explorer.html">Explore →</a></div>
     <div class="card hover"><span class="icon">⛏</span><h3>Alpha Mining</h3>
-      <p>Browser mining on a phone or computer, or the Android app: one tap mines for 24 hours. Desktop solo, pool, and stratum are on the same page.</p>
+      <p>Browser mining on a phone or computer, or the Android app: one tap mines for 24 hours. Desktop mining uses CPU threads and the GPU when the digest matches the node. Solo, pool and stratum are on the same page.</p>
       <a href="mining.html#browser-miner">Browser mining →</a></div>
     <div class="card hover"><span class="tag live">Mainnet live</span><span class="icon">🛡</span><h3>Alpha Validators</h3>
-      <p>PoS finality layer: bonded validators, hybrid PQ attestations, committee checkpoints, slashing, delegation.</p>
+      <p>PoS finality: 100 ALPHA bond, hybrid attestations, 2/3 checkpoints, slashing and delegation. From height 210240 the coinbase pays 5% of subsidy and 20% of fees to the validator pool.</p>
       <a href="validators.html">Validator status →</a></div>
     <div class="card hover"><span class="icon">⇄</span><h3>Alpha DEX</h3>
       <p>Order-book exchange + AMM pools with OHLCV market data — engine and market-data API built; no markets deployed yet.</p>
       <a href="dex.html">DEX status →</a></div>
     <div class="card hover"><span class="icon">⚙</span><h3>Developer Platform</h3>
-      <p>JSON-RPC, REST API, SDK docs and network tools for builders.</p>
+      <p>JSON-RPC on localhost, the public REST API, and the node software. Build against the live chain; every balance is recomputed from blocks.</p>
       <a href="developers.html">Docs →</a></div>
+    <div class="card hover"><span class="icon">▣</span><h3>Android and Node Agent</h3>
+      <p>The Android app holds the wallet and can mine for 24 hours. The Node Agent starts and watches the node, miner and validator on a PC. Pair the phone with the agent; validator keys stay on the node.</p>
+      <a href="downloads.html">Downloads →</a></div>
   </div>
 </div></section>
 
@@ -157,7 +162,7 @@
         <li><b>vs Bitcoin:</b> same UTXO security model + PQ signatures + PoS finality + faster 120s blocks — Bitcoin has none of these</li>
         <li><b>vs Ethereum:</b> account-free UTXO simplicity, no smart-contract attack surface, CPU-mineable launch, quantum migration already in code</li>
         <li><b>vs Binance/CEX:</b> self-custody keys, no custodian, consensus-enforced 21M cap — verify everything on-chain</li>
-        <li><b>Honest caveat:</b> PQ signatures are implemented and tested; <b>mainnet is live</b> on the post-quantum codebase — the external audit program continues in parallel</li>
+        <li><b>Honest caveat:</b> PQ signatures are implemented and tested; <b>mainnet is live</b> on the post-quantum codebase. The chain is still young, and the external audit is still open.</li>
       </ul></div>
   </div>
 </div></section>
@@ -170,7 +175,9 @@
     <a class="btn btn-ghost" href="mining.html#browser-miner">Browser mining</a>
     <a class="btn btn-ghost" href="validators.html">Run a Validator</a>
     <a class="btn btn-ghost" href="technology.html">How it works</a>
+    <a class="btn btn-ghost" href="whitepaper.html">Whitepaper</a>
     <a class="btn btn-ghost" href="roadmap.html">Roadmap</a>
+    <a class="btn btn-ghost" href="downloads.html">Downloads</a>
   </div>
 </div></section>
 </main>
