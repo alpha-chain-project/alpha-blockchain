@@ -411,6 +411,48 @@ class TestMempoolCap(unittest.TestCase):
         with self.assertRaises(MempoolError):
             mp.accept(self._spend(prev_txid, prev_o, prev_val, 8000))
 
+    def test_accepts_standard_tx_above_old_101k_weight(self):
+        """Hybrid sends exceed 101k WU; standardness is MAX_TX_WEIGHT."""
+        from unittest.mock import patch
+        from alpha.mempool import MempoolError
+        mp = Mempool(self.chain)
+        tx = self._spend(*self._coins(1)[0], fee=1000)
+        with patch.object(Transaction, "weight", return_value=150_000):
+            mp.accept(tx)
+        self.assertIn(tx.txid(), mp.txs)
+        big = self._spend(*self._coins(2)[1], fee=1000)
+        with patch.object(Transaction, "weight",
+                          return_value=constants.MAX_TX_WEIGHT + 1):
+            with self.assertRaises(MempoolError) as ctx:
+                mp.accept(big)
+        self.assertIn("too large", str(ctx.exception))
+
+
+class TestWalletLargeSend(unittest.TestCase):
+    def test_weight_cap_builds_a_partial_payment(self):
+        c = chain()
+        wallet = Wallet(constants.REGTEST)
+        key = wallet.new_key()
+        mine(c, key, 120)
+        addr = wallet.new_address("bech32")
+        dest = Wallet(constants.REGTEST).new_address("bech32")
+        full = wallet.create_transaction(c, [(dest, 10 * constants.COIN)], 1)
+        self.assertEqual(full.vout[0].value, 10 * constants.COIN)
+        partial = wallet.create_transaction(
+            c, [(dest, 200 * constants.COIN)], 1,
+            max_weight=800, allow_partial=True)
+        self.assertLess(partial.vout[0].value, 200 * constants.COIN)
+        self.assertGreater(partial.vout[0].value, 0)
+        txs = wallet.create_send_transactions(
+            c, dest, 80 * constants.COIN, 1)
+        paid = 0
+        dest_spk = script.script_for_address(dest, constants.REGTEST)
+        for tx in txs:
+            paid += sum(o.value for o in tx.vout if o.script_pubkey == dest_spk)
+            self.assertLessEqual(tx.weight(), constants.MAX_TX_WEIGHT)
+        self.assertEqual(paid, 80 * constants.COIN)
+        self.assertTrue(addr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -161,7 +161,7 @@ SENSITIVE_METHODS = frozenset({
     "dumpprivkey", "importprivkey", "encryptwallet", "walletpassphrase",
     "walletpassphrasechange", "stop", "setpooladdress", "pruneblockchain",
     "dumpmnemonic", "importmnemonic", "upgradewallet",
-    "generatetoaddress", "generate",
+    "generatetoaddress", "generate", "poolpayout",
 })
 
 
@@ -477,14 +477,16 @@ class RPCMethods:
         except ValueError:
             raise RPCError(RPC_INVALID_ADDRESS_OR_KEY, "invalid address")
         try:
-            tx = self.node.wallet.create_transaction(
-                self.node.chain, [(address, sats(amount))], int(fee_rate))
-            self.node.submit_tx(tx)
+            txs = self.node.wallet.create_send_transactions(
+                self.node.chain, address, sats(amount), int(fee_rate),
+                mempool=self.node.mempool)
+            for tx in txs:
+                self.node.submit_tx(tx)
         except ValueError as e:
             raise RPCError(RPC_WALLET_INSUFFICIENT_FUNDS, str(e))
         except Exception as e:
             raise RPCError(RPC_MISC_ERROR, str(e))
-        return tx.txid_hex()
+        return txs[0].txid_hex()
 
     # -- burning + multisig -------------------------------------------------------
     def burnalpha(self, amount, note: str = ""):
@@ -1850,11 +1852,14 @@ class RPCMethods:
         cache = getattr(self.node, "_spk_addr_cache", None)
         if cache is None:
             cache = self.node._spk_addr_cache = {}
-        # hold the chain lock while iterating — at ~1s block times a
-        # connect can mutate self.utxo mid-scan ("dictionary changed
-        # size during iteration")
+        # Address queries use the script index so a wallet load does not
+        # walk every UTXO. Unfiltered dumps still copy the full set.
         with self.node.chain.lock:
-            items = list(self.node.chain.utxo.items())
+            if wanted_spks is not None:
+                spk_bytes = [bytes.fromhex(h) for h in wanted_spks]
+                items = self.node.chain.utxos_for_scripts(spk_bytes)
+            else:
+                items = list(self.node.chain.utxo.items())
         for (txid, n), c in items:
             spk = c.txout.script_pubkey.hex()
             if wanted_spks is not None and spk not in wanted_spks:
@@ -1878,13 +1883,130 @@ class RPCMethods:
                 "scriptPubKey": spk,
                 "address": addr,
             })
+        # Unlocked miner-lock coins stay on the lock script, so an address
+        # scan must include them once the unlock height has passed.
+        # Still-locked coins stay out of this spendable list.
+        if wanted is not None:
+            from . import minerlock
+            owners = {}
+            for addr in wanted:
+                try:
+                    owner = minerlock.owner_from_payout_script(
+                        script.script_for_address(addr, self.node.params))
+                except Exception:
+                    owner = None
+                if owner is not None:
+                    owners[owner] = addr
+            tip = self.node.chain.height
+            seen = {(u["txid"], u["vout"]) for u in unspents}
+            with self.node.chain.lock:
+                if self.node.chain.utxo and not self.node.chain.utxo_by_spk:
+                    self.node.chain._rebuild_utxo_index()
+                lock_items = []
+                for spk in list(self.node.chain.utxo_by_spk.keys()):
+                    parsed = minerlock.parse_lock_spk(spk)
+                    if parsed is None or tip < parsed[0]:
+                        continue
+                    addr = owners.get(parsed[1])
+                    if addr is None:
+                        continue
+                    for key in self.node.chain.utxo_by_spk.get(spk, ()):
+                        coin = self.node.chain.utxo.get(key)
+                        if coin is not None:
+                            lock_items.append((key, coin, addr, spk.hex()))
+            for (txid, n), coin, addr, spk in lock_items:
+                txid_hex = hash_to_hex(txid)
+                if (txid_hex, n) in seen:
+                    continue
+                matched += 1
+                total += coin.txout.value
+                if limit and len(unspents) >= limit:
+                    continue
+                unspents.append({
+                    "txid": txid_hex, "vout": n,
+                    "amount": coins(coin.txout.value),
+                    "height": coin.height,
+                    "coinbase": coin.is_coinbase,
+                    "scriptPubKey": spk,
+                    "address": addr,
+                    "unlock_height": minerlock.parse_lock_spk(bytes.fromhex(spk))[0],
+                })
         return {"success": True, "unspents": unspents,
                 "matched": matched,
                 "total_amount": coins(total)}
 
-    def addresshistory(self, addr: str):
+    def scanlocked(self, addrs=None):
+        """Locked mining coins for these addresses, grouped by unlock height.
+
+        Read-only. Does not change balances, spends, or chain data.
+        """
+        from . import minerlock
+        wanted = set()
+        if isinstance(addrs, str):
+            raw = [a.strip() for a in addrs.split(",") if a.strip()]
+        else:
+            raw = [str(a).strip() for a in (addrs or []) if str(a).strip()]
+        pkhs = {}
+        for addr in raw[:100]:
+            try:
+                owner = minerlock.owner_from_payout_script(
+                    script.script_for_address(addr, self.node.params))
+            except Exception:
+                owner = None
+            if owner is not None:
+                pkhs[owner] = addr
+        tip = self.node.chain.height
+        spacing = int(getattr(self.node.params, "pow_target_spacing", 120) or 120)
+        lock_n = minerlock.lock_blocks(self.node.params)
+        batches = {}
+        locked_sats = 0
+        if pkhs:
+            with self.node.chain.lock:
+                if self.node.chain.utxo and not self.node.chain.utxo_by_spk:
+                    self.node.chain._rebuild_utxo_index()
+                scripts = list(self.node.chain.utxo_by_spk.keys())
+                coins_by_spk = []
+                for spk in scripts:
+                    parsed = minerlock.parse_lock_spk(spk)
+                    if parsed is None or parsed[1] not in pkhs:
+                        continue
+                    if tip >= parsed[0]:
+                        continue
+                    for key in self.node.chain.utxo_by_spk.get(spk, ()):
+                        coin = self.node.chain.utxo.get(key)
+                        if coin is not None:
+                            coins_by_spk.append((parsed[0], coin.txout.value))
+            for unlock, value in coins_by_spk:
+                batch = batches.setdefault(unlock, {"unlock_height": unlock,
+                                                    "amount_sats": 0,
+                                                    "outputs": 0})
+                batch["amount_sats"] += value
+                batch["outputs"] += 1
+                locked_sats += value
+        out_batches = []
+        for unlock in sorted(batches):
+            batch = batches[unlock]
+            left = max(0, unlock - tip)
+            out_batches.append({
+                "unlock_height": unlock,
+                "blocks_remaining": left,
+                "seconds_remaining": left * spacing,
+                "amount": coins(batch["amount_sats"]),
+                "outputs": batch["outputs"],
+            })
+        return {
+            "height": tip,
+            "lock_blocks": lock_n,
+            "spacing": spacing,
+            "period": "6-month locking period",
+            "locked_amount": coins(locked_sats),
+            "batches": out_batches,
+        }
+
+    def addresshistory(self, addr: str, limit: int = 100):
+        limit = max(1, min(int(limit or 100), 2000))
         return {"address": addr,
-                "transactions": self.node.txindex.history(addr, 100)}
+                "transactions": self.node.txindex.history(addr, limit)}
 
     def getmempoolentry(self, txid: str):
         e = self.node.mempool.get(hex_to_hash(txid))
@@ -2378,10 +2500,21 @@ class RPCMethods:
                 raise RPCError(RPC_INVALID_ADDRESS_OR_KEY,
                                "bad pool payout address")
             spk = pool_spk
-        # rate limit: max 1 template per 5s per address (anti-spam/DoS)
+        peer_h = 0
+        snapshot = getattr(self.node, "peer_snapshot", None)
+        for p in (snapshot() if callable(snapshot) else []):
+            if getattr(p, "handshake_done", False):
+                peer_h = max(peer_h, int(getattr(p, "best_height", 0) or 0))
+        our_h = self.node.chain.height
+        if peer_h > our_h + 6:
+            raise RPCError(
+                RPC_MISC_ERROR,
+                f"still syncing — this node is at {our_h}, a peer has "
+                f"{peer_h}. Mining now would build a side chain.")
+        # rate limit: max 1 template per 2s per address (anti-spam/DoS)
         now = _t.time()
         cls = self.__class__
-        if now - cls._work_rl.get(address, 0) < 5:
+        if now - cls._work_rl.get(address, 0) < 2:
             raise RPCError(RPC_INVALID_PARAMS, "rate limited — try again shortly")
         cls._work_rl[address] = now
         if len(cls._work_rl) > 10000:
@@ -2521,6 +2654,20 @@ class RPCMethods:
         """Pool share/credit info. With address: that miner's pending."""
         return self.node.pool.info(address)
 
+    def poolpayout(self):
+        """Pay every matured pool credit now (operator)."""
+        sent = self.node.pool.due_payouts(self.node.chain)
+        info = self.node.pool.info()
+        return {
+            "sent": sent,
+            "count": len(sent),
+            "paid_total_sats": info.get("paid_total_sats"),
+            "pending_sats": info.get("pending_sats"),
+            "vested_sats": info.get("vested_sats"),
+            "wallet_locked": info.get("wallet_locked"),
+            "last_payout_error": info.get("last_payout_error"),
+        }
+
     def setpooladdress(self, address: str):
         """Set the pool coinbase payout address (operator)."""
         try:
@@ -2626,12 +2773,25 @@ class RPCMethods:
 
     def getmininginfo(self):
         from . import miner as _miner
+        local = _miner.local_hashps()
+        # External miners hash outside the node and write the rate they
+        # actually measured. Prefer that fresh reading over the node's
+        # own grind counter, which stays at zero while they mine.
+        data_dir = getattr(self.node, "data_dir", None)
+        if data_dir:
+            try:
+                with open(os.path.join(data_dir, "miner-status.json")) as sf:
+                    st = json.load(sf)
+                if time.time() - float(st.get("updated") or 0) <= 30:
+                    local = max(local, float(st.get("hashrate") or 0))
+            except (OSError, ValueError, TypeError):
+                pass
         return {
             "blocks": self.node.chain.height,
             "difficulty": difficulty(self.node.chain.tip.header.bits,
                                      self.node.params),
-            "networkhashps": _miner.local_hashps(),
-            "localhashps": _miner.local_hashps(),
+            "networkhashps": local,
+            "localhashps": local,
             "pooledtx": len(self.node.mempool),
             "chain": self.node.params.name,
         }

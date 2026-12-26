@@ -361,7 +361,8 @@ function qrGen5(text){
   for(const[r,c]of dpos)if((r+c)%2===0)M[r][c]^=1;
   return M;
 }
-function drawQR(text){
+function drawQRInto(el,text){
+  if(!el)return;
   const m=qrGen5(text);if(!m)return;
   const cv=document.createElement("canvas"),px=6;
   cv.width=cv.height=m.length*px;
@@ -369,7 +370,10 @@ function drawQR(text){
   ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
   ctx.fillStyle="#000";
   m.forEach((row,r)=>row.forEach((v,c)=>{if(v)ctx.fillRect(c*px,r*px,px,px);}));
-  document.getElementById("qrc").innerHTML="";document.getElementById("qrc").appendChild(cv);
+  el.innerHTML="";el.appendChild(cv);
+}
+function drawQR(text){
+  drawQRInto(document.getElementById("qrc"),text);
 }
 /* ============================ wallet logic ============================ */
 /* ---- BIP39 mnemonic (12 words) → 64-byte seed via PBKDF2 ---- */
@@ -471,8 +475,14 @@ async function hdLoad(){
     d=JSON.parse(s);
   }
   const seedB=hexToB(d.seed);
-  const addrs=[];for(let i=0;i<=d.index;i++)addrs.push((await deriveAddr(seedB,i)).addr);
   const a=await deriveAddr(seedB,d.index);
+  let addrs=Array.isArray(d.addrs)?d.addrs.filter(Boolean):[];
+  if(addrs.length!==d.index+1){
+    addrs=[];
+    for(let i=0;i<=d.index;i++)addrs.push(i===d.index?a.addr:(await deriveAddr(seedB,i)).addr);
+  }else{
+    addrs[d.index]=a.addr;
+  }
   return{seed:d.seed,mnemonic:d.mnemonic||null,pass:d.pass||null,index:d.index,addrs,cur:a};
 }
 async function hdNewAddr(){
@@ -504,6 +514,7 @@ async function createHD(){
   // show professional seed-backup card (12 words like Bitcoin)
   document.getElementById("seedtext").innerHTML=
     mn.split(" ").map((w,i)=>`<span style="display:inline-block;min-width:90px;margin:3px;padding:6px 8px;background:var(--card2);border-radius:8px;text-align:center"><b style="color:var(--dim);font-size:11px">${i+1}</b> ${w}</span>`).join("");
+  document.getElementById("setup").classList.add("hidden");
   document.getElementById("seedcard").classList.remove("hidden");
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -529,13 +540,37 @@ async function useHD(){
   KEY={priv:HD.cur.priv,pub:HD.cur.pub};
   ADDR=ADDR2=HD.addrs[HD.addrs.length-1];
   document.getElementById("setup").classList.add("hidden");
+  const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
   document.getElementById("wallet").classList.remove("hidden");
   document.getElementById("myaddr").innerHTML=
     "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
-  drawQR(ADDR2);refresh();checkMintParams();pokeIdle();updSecBadge();
+  drawQR(ADDR2);checkMintParams();pokeIdle();updSecBadge();
   const sb=document.getElementById("seedbtn");if(sb)sb.style.display="";
   const secb=document.getElementById("securebtn");if(secb)secb.style.display=(HD&&!HD.pass)?"":"none";
-  if(window.alphaShowUpgrade)window.alphaShowUpgrade();
+  restoreCachedBalance();
+  const up=await waitForUpgrade();
+  if(up)await up();
+  else refresh();
+}
+function restoreCachedBalance(){
+  try{
+    const raw=localStorage.getItem("alpha_last_bal");
+    if(!raw)return;
+    const o=JSON.parse(raw);
+    if(!o||typeof o.bal!=="number")return;
+    _lastGoodBal=o.bal;
+    const balEl=document.getElementById("bal");
+    if(balEl)balEl.textContent=o.bal.toFixed(4);
+  }catch(e){}
+}
+function saveCachedBalance(bal){
+  try{localStorage.setItem("alpha_last_bal",JSON.stringify({bal,t:Date.now()}));}catch(e){}
+}
+async function waitForUpgrade(ms){
+  const t0=Date.now();
+  while(!window.alphaShowUpgrade&&Date.now()-t0<(ms||4000))
+    await new Promise(r=>setTimeout(r,20));
+  return window.alphaShowUpgrade||null;
 }
 async function loadKey(){
   const enc=localStorage.getItem("alpha_wif_enc");
@@ -554,6 +589,7 @@ function useKey(priv){
   ADDR=addrFromPub(KEY.pub);
   ADDR2=segwitAddr(KEY.pub);
   document.getElementById("setup").classList.add("hidden");
+  const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
   document.getElementById("wallet").classList.remove("hidden");
   document.getElementById("myaddr").innerHTML=
     "<b style='color:var(--gold)'>"+ADDR2+"</b>";
@@ -608,17 +644,41 @@ async function importWif(){
     KEY={priv};await saveKey();useKey(priv);}
   catch(e){alert("Invalid WIF: "+e.message);}
 }
-function copyAddr(){
-  const t=ADDR2||ADDR;
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(()=>alert("Address copied")).catch(()=>fallbackCopy(t));
-  }else fallbackCopy(t);
+function walletAddress(){
+  if(window.HD&&HD.hybrid&&HD.hybrid.addr)return HD.hybrid.addr;
+  const box=document.getElementById("myaddr");
+  const shown=box&&box.querySelector("b");
+  if(shown&&shown.textContent.trim())return shown.textContent.trim();
+  return ADDR2||ADDR||"";
+}
+function copyNote(msg,ok){
+  const el=document.getElementById("copystatus");
+  const btn=document.getElementById("copybtn");
+  if(el){el.textContent=msg;el.style.color=ok?"var(--green,#34e0a1)":"var(--warn,#ffb454)";}
+  if(btn){btn.textContent=ok?"✓ Copied":"⧉ Copy address";if(ok)setTimeout(()=>{btn.textContent="⧉ Copy address";},1600);}
+}
+async function copyAddr(){
+  const t=walletAddress();
+  if(!t){copyNote("Address is not ready yet",false);return;}
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(t);
+      copyNote("Address copied",true);
+      return;
+    }
+  }catch(e){}
+  fallbackCopy(t);
 }
 function fallbackCopy(t){
-  const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";
-  document.body.appendChild(ta);ta.select();
-  try{document.execCommand("copy");alert("Address copied");}catch(e){prompt("Copy this address:",t);}
+  const ta=document.createElement("textarea");
+  ta.value=t;ta.setAttribute("readonly","");
+  ta.style.position="fixed";ta.style.left="-9999px";
+  document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);
+  let ok=false;
+  try{ok=document.execCommand("copy");}catch(e){ok=false;}
   document.body.removeChild(ta);
+  if(ok)copyNote("Address copied",true);
+  else{copyNote("Copy failed — select the address and copy it",false);prompt("Copy this address:",t);}
 }
 function showWif(){
   const el=document.getElementById("wifout");
@@ -646,6 +706,7 @@ function lockWallet(){
   KEY=null;ADDR=ADDR2=null;HD=null;selCoins.clear();
   clearTimeout(_idleT);
   document.getElementById("wallet").classList.add("hidden");
+  const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
   document.getElementById("setup").classList.remove("hidden");
   window.scrollTo({top:0});
 }
@@ -672,27 +733,281 @@ async function secureWallet(){
 }
 
 const sentKey=()=>"alpha_sent_"+(ADDR2||ADDR||"w");
-async function refresh(){
+const pendingKey=()=>"alpha_pending_"+(walletAddress()||ADDR2||ADDR||"w");
+let _refreshSeq=0;
+let _lastGoodBal=null;
+let _lastActivityHtml="";
+let _lastTxs=[];
+let _walletWatchOn=false;
+let _pendingWatch=null;
+let _lastMature=null;
+function formatLockCountdown(seconds){
+  seconds=Math.max(0, Number(seconds)||0);
+  const days=Math.floor(seconds/86400);
+  const hours=Math.floor((seconds%86400)/3600);
+  const mins=Math.floor((seconds%3600)/60);
+  if(days>0)return days+" day"+(days===1?"":"s")+" "+hours+" hr left";
+  if(hours>0)return hours+" hr "+mins+" min left";
+  return mins+" min left";
+}
+function groupLockedBatches(batches){
+  const dayBlocks=720;
+  const groups=[];
+  let cur=null;
+  (batches||[]).forEach(b=>{
+    const unlock=Number(b.unlock_height)||0;
+    const day=Math.floor(unlock/dayBlocks);
+    if(!cur||cur.day!==day){
+      cur={day, amount:0, outputs:0, batches:[], first:b, last:b};
+      groups.push(cur);
+    }
+    cur.amount+=Number(b.amount)||0;
+    cur.outputs+=Number(b.outputs)||0;
+    cur.batches.push(b);
+    cur.last=b;
+  });
+  return groups;
+}
+async function refreshLockedCoins(addrs){
+  const box=document.getElementById("lockedcoins");
+  if(!box)return;
+  if(!addrs||!addrs.length){
+    box.innerHTML='<div class="txrow" style="color:var(--dim)">No locked coins</div>';
+    return;
+  }
+  try{
+    const q=addrs.map(encodeURIComponent).join(",");
+    const data=await(await fetch("/api/locked?addrs="+q)).json();
+    if(!data||data.error)throw new Error((data&&data.error)||"locked coins unavailable");
+    const batches=data.batches||[];
+    if(!batches.length){
+      box.innerHTML='<div class="txrow" style="color:var(--dim)">No locked coins</div>';
+      return;
+    }
+    const total=Number(data.locked_amount)||0;
+    const first=batches[0];
+    const last=batches[batches.length-1];
+    const groups=groupLockedBatches(batches);
+    const schedule=groups.map(g=>{
+      const left=formatLockCountdown(g.first.seconds_remaining);
+      const range=Number(g.first.unlock_height)===Number(g.last.unlock_height)
+        ? String(Number(g.first.unlock_height))
+        : Number(g.first.unlock_height)+"–"+Number(g.last.unlock_height);
+      return '<div class="txrow lockday">'+g.amount.toFixed(4)
+        +' ALPHA · '+g.batches.length+' batch'+(g.batches.length===1?"":"es")
+        +' · unlock '+range+' · '+Number(g.first.blocks_remaining)+' blocks · '+left+'</div>';
+    }).join("");
+    box.innerHTML='<div class="locksum"><b>'+total.toFixed(4)+' ALPHA</b> · 6-month locking period</div>'
+      +'<div class="txrow">'+batches.length+' batches · next unlock height '+Number(first.unlock_height)
+      +' · '+Number(first.blocks_remaining)+' blocks · '+formatLockCountdown(first.seconds_remaining)+'</div>'
+      +'<div class="txrow">Last unlock height '+Number(last.unlock_height)
+      +' · '+Number(last.blocks_remaining)+' blocks · '+formatLockCountdown(last.seconds_remaining)+'</div>'
+      +'<details class="locksched"><summary>Unlock schedule by day</summary><div class="lockscroll">'+schedule+'</div></details>';
+  }catch(e){
+    box.innerHTML='<div class="txrow" style="color:var(--dim)">Locked coins unavailable</div>';
+  }
+}
+function walletBalanceAddrs(){
+  const addrs=[];
+  const push=(a)=>{if(a&&!addrs.includes(a))addrs.push(a);};
+  if(HD&&HD.addrs)HD.addrs.forEach(push);
+  if(HD&&HD.hybrid&&HD.hybrid.addr)push(HD.hybrid.addr);
+  push(ADDR);push(ADDR2);
+  return addrs;
+}
+function setWalletNote(text){
+  const el=document.getElementById("walletnote");
+  if(el)el.textContent=text||"";
+}
+function loadPending(){
+  try{return JSON.parse(localStorage.getItem(pendingKey())||"[]");}catch(e){return [];}
+}
+function savePending(list){
+  try{localStorage.setItem(pendingKey(),JSON.stringify((list||[]).slice(0,20)));}catch(e){}
+}
+function rememberBroadcast(txid,amount){
+  if(!txid)return;
+  try{
+    const log=JSON.parse(localStorage.getItem(sentKey())||"[]");
+    if(!log.some(x=>x.txid===txid))
+      log.unshift({txid,height:0,time:Math.floor(Date.now()/1000),sent:true,amount:Number(amount)||0,pending:true});
+    localStorage.setItem(sentKey(),JSON.stringify(log.slice(0,50)));
+  }catch(e){}
+  const pending=loadPending().filter(x=>x.txid!==txid);
+  pending.unshift({txid,amount:Number(amount)||0,time:Math.floor(Date.now()/1000)});
+  savePending(pending);
+  watchPending();
+}
+async function txStatus(txid){
+  let missing=false;
+  try{
+    const t=await(await fetch("/api/tx/"+txid)).json();
+    if(t&&t.txid&&(t.confirmations>0||t.blockhash))return {state:"confirmed",confirmations:t.confirmations||1};
+    if(t&&t.txid)return {state:"pending",confirmations:0};
+    if(t&&t.error)missing=true;
+  }catch(e){}
+  try{
+    const mp=await(await fetch("/api/mempool")).json();
+    if((mp.txids||[]).includes(txid))return {state:"pending",confirmations:0};
+    if(missing&&Array.isArray(mp.txids))return {state:"missing",confirmations:0};
+  }catch(e){}
+  return {state:"unknown",confirmations:0};
+}
+async function syncPending(){
+  const list=loadPending();
+  if(!list.length)return [];
+  const still=[];
+  for(const p of list){
+    const st=await txStatus(p.txid);
+    if(st.state!=="confirmed"&&st.state!=="missing")still.push({...p,state:st.state});
+  }
+  savePending(still);
+  return still;
+}
+function watchPending(){
+  if(_pendingWatch)return;
+  const tick=async()=>{
+    const before=loadPending().length;
+    const left=await syncPending();
+    if(left.length){
+      const pendingAmt=left.reduce((s,p)=>s+(Number(p.amount)||0),0);
+      setWalletNote(left.length+" transaction"+(left.length>1?"s":"")+" pending"
+        +(pendingAmt?" · "+pendingAmt.toFixed(4)+" ALPHA":"")
+        +" · usually confirms in 1–3 minutes");
+      renderActivity(_lastTxs,left);
+    }
+    if(left.length<before)await refresh({quiet:true,skipPending:true});
+    if(!left.length){
+      clearInterval(_pendingWatch);_pendingWatch=null;
+      const st=document.getElementById("sendstatus");
+      if(st&&/waiting|pending|next block/i.test(st.textContent||""))
+        st.innerHTML='<span style="color:var(--green)">Confirmed. Balance updated.</span>';
+      if(!before)return;
+      await refresh({quiet:true,skipPending:true});
+    }
+  };
+  tick();
+  _pendingWatch=setInterval(tick,8000);
+}
+let _refreshInFlight=false;
+function startWalletWatch(){
+  if(_walletWatchOn)return;
+  _walletWatchOn=true;
+  setInterval(()=>{if(!document.hidden)refresh({quiet:true});},30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh({quiet:true});});
+  if(loadPending().length)watchPending();
+}
+function renderActivity(txs0,pending){
+  const txs=document.getElementById("txs");
+  if(!txs)return;
+  let sent=[];try{sent=JSON.parse(localStorage.getItem(sentKey())||"[]");}catch(e){}
+  const seen=new Set((txs0||[]).map(t=>t.txid));
+  const pendingIds=new Set((pending||[]).map(p=>p.txid));
+  const rows=[];
+  for(const p of pending||[]){
+    rows.push(`<div class="txrow"><a href="explorer.html">${(p.txid||"").slice(0,20)}…</a> <span class="tx-pending">pending · waiting for next block</span>${p.amount?` · ${Number(p.amount).toFixed(4)} α`:""}</div>`);
+  }
+  const merged=[...(txs0||[]),
+    ...sent.filter(s=>!seen.has(s.txid)&&!pendingIds.has(s.txid)).map(s=>({txid:s.txid,height:s.height,time:s.time,sent:true,amount:-s.amount}))];
+  merged.sort((a,b)=>(b.height||0)-(a.height||0));
+  const sentRows=merged.filter(t=>t.sent).slice(0,8);
+  const recvRows=merged.filter(t=>!t.sent).slice(0,12);
+  const shown=[...sentRows,...recvRows].sort((a,b)=>(b.height||0)-(a.height||0));
+  for(const t of shown){
+    rows.push(`<div class="txrow"><a href="explorer.html">${(t.txid||"").slice(0,20)}…</a>${t.sent?' <span class="tx-sent">sent</span>':' <span class="tx-recv">+'+Number(t.amount||0).toFixed(4)+' α</span>'}</div>`);
+  }
+  const html=rows.length?rows.join(""):'<div class="txrow" style="color:var(--dim)">no activity yet</div>';
+  if(html!==_lastActivityHtml){txs.innerHTML=html;_lastActivityHtml=html;}
+}
+async function updateSendHint(){
+  const hint=document.getElementById("sendhint");
+  if(!hint)return;
+  const addr=(HD&&HD.hybrid&&HD.hybrid.addr)||walletAddress();
+  if(!addr){hint.textContent="Spendable amount appears after the wallet opens.";return;}
+  try{
+    const u=await(await fetch("/api/utxos/"+addr)).json();
+    const tip=u.height||0;
+    let mature=0,immature=0;
+    for(const x of u.utxos||[]){
+      if(x.coinbase&&(tip-x.height)<100)immature+=Number(x.amount)||0;
+      else mature+=Number(x.amount)||0;
+    }
+    _lastMature=mature;
+    const oneTx=HD&&HD.hybrid?179.99992:mature;
+    hint.textContent="You can send up to "+mature.toFixed(4)+" ALPHA now"
+      +(immature?(" · "+immature.toFixed(4)+" ALPHA still maturing"):"")
+      +". One quantum transaction can carry about "+Math.min(oneTx,mature).toFixed(2)
+      +" ALPHA; larger sends split automatically. Confirmation usually takes 1–3 minutes.";
+  }catch(e){
+    if(_lastMature!=null)hint.textContent="You can send up to "+_lastMature.toFixed(4)+" ALPHA now. Confirmation usually takes 1–3 minutes.";
+  }
+}
+async function refresh(opts){
+  opts=opts||{};
+  if(_refreshInFlight&&opts.quiet)return;
+  const quiet=_lastGoodBal!==null&&opts.quiet!==false;
+  const seq=++_refreshSeq;
   const txs=document.getElementById("txs");
   const balEl=document.getElementById("bal");
-  balEl.textContent="…";
-  txs.innerHTML='<div class="txrow" style="color:var(--dim)">loading…</div>';
+  const btn=document.getElementById("refreshbtn");
+  _refreshInFlight=true;
+  if(btn)btn.disabled=true;
+  if(!quiet){
+    if(_lastGoodBal===null&&balEl)balEl.textContent="…";
+    if(txs&&!_lastActivityHtml)txs.innerHTML='<div class="txrow" style="color:var(--dim)">loading…</div>';
+  }
+  setWalletNote(quiet?"Updating…":"Loading wallet…");
   try{
-  const addrs=HD?HD.addrs:[ADDR,ADDR2];
-  let bal=0,txs0=[],tokAll=[];
-  // ONE scan for all addresses (fast + consistent) — history only for current addr
-  try{
+  const addrs=walletBalanceAddrs();
+  let bal=0,txs0=[],tokAll=[],balOk=false;
+  const histAddrs=[...new Set([walletAddress(),ADDR2,...addrs].filter(Boolean))];
+  const balP=(async()=>{
+    if(!addrs.length)throw new Error("address not ready");
     const q=addrs.map(encodeURIComponent).join(",");
     const resp=await fetch("/api/balances?addrs="+q);
     if(!resp.ok)throw new Error("balances API "+resp.status);
     const bmap=await resp.json();
-    if(bmap.error)throw new Error(bmap.error);
-    for(const ad of addrs){const e=bmap[ad]||{};bal+=e.balance||0;
-      for(const t of e.tokens||[])tokAll.push(t);}
-  }catch(e){balEl.textContent="ERR";console.warn("balances fetch:",e);}
-  try{const j=await(await fetch("/api/address/"+(ADDR2||addrs[0]))).json();
-    txs0=j.transactions||[];}catch(e){}
-  document.getElementById("bal").textContent=bal.toFixed(4);
+    if(!bmap||bmap.error)throw new Error((bmap&&bmap.error)||"balances unavailable");
+    return bmap;
+  })();
+  const histP=Promise.all(histAddrs.map(ad=>fetch("/api/address/"+ad).then(r=>r.json()).catch(()=>null)));
+  try{
+    const bmap=await balP;
+    for(const ad of addrs){
+      const e=bmap[ad]||bmap[ad.toLowerCase()];
+      if(!e||typeof e!=="object")throw new Error("balances incomplete");
+      bal+=Number(e.balance)||0;
+      for(const t of e.tokens||[])tokAll.push(t);
+    }
+    balOk=true;
+    if(seq===_refreshSeq){
+      _lastGoodBal=bal;
+      if(balEl)balEl.textContent=bal.toFixed(4);
+      saveCachedBalance(bal);
+      if(window.alphaRenderAddrs)window.alphaRenderAddrs(bmap);
+    }
+  }catch(e){console.warn("balances fetch:",e);}
+  if(seq!==_refreshSeq)return;
+  try{
+    const pages=await histP;
+    const seen=new Set();
+    txs0=[];
+    for(const j of pages||[]){
+      for(const t of (j&&j.transactions)||[]){
+        if(!t||!t.txid||seen.has(t.txid))continue;
+        seen.add(t.txid);
+        txs0.push(t);
+      }
+    }
+    if(txs0.length)_lastTxs=txs0;
+    else txs0=_lastTxs;
+  }catch(e){txs0=_lastTxs;}
+  if(seq!==_refreshSeq)return;
+  const pending=opts.skipPending?loadPending():await syncPending();
+  if(seq!==_refreshSeq)return;
+  if(balOk){_lastGoodBal=bal;if(balEl)balEl.textContent=bal.toFixed(4);saveCachedBalance(bal);}
+  else if(_lastGoodBal!==null&&balEl)balEl.textContent=_lastGoodBal.toFixed(4);
+  else if(balEl)balEl.textContent="—";
   const mt=document.getElementById("mytokens");
   const tc=document.getElementById("tokcard");
   if(tokAll.length){
@@ -701,22 +1016,79 @@ async function refresh(){
     mt.innerHTML=tokAll.filter(t=>{const k=t.token_id||t.id;if(seen.has(k))return false;seen.add(k);return true;})
       .map(t=>{const bv=t.display_balance??t.balance??t.amount??0;
         return `<div class="txrow"><a href="tokens.html" style="color:var(--accent)">${esc((t.name||t.token_id||"").slice(0,24))}</a> <span style="color:var(--green)">bal ${typeof bv==="number"?bv.toFixed(4):bv}</span></div>`;}).join("");
-  }else tc.classList.add("hidden");
-  const j={transactions:txs0};
-  let sent=[];try{sent=JSON.parse(localStorage.getItem(sentKey())||"[]");}catch(e){}
-  const seen=new Set((j.transactions||[]).map(t=>t.txid));
-  const merged=[...(j.transactions||[]),
-    ...sent.filter(s=>!seen.has(s.txid)).map(s=>({txid:s.txid,height:s.height,time:s.time,sent:true,amount:-s.amount}))];
-  merged.sort((a,b)=>(b.height||0)-(a.height||0));
-  if(merged.length)
-    txs.innerHTML=merged.slice(0,15).map(t=>`<div class="txrow"><a href="explorer.html" style="color:var(--accent)">${(t.txid||"").slice(0,20)}…</a>${t.sent?' <span style="color:#ff7b72">sent</span>':' <span style="color:var(--green)">+'+t.amount.toFixed(4)+' α</span>'}</div>`).join("");
-  else txs.innerHTML='<div class="txrow" style="color:var(--dim)">no activity yet</div>';
-  }catch(e){txs.innerHTML='<div class="txrow" style="color:#ff7b72">refresh failed: '+e.message+'</div>';}
+  }else if(tc)tc.classList.add("hidden");
+  renderActivity(txs0,pending);
+  const pendingAmt=(pending||[]).reduce((s,p)=>s+(Number(p.amount)||0),0);
+  if(pending.length)
+    setWalletNote(pending.length+" transaction"+(pending.length>1?"s":"")+" pending"
+      +(pendingAmt?" · "+pendingAmt.toFixed(4)+" ALPHA":"")
+      +" · usually confirms in 1–3 minutes");
+  else
+    setWalletNote(balOk?"Updated just now · auto-refresh on":"Showing last known balance");
+  if(!quiet||_lastMature===null)updateSendHint();
+  refreshLockedCoins(addrs);
+  startWalletWatch();
+  }catch(e){
+    if(txs&&!_lastActivityHtml)txs.innerHTML='<div class="txrow" style="color:#ff7b72">refresh failed: '+e.message+'</div>';
+    setWalletNote("Could not refresh. Showing last known balance.");
+  }
+  finally{if(seq===_refreshSeq)_refreshInFlight=false;if(btn)btn.disabled=false;}
+}
+/* Coins already spent by an unconfirmed tx still appear in /api/utxos.
+   Spending them again rebuilds a replacement with the same 1000-sat fee,
+   and the node rejects it: "replacement fee must exceed conflicting tx fee". */
+async function mempoolSpentOutpoints(){
+  const spent=new Set();
+  try{
+    const mp=await(await fetch("/api/mempool")).json();
+    for(const tid of (mp.txids||[])){
+      try{
+        const t=await(await fetch("/api/tx/"+tid)).json();
+        for(const vin of t.vin||[])if(vin.txid)spent.add(vin.txid+":"+vin.vout);
+      }catch(e){}
+    }
+  }catch(e){}
+  return spent;
+}
+function sendErrorText(e){
+  const m=String((e&&(e.message||e.stack))||e||"");
+  if(m.includes("replacement fee must exceed"))
+    return "Previous send is still unconfirmed. Wait for that transaction to confirm, then try again. Do not click Send twice.";
+  if(m.includes("already in mempool"))
+    return "This transaction was already broadcast. Wait for confirmation.";
+  if(m.includes("ancestor package too large")||m.includes("tx too large"))
+    return "This send needs too many coins in one transaction. Refresh the wallet and send again — it will split automatically.";
+  if(m.includes("rate limited"))
+    return "The node asked the wallet to slow down. Wait a few seconds and send again.";
+  return m;
+}
+async function broadcastRaw(raw){
+  let r, last;
+  for(let a=0;a<6;a++){
+    try{
+      r=await(await fetch("/api/broadcast",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:"hex="+raw})).json();
+      if(r&&r.error&&String(r.error).includes("rate limited")&&a<5){
+        await new Promise(s=>setTimeout(s,1500*(a+1)));
+        continue;
+      }
+      return r;
+    }catch(e){last=e;if(a==5)throw e;await new Promise(s=>setTimeout(s,2000));}
+  }
+  if(last)throw last;
+  return r;
+}
+let _sendBusy=false;
+function setSendBusy(on){
+  _sendBusy=on;
+  const btn=document.getElementById("sendbtn");
+  if(btn)btn.disabled=on;
 }
 /* ---- HD send: spends from any derived address, change → fresh address ---- */
 async function hdSend(o){
   o=o||{};
   const st=o.st||document.getElementById("sendstatus");
+  if(_sendBusy){if(st)st.textContent="send already in progress…";return;}
+  setSendBusy(true);
   try{
     const to=o.to!==undefined?o.to:document.getElementById("toaddr").value.trim();
     const amt=o.amt!==undefined?o.amt:parseFloat(document.getElementById("amount").value);
@@ -725,6 +1097,7 @@ async function hdSend(o){
     st.textContent="fetching utxos…";
     let fee=1000;const toSpk=anyAddrToSpk(to);
     const km=await hdKeys();
+    const spent=await mempoolSpentOutpoints();
     // gather mature segwit utxos across ALL used HD addresses
     const cands=[];let tip=0;
     for(const ad of HD.addrs){
@@ -734,59 +1107,100 @@ async function hdSend(o){
         const pkh2=hash160(km[ad].pub);
         const segHex=b2hex(Uint8Array.from([0x00,0x14,...pkh2]));
         const mature=x=>!(x.coinbase&&(tip-x.height)<100);
-        for(const x of u.utxos||[])if(x.scriptPubKey===segHex&&(tip-x.height)>=0&&mature(x))
-          cands.push({...x,addr:ad,key:km[ad],sc:spkP2pkh(pkh2)});
+        for(const x of u.utxos||[]){
+          const lock=parseMinerLock(x.scriptPubKey||"");
+          const owned=x.scriptPubKey===segHex||(lock&&!lock.quantum&&lock.owner.length===20&&b2hex(lock.owner)===b2hex(pkh2)&&tip>=lock.unlock);
+          if(owned&&(tip-x.height)>=0&&mature(x)&&!spent.has(x.txid+":"+x.vout))
+            cands.push({...x,addr:ad,key:km[ad],sc:spkP2pkh(pkh2),lock});
+        }
       }catch(e){}
     }
     cands.sort((a,b)=>b.amount-a.amount);
     const picked=selCoins.size?cands.filter(x=>selCoins.has(x.txid+":"+x.vout)):cands;
-    const ins=[];let sum=0;
-    for(const x of picked){ins.push(x);sum+=Math.round(x.amount*1e8);if(sum>=sats+fee)break;}
-    if(sum<sats+fee)throw new Error(selCoins.size?"selected coins insufficient — pick more":"insufficient mature funds");
-    if(ins.length>800)throw new Error(`transaction too large (${ins.length} inputs) — send smaller amount`);
-    const DUST=546;let change=sum-sats-fee;
-    if(change>0&&change<DUST){fee+=change;change=0;}
-    // change → brand-new HD address (address rotation!)
-    let chgSpk=null;
-    if(change>0){const na=await hdNewAddr();chgSpk=Uint8Array.from([0x00,0x14,...hash160(na.pub)]);}
-    const memo=o.memo!==undefined?o.memo:(document.getElementById("memo").value||"").trim();
-    const outs=[{value:sats,spk:toSpk}];
-    if(change>0)outs.push({value:change,spk:chgSpk});
-    if(memo)outs.push({value:0,spk:spkOpReturn(memo.startsWith("0x")?hexToBytes(memo.slice(2)):new TextEncoder().encode(memo))});
-    st.textContent="signing…";
-    const txins=ins.map(x=>({txid:hexToB(x.txid),vout:x.vout,type:1,spk:x.sc,sc:x.sc,
-      amount:Math.round(x.amount*1e8),scriptSig:[],witSig:null,witPub:x.key.pub,kpriv:x.key.priv}));
-    for(let i=0;i<txins.length;i++){
-      const x=txins[i];
-      const sig=Uint8Array.from([...ecdsaSign(sha256d(bip143Preimage(txins,outs,i)),x.kpriv),1]);
-      x.witSig=sig;x.witPub=privToPub(x.kpriv);
+    // One segwit transaction stays under MAX_TX_WEIGHT (400000).
+    // A large send from many small coins is split into independent txs
+    // that can confirm together in the next blocks.
+    const MAX_IN=350, DUST=546;
+    const pool=picked.slice();
+    const chunks=[];
+    let remaining=sats;
+    while(remaining>0){
+      const ins=[];let sum=0;
+      while(pool.length&&ins.length<MAX_IN&&sum<remaining+fee){
+        const x=pool.shift();
+        ins.push(x);
+        sum+=Math.round(x.amount*1e8);
+      }
+      if(!ins.length||sum<=fee)throw new Error(selCoins.size?"selected coins insufficient — pick more":(spent.size?"previous send still confirming — wait, then try again":"insufficient mature funds"));
+      let pay=remaining;
+      if(sum<remaining+fee){
+        pay=sum-fee;
+        if(pay<DUST)throw new Error("insufficient mature funds");
+      }
+      let change=sum-pay-fee;
+      if(change>0&&change<DUST){change=0;}
+      chunks.push({ins,pay,change});
+      remaining-=pay;
     }
-    const raw=b2hex(serTxWit(txins,outs));
-    try{localStorage.setItem("alpha_lastraw",raw);}catch(e){}
-    const txidGuess=b2hex(Uint8Array.from(sha256d(hexToB(raw))).reverse());
-    try{const ex=await(await fetch("/api/tx/"+txidGuess)).json();
-      if(ex&&(ex.txid||ex.result)){st.innerHTML='<span style="color:var(--gold)">⚠ This transaction was already broadcast — txid '+txidGuess.slice(0,20)+'… (check Activity)</span>';return;}
-    }catch(e){}
-    st.textContent="broadcasting…";
-    let r;
-    for(let a=0;a<3;a++){try{r=await(await fetch("/api/broadcast",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:"hex="+raw})).json();break;}catch(e){if(a==2)throw e;await new Promise(s=>setTimeout(s,3000));}}
-    if(r.error)throw new Error(r.error);
-    const txid=(r.result||r).toString();
-    try{const log=JSON.parse(localStorage.getItem(sentKey())||"[]");
-      log.unshift({txid,height:tip,time:Math.floor(Date.now()/1000),sent:true,amount:sats/1e8});
-      localStorage.setItem(sentKey(),JSON.stringify(log.slice(0,50)));
-    }catch(e){}
+    const na=chunks.some(c=>c.change>0)?await hdNewAddr():null;
+    const chgSpk=na?Uint8Array.from([0x00,0x14,...hash160(na.pub)]):null;
+    const memo=o.memo!==undefined?o.memo:(document.getElementById("memo").value||"").trim();
+    const txids=[];
+    for(let ci=0;ci<chunks.length;ci++){
+      const c=chunks[ci];
+      const outs=[{value:c.pay,spk:toSpk}];
+      if(c.change>0)outs.push({value:c.change,spk:chgSpk});
+      if(memo&&ci===0)outs.push({value:0,spk:spkOpReturn(memo.startsWith("0x")?hexToBytes(memo.slice(2)):new TextEncoder().encode(memo))});
+      st.textContent=chunks.length>1?("signing "+(ci+1)+"/"+chunks.length+"…"):"signing…";
+      const locktime=c.ins.reduce((m,x)=>x.lock?Math.max(m,x.lock.unlock):m,0);
+      if(c.ins.some(x=>x.lock&&x.lock.custody)){
+        const info=await(await fetch("/api/locked?addrs="+encodeURIComponent(walletAddress()||""))).json();
+        const blocks=Number(info&&info.lock_blocks)||131400;
+        const unlock=tip+1+blocks+12;
+        rewriteCustodyOuts(outs,c.ins,unlock);
+      }
+      const txins=c.ins.map(x=>({txid:hexToB(x.txid),vout:x.vout,type:x.lock?0:1,spk:x.sc,sc:x.sc,
+        amount:Math.round(x.amount*1e8),scriptSig:[],witSig:null,witPub:x.key.pub,kpriv:x.key.priv,
+        lockSpk:x.lock?hexToLockBytes(x.scriptPubKey):null,seq:x.lock?0xfffffffe:0xfffffffd}));
+      for(let i=0;i<txins.length;i++){
+        const x=txins[i];
+        if(x.lockSpk){
+          const sig=Uint8Array.from([...ecdsaSign(legacyLockSighash(txins,outs,i,locktime),x.kpriv),1]);
+          x.scriptSig=Uint8Array.from(push(sig).concat(push(privToPub(x.kpriv))));
+        }else{
+          const sig=Uint8Array.from([...ecdsaSign(sha256d(bip143Preimage(txins,outs,i,locktime)),x.kpriv),1]);
+          x.witSig=sig;x.witPub=privToPub(x.kpriv);
+        }
+      }
+      const raw=b2hex(serTxWit(txins,outs,locktime));
+      try{localStorage.setItem("alpha_lastraw",raw);}catch(e){}
+      st.textContent=chunks.length>1?("broadcasting "+(ci+1)+"/"+chunks.length+"…"):"broadcasting…";
+      const r=await broadcastRaw(raw);
+      if(r.error)throw new Error(r.error);
+      const txid=(r.result||r).toString();
+      txids.push(txid);
+      try{const log=JSON.parse(localStorage.getItem(sentKey())||"[]");
+        log.unshift({txid,height:tip,time:Math.floor(Date.now()/1000),sent:true,amount:c.pay/1e8});
+        localStorage.setItem(sentKey(),JSON.stringify(log.slice(0,50)));
+      }catch(e){}
+      rememberBroadcast(txid,c.pay/1e8);
+    }
     ADDR=ADDR2=HD.addrs[HD.addrs.length-1];
     document.getElementById("myaddr").innerHTML="<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
     drawQR(ADDR2);
-    st.innerHTML='<span style="color:var(--green)">✓ sent! txid '+txid.slice(0,24)+"…</span>";
-    setTimeout(refresh,3000);
-  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+(e.stack||e.message).replace(/\n/g,"<br>")+"</span>";}
+    st.innerHTML='<span style="color:var(--green)">'
+      +(txids.length>1?("Sent in "+txids.length+" transactions. "):"Sent. ")
+      +"Waiting for the next block.</span>";
+    refresh({quiet:true});
+  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+sendErrorText(e).replace(/\n/g,"<br>")+"</span>";}
+  finally{setSendBusy(false);}
 }
 async function send(o){
   if(HD)return hdSend(o);
   o=o||{};
   const st=o.st||document.getElementById("sendstatus");
+  if(_sendBusy){if(st)st.textContent="send already in progress…";return;}
+  setSendBusy(true);
   try{
     const to=o.to!==undefined?o.to:document.getElementById("toaddr").value.trim();
     const amt=o.amt!==undefined?o.amt:parseFloat(document.getElementById("amount").value);
@@ -799,15 +1213,7 @@ async function send(o){
     const u2=await fetch("/api/utxos/"+ADDR2).then(r=>r.json()).catch(()=>({utxos:[],height:0}));
     const tip=Math.max(u1.height||0,u2.height||0);
     // exclude coins already spent by mempool txs (avoids conflict errors)
-    const spent=new Set();
-    try{
-      const mp=await(await fetch("/api/mempool")).json();
-      for(const tid of (mp.txids||[]).slice(0,50)){
-        try{const t=await(await fetch("/api/tx/"+tid)).json();
-          for(const vin of t.vin||[])if(vin.txid)spent.add(vin.txid+":"+vin.vout);
-        }catch(e){}
-      }
-    }catch(e){}
+    const spent=await mempoolSpentOutpoints();
     const pkh=addrToPkh(ADDR),pkh2=hash160(KEY.pub);
     const spkLeg=spkP2pkh(pkh),spkSeg=Uint8Array.from([0x00,0x14,...pkh2]);
     const legHex=b2hex(spkLeg),segHex=b2hex(spkSeg);
@@ -819,11 +1225,8 @@ async function send(o){
     const picked=selCoins.size?cands.filter(x=>selCoins.has(x.txid+":"+x.vout)):cands;
     const ins=[];let sum=0;
     for(const x of picked){ins.push(x);sum+=Math.round(x.amount*1e8);if(sum>=sats+fee)break;}
-    if(sum<sats+fee)throw new Error(selCoins.size?"selected coins insufficient — pick more":"insufficient mature funds");
-    // consensus limit: MAX_TX_WEIGHT=400,000 (~100k vbytes) — same as Bitcoin.
-    // ~2000+ inputs exceeds it; tell user to split instead of building a
-    // tx that can never confirm.
-    if(ins.length>800)throw new Error(`transaction too large (${ins.length} inputs) — split into smaller sends or consolidate UTXOs first`);
+    if(sum<sats+fee)throw new Error(selCoins.size?"selected coins insufficient — pick more":(spent.size?"previous send still confirming — wait, then try again":"insufficient mature funds"));
+    if(ins.length>350)throw new Error(`transaction too large (${ins.length} inputs) — split into smaller sends or consolidate UTXOs first`);
     // Core-style: avoid creating a change output smaller than dust (546) —
     // fold it into the fee instead of making an unspendable-dust UTXO
     const DUST=546;
@@ -858,23 +1261,25 @@ async function send(o){
     }catch(e){}
     st.textContent="broadcasting…";
     let r;
-    for(let a=0;a<3;a++){try{r=await(await fetch("/api/broadcast",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:"hex="+raw})).json();break;}catch(e){if(a==2)throw e;await new Promise(s=>setTimeout(s,3000));}}
+    r=await broadcastRaw(raw);
     if(r.error)throw new Error(r.error);
     const txid=(r.result||r).toString();
     try{const log=JSON.parse(localStorage.getItem(sentKey())||"[]");
       log.unshift({txid,height:tip,time:Math.floor(Date.now()/1000),sent:true,amount:sats/1e8});
       localStorage.setItem(sentKey(),JSON.stringify(log.slice(0,50)));
     }catch(e){}
-    st.innerHTML='<span style="color:var(--green)">✓ sent! txid '+txid.slice(0,24)+"…</span>";
-    setTimeout(refresh,3000);
-  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+(e.stack||e.message).replace(/\n/g,"<br>")+"</span>";}
+    rememberBroadcast(txid,sats/1e8);
+    st.innerHTML='<span style="color:var(--green)">Sent. Waiting for the next block, usually 1–3 minutes.</span>';
+    refresh({quiet:true});
+  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+sendErrorText(e).replace(/\n/g,"<br>")+"</span>";}
+  finally{setSendBusy(false);}
 }
 /* ---- coin control: manual UTXO selection (Bitcoin Core "coins" tab) ---- */
 const selCoins=new Set();
 async function loadCoins(){
   const box=document.getElementById("coinctl");
   try{
-    const addrs=HD?HD.addrs:[ADDR,ADDR2];
+    const addrs=HD?[...HD.addrs,...(HD.hybrid&&HD.hybrid.addr?[HD.hybrid.addr]:[])]:[ADDR,ADDR2];
     let all=[];
     await Promise.all(addrs.map(async ad=>{
       try{const u=await(await fetch("/api/utxos/"+ad)).json();
@@ -1017,23 +1422,23 @@ function outPointSer(x){return catArr([x.txid.slice().reverse(),u32(x.vout)]);}
 function outSer(o){const v=BigInt(Math.round(o.value));
   const b=[];for(let i=0;i<8;i++)b.push(Number((v>>BigInt(8*i))&255n));
   return catArr([b,varint(o.spk.length),o.spk]);}
-function bip143Preimage(ins,outs,idx){
+function bip143Preimage(ins,outs,idx,locktime){
   const x=ins[idx];
   const hp=sha256d(catArr(ins.map(outPointSer)));
-  const hs=sha256d(catArr(ins.map(()=>u32(0xfffffffd))));
+  const hs=sha256d(catArr(ins.map(i=>u32(i.seq||0xfffffffd))));
   const ho=sha256d(catArr(outs.map(outSer)));
   const sc=catArr([[...varint(x.sc.length),...x.sc]]);  // scriptCode (P2PKH form)
   const amt=[];let av=BigInt(x.amount);for(let i=0;i<8;i++)amt.push(Number((av>>BigInt(8*i))&255n));
   // BIP143: version|hp|hs|outpoint|scriptCode|amount|seq|hashOutputs|locktime|hashType
-  return catArr([[2,0,0,0],hp,hs,outPointSer(x),sc,amt,u32(0xfffffffd),ho,[0,0,0,0],[1,0,0,0]]);
+  return catArr([[2,0,0,0],hp,hs,outPointSer(x),sc,amt,u32(x.seq||0xfffffffd),ho,u32(locktime||0),[1,0,0,0]]);
 }
-function serTxWit(txins,outs){
+function serTxWit(txins,outs,locktime){
   // BIP144: version | marker+flag | vin | vout | witness-stacks | locktime
   const b=[2,0,0,0,0,1,...varint(txins.length)];
   for(const x of txins){
     b.push(...x.txid.slice().reverse(),...u32(x.vout));
     b.push(...varint(x.scriptSig.length),...x.scriptSig);
-    b.push(...u32(0xfffffffd));
+    b.push(...u32(x.seq||0xfffffffd));
   }
   b.push(...varint(outs.length));
   for(const o of outs)b.push(...outSer(o));
@@ -1041,8 +1446,86 @@ function serTxWit(txins,outs){
     if(x.type===1)b.push(2,...push(x.witSig),...push(x.witPub));
     else b.push(0);
   }
-  b.push(0,0,0,0);
+  b.push(...u32(locktime||0));
   return new Uint8Array(b);
+}
+function hexToLockBytes(hex){
+  const out=new Uint8Array(hex.length/2);
+  for(let i=0;i<out.length;i++)out[i]=parseInt(hex.slice(i*2,i*2+2),16);
+  return out;
+}
+function parseMinerLock(hex){
+  if(!hex||hex.length<20)return null;
+  const b=hexToLockBytes(hex);
+  let i=0;
+  const readPush=()=>{
+    if(i>=b.length)return null;
+    const n=b[i++];
+    if(n<1||n>75||i+n>b.length)return null;
+    const data=b.slice(i,i+n); i+=n; return data;
+  };
+  const unlockBytes=readPush();
+  if(!unlockBytes||b[i++]!==0xb1||b[i++]!==0x75)return null;
+  const marker=readPush();
+  if(!marker||b[i++]!==0x75)return null;
+  const tag=String.fromCharCode(...marker);
+  if(tag!=="MLOC"&&tag!=="MPOL")return null;
+  let unlock=0;
+  for(let k=unlockBytes.length-1;k>=0;k--)unlock=(unlock<<8)|unlockBytes[k];
+  if(unlockBytes.length&& (unlockBytes[unlockBytes.length-1]&0x80))return null;
+  if(i===b.length-33&&b[i]===32){
+    return {unlock,owner:b.slice(i+1),custody:tag==="MPOL",quantum:true,script:b};
+  }
+  if(b[i++]!==0x76||b[i++]!==0xa9)return null;
+  const owner=readPush();
+  if(!owner||owner.length!==20||b[i++]!==0x88||b[i++]!==0xac||i!==b.length)return null;
+  return {unlock,owner,custody:tag==="MPOL",quantum:false,script:b};
+}
+function lockScriptFor(unlock,owner,custody){
+  const n=[];
+  let v=unlock;
+  while(v>0){n.push(v&255);v>>=8;}
+  if(!n.length)n.push(0);
+  if(n[n.length-1]&0x80)n.push(0);
+  const marker=custody?[77,80,79,76]:[77,76,79,67];
+  const out=[n.length,...n,0xb1,0x75,marker.length,...marker,0x75];
+  if(owner.length===32){out.push(32,...owner);return Uint8Array.from(out);}
+  out.push(0x76,0xa9,20,...owner,0x88,0xac);
+  return Uint8Array.from(out);
+}
+function payoutOwner(spk){
+  if(!spk||!spk.length)return null;
+  if(spk.length===22&&spk[0]===0&&spk[1]===0x14)return spk.slice(2);
+  if(spk.length===34&&spk[0]===0x52&&spk[1]===0x20)return spk.slice(2);
+  if(spk.length===25&&spk[0]===0x76&&spk[1]===0xa9&&spk[2]===20&&spk[23]===0x88&&spk[24]===0xac)return spk.slice(3,23);
+  return null;
+}
+function rewriteCustodyOuts(outs,ins,unlock){
+  for(const o of outs){
+    if(o.spk&&o.spk[0]===0x6a)continue;
+    const owner=payoutOwner(o.spk);
+    if(!owner)throw new Error("locked mining coins can pay only a normal address or a quantum address");
+    const same=ins.some(x=>x.lock&&x.lock.custody&&b2hex(x.lock.owner)===b2hex(owner));
+    o.spk=lockScriptFor(unlock,owner,same);
+  }
+}
+window.parseMinerLock=parseMinerLock;
+window.lockScriptFor=lockScriptFor;
+window.payoutOwner=payoutOwner;
+function legacyLockSighash(txins,outs,idx,locktime){
+  const spk=txins[idx].lockSpk;
+  const b=[2,0,0,0,...varint(txins.length)];
+  for(let i=0;i<txins.length;i++){
+    const x=txins[i];
+    b.push(...x.txid.slice().reverse(),...u32(x.vout));
+    const ss=i===idx?[...spk]:[];
+    b.push(...varint(ss.length),...ss);
+    b.push(...u32(x.seq||0xfffffffd));
+  }
+  b.push(...varint(outs.length));
+  for(const o of outs)b.push(...outSer(o));
+  b.push(...u32(locktime||0),1,0,0,0);
+  return sha256d(Uint8Array.from(b));
 }
 async function createToken(){
   const st=document.getElementById("tstatus");
@@ -1205,11 +1688,35 @@ async function delegateStake(){
     setTimeout(refresh,3000);
   }catch(e){st.innerHTML='<span style="color:#ff7b72">'+(e.stack||e.message).replace(/\n/g,"<br>")+"</span>";}
 }
-Object.assign(window,{sha256,sha256d,privToPub,b2n,n2b,b2hex,hexToB,bip32Master,ckd,drawQR,hdSend,anyAddrToSpk,varint,push,B32,b32pm,refresh,send,copyAddr});
+Object.assign(window,{sha256,sha256d,privToPub,b2n,n2b,b2hex,hexToB,bip32Master,ckd,drawQR,drawQRInto,hdSend,anyAddrToSpk,varint,push,B32,b32pm,refresh,send,copyAddr,rememberBroadcast,watchPending,walletAddress});
 Object.defineProperty(window,"HD",{configurable:true,get(){return HD;},set(v){HD=v;}});
 Object.defineProperty(window,"ADDR2",{configurable:true,get(){return ADDR2;},set(v){ADDR2=v;}});
-/* restore on load */
+/* restore on load — a saved wallet must not flash the Create Wallet screen */
+function savedWalletOnDevice(){
+  try{
+    return !!(localStorage.getItem("alpha_hd")||localStorage.getItem("alpha_hd_enc")||localStorage.getItem("alpha_wif")||localStorage.getItem("alpha_wif_enc"));
+  }catch(e){return false;}
+}
+function showSetup(){
+  const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
+  document.getElementById("wallet").classList.add("hidden");
+  document.getElementById("setup").classList.remove("hidden");
+}
 (async()=>{
-  try{const h=await hdLoad();if(h){HD=h;HD.cur=h.cur||await deriveAddr(hexToB(h.seed),h.index);await useHD();return;}}catch(e){}
-  loadKey().then(p=>{if(p){KEY={priv:p};useKey(p);}}).catch(()=>{});
+  if(savedWalletOnDevice()){
+    document.getElementById("setup").classList.add("hidden");
+    const opening=document.getElementById("opening");if(opening)opening.classList.remove("hidden");
+  }else{
+    showSetup();
+    return;
+  }
+  try{
+    const h=await hdLoad();
+    if(h){HD=h;HD.cur=h.cur||await deriveAddr(hexToB(h.seed),h.index);await useHD();return;}
+  }catch(e){}
+  try{
+    const p=await loadKey();
+    if(p){KEY={priv:p};useKey(p);return;}
+  }catch(e){}
+  showSetup();
 })();

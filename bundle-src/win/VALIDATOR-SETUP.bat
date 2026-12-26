@@ -91,6 +91,7 @@ if errorlevel 1 (
   timeout /t 30 /nobreak >nul
   goto waitbal
 )
+for /f %%V in ('powershell -NoProfile -Command "$j = (& alpha_cli.exe posinfo --chain main --datadir data-mainnet | Out-String | ConvertFrom-Json); if ($j.validators -ne $null) { $j.validators } elseif ($j.result.validators -ne $null) { $j.result.validators } else { 0 }"') do set "BEFORE=%%V"
 echo.
 echo [3/5] Bonding 100 ALPHA...
 %CLI% posbond 100 "!VALADDR!" 1000
@@ -103,9 +104,9 @@ echo     [OK] Bond sent. Waiting until the node sees your validator...
 echo.
 :waitbond
 timeout /t 30 /nobreak >nul
-%CLI% posinfo > "%TEMP%\alpha_posinfo.json" 2>nul
-findstr /c:"\"validators\": 0" "%TEMP%\alpha_posinfo.json" >nul
-if not errorlevel 1 (
+for /f %%V in ('powershell -NoProfile -Command "$j = (& alpha_cli.exe posinfo --chain main --datadir data-mainnet | Out-String | ConvertFrom-Json); if ($j.validators -ne $null) { $j.validators } elseif ($j.result.validators -ne $null) { $j.result.validators } else { 0 }"') do set "NOW=%%V"
+if "!NOW!"=="" set "NOW=0"
+if !NOW! LEQ !BEFORE! (
   echo     still confirming...
   goto waitbond
 )

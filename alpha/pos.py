@@ -1297,8 +1297,20 @@ class PosDB:
     # -- reorg guard ---------------------------------------------------------------
     def is_reorg_safe(self, fork_height: int) -> bool:
         """A reorg to `fork_height` is safe iff it disconnects no finalized
-        checkpoint. Called by Blockchain._activate via finality_guard."""
-        return all(h <= fork_height for h in self.finalized)
+        checkpoint that is on the active chain.
+
+        After a restart the stored chain can be behind a finalized
+        checkpoint, or sit on a short fork that does not contain it.
+        Those checkpoints are not being disconnected, so catching up to
+        the chain that does contain them must stay allowed.
+        """
+        active = self.chain.active
+        for h, bh in self.finalized.items():
+            if h >= len(active) or active[h].hash != bh:
+                continue
+            if h > fork_height:
+                return False
+        return True
 
     # -- reporting ------------------------------------------------------------------
     def status(self) -> dict:

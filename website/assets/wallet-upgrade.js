@@ -87,15 +87,15 @@ async function deriveHybrid() {
   };
 }
 
-function sighashV1(ins, outs, idx) {
+function sighashV1(ins, outs, idx, locktime) {
   const prev = cat(ins.map((x) => cat([x.txid.slice().reverse(), u32(x.vout)])));
   const amts = cat(ins.map((x) => u64(x.amount)));
   const spks = cat(ins.map((x) => cat([Uint8Array.from(varint(x.spk.length)), x.spk])));
-  const seqs = cat(ins.map(() => u32(0xfffffffd)));
+  const seqs = cat(ins.map((x) => u32(x.seq || 0xfffffffd)));
   const outb = cat(outs.map((o) => cat([u64(o.value), Uint8Array.from(varint(o.spk.length)), o.spk])));
   const m = cat([
     Uint8Array.from([0x01, 2, 0, 0, 0]),
-    u32(0),
+    u32(locktime || 0),
     sha256(prev), sha256(amts), sha256(spks), sha256(seqs), sha256(outb),
     Uint8Array.from([0]),
     u32(idx),
@@ -103,62 +103,181 @@ function sighashV1(ins, outs, idx) {
   return tagged("TapSighash", cat([Uint8Array.from([0]), m]));
 }
 
-async function hybridSend(to, sats, fee) {
+/* Mempool standardness is MAX_TX_WEIGHT (400000). Hybrid ML-DSA inputs
+   are large, so a send that needs more coins than one transaction can
+   carry is split into independent transactions. Those chunks confirm
+   together in the next blocks. */
+const HYBRID_MAX_WEIGHT = 400000;
+const HYBRID_FEE = 8000;
+const HYBRID_DUST = 546;
+const HYBRID_SIG_LEN = 64 + 3309;
+const HYBRID_KEYS_LEN = 33 + 1952;
+
+function compactSizeLen(n) {
+  if (n < 0xfd) return 1;
+  if (n <= 0xffff) return 3;
+  if (n <= 0xffffffff) return 5;
+  return 9;
+}
+function pushLen(n) {
+  if (n < 76) return 1 + n;
+  if (n < 256) return 2 + n;
+  return 3 + n;
+}
+function hybridTxWeight(nin, outSpks) {
+  let base = 4 + compactSizeLen(nin) + nin * 41 + compactSizeLen(outSpks.length) + 4;
+  for (const spk of outSpks) base += 8 + compactSizeLen(spk.length) + spk.length;
+  let wit = 2;
+  for (let i = 0; i < nin; i++) wit += 1 + pushLen(HYBRID_SIG_LEN) + pushLen(HYBRID_KEYS_LEN);
+  return base * 3 + (base + wit);
+}
+function maxHybridInputs(destSpk, selfSpk) {
+  let n = 1;
+  while (hybridTxWeight(n + 1, [destSpk, selfSpk]) <= HYBRID_MAX_WEIGHT) n++;
+  return n;
+}
+async function mempoolSpentOutpoints() {
+  const spent = new Set();
+  try {
+    const mp = await (await fetch("/api/mempool")).json();
+    for (const tid of mp.txids || []) {
+      try {
+        const t = await (await fetch("/api/tx/" + tid)).json();
+        for (const vin of t.vin || []) if (vin.txid) spent.add(vin.txid + ":" + vin.vout);
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return spent;
+}
+function signHybridTx(w, picked, outs, locktime) {
+  const ins = picked.map((x) => ({
+    txid: hexToB(x.txid), vout: x.vout, amount: Math.round(x.amount * 1e8),
+    spk: x.lockSpk || w.spk, seq: x.lockSpk ? 0xfffffffe : 0xfffffffd,
+  }));
+  const wit = ins.map((_, i) => {
+    const sigh = sighashV1(ins, outs, i, locktime || 0);
+    return [cat([compactSign(sigh, w.priv), ml_dsa65.sign(w.pqSk, sigh)]), cat([w.pub, w.pqPk])];
+  });
+  const b = [2, 0, 0, 0, 0, 1, ...varint(ins.length)];
+  for (const x of ins) b.push(...x.txid.slice().reverse(), ...u32(x.vout), 0, ...u32(x.seq));
+  b.push(...varint(outs.length));
+  for (const o of outs) b.push(...u64(o.value), ...varint(o.spk.length), ...o.spk);
+  for (const item of wit) b.push(2, ...push(item[0]), ...push(item[1]));
+  b.push(...u32(locktime || 0));
+  const raw = new Uint8Array(b);
+  const weight = hybridTxWeight(ins.length, outs.map((o) => o.spk));
+  if (weight > HYBRID_MAX_WEIGHT) throw new Error("ancestor package too large");
+  return b2hex(raw);
+}
+function planHybridSends(mine, destSpk, selfSpk, sats, fee) {
+  const maxIn = maxHybridInputs(destSpk, selfSpk);
+  const pool = mine.slice();
+  const plan = [];
+  let remaining = sats;
+  while (remaining > 0) {
+    const picked = [];
+    let sum = 0;
+    while (pool.length && picked.length < maxIn && sum < remaining + fee) {
+      const x = pool.shift();
+      picked.push(x);
+      sum += Math.round(x.amount * 1e8);
+    }
+    if (!picked.length || sum <= fee) throw new Error("not enough mature coins on the quantum address");
+    let pay = remaining;
+    if (sum < remaining + fee) {
+      pay = sum - fee;
+      const left = remaining - pay;
+      if (left > 0 && left < HYBRID_DUST) pay = remaining - HYBRID_DUST;
+      if (pay < HYBRID_DUST) throw new Error("not enough mature coins on the quantum address");
+    }
+    let change = sum - pay - fee;
+    if (change > 0 && change < HYBRID_DUST) change = 0;
+    const outs = [{ value: pay, spk: destSpk }];
+    if (change > 0) outs.push({ value: change, spk: selfSpk });
+    if (hybridTxWeight(picked.length, outs.map((o) => o.spk)) > HYBRID_MAX_WEIGHT)
+      throw new Error("ancestor package too large");
+    plan.push({ picked, outs, pay });
+    remaining -= pay;
+  }
+  return plan;
+}
+async function hybridSendRaws(to, sats, fee, onRaw) {
   const w = window.HD.hybrid;
   const u = await (await fetch("/api/utxos/" + w.addr)).json();
   const tip = u.height || 0;
   const hex = b2hex(w.spk);
-  const mine = (u.utxos || []).filter((x) => (x.scriptPubKey || "").toLowerCase() === hex && !(x.coinbase && (tip - x.height) < 100));
-  mine.sort((a, b) => b.amount - a.amount);
-  const picked = [];
-  let sum = 0;
-  for (const x of mine) {
-    picked.push(x);
-    sum += Math.round(x.amount * 1e8);
-    if (sum >= sats + fee) break;
-  }
-  if (sum < sats + fee) throw new Error("not enough mature coins on the quantum address");
-  let change = sum - sats - fee;
-  if (change > 0 && change < 546) change = 0;
-  const dest = anyAddrToSpk(to);
-  const outs = [{ value: sats, spk: dest }];
-  if (change > 0) outs.push({ value: change, spk: w.spk });
-  const ins = picked.map((x) => ({
-    txid: hexToB(x.txid), vout: x.vout, amount: Math.round(x.amount * 1e8), spk: w.spk,
-  }));
-  const wit = ins.map((_, i) => {
-    const sigh = sighashV1(ins, outs, i);
-    return [cat([compactSign(sigh, w.priv), ml_dsa65.sign(w.pqSk, sigh)]), cat([w.pub, w.pqPk])];
+  const spent = await mempoolSpentOutpoints();
+  const commit = b2hex(w.spk.slice(2));
+  const mine = (u.utxos || []).filter((x) => {
+    const spk = (x.scriptPubKey || "").toLowerCase();
+    if (spk === hex) return !(x.coinbase && (tip - x.height) < 100) && !spent.has(x.txid + ":" + x.vout);
+    const lock = window.parseMinerLock ? window.parseMinerLock(spk) : null;
+    return !!(lock && lock.quantum && b2hex(lock.owner) === commit && tip >= lock.unlock && !(x.coinbase && (tip - x.height) < 100) && !spent.has(x.txid + ":" + x.vout));
+  }).map((x) => {
+    const lock = window.parseMinerLock ? window.parseMinerLock(x.scriptPubKey || "") : null;
+    return lock ? { ...x, lockSpk: hexToB(x.scriptPubKey), lock } : x;
   });
-  const b = [2, 0, 0, 0, 0, 1, ...varint(ins.length)];
-  for (const x of ins) b.push(...x.txid.slice().reverse(), ...u32(x.vout), 0, ...u32(0xfffffffd));
-  b.push(...varint(outs.length));
-  for (const o of outs) b.push(...u64(o.value), ...varint(o.spk.length), ...o.spk);
-  for (const item of wit) b.push(2, ...push(item[0]), ...push(item[1]));
-  b.push(0, 0, 0, 0);
-  return b2hex(new Uint8Array(b));
+  mine.sort((a, b) => b.amount - a.amount);
+  const dest = anyAddrToSpk(to);
+  const plan = planHybridSends(mine, dest, w.spk, sats, fee);
+  const locktime = mine.reduce((m, x) => x.lock ? Math.max(m, x.lock.unlock) : m, 0);
+  if (mine.some((x) => x.lock && x.lock.custody)) {
+    const info = await (await fetch("/api/locked?addrs=" + encodeURIComponent(w.addr))).json();
+    const blocks = Number(info && info.lock_blocks) || 131400;
+    const unlock = tip + 1 + blocks + 12;
+    for (const step of plan) {
+      for (const o of step.outs) {
+        if (o.spk && o.spk[0] === 0x6a) continue;
+        const owner = window.payoutOwner ? window.payoutOwner(o.spk) : null;
+        if (!owner) throw new Error("locked mining coins can pay only a quantum address or a normal address");
+        const same = owner.length === 32 && b2hex(owner) === commit;
+        o.spk = window.lockScriptFor(unlock, owner, same);
+      }
+    }
+  }
+  const raws = [];
+  for (let i = 0; i < plan.length; i++) {
+    const raw = signHybridTx(w, plan[i].picked, plan[i].outs, locktime);
+    raws.push(raw);
+    if (onRaw) await onRaw(raw, i, plan.length);
+  }
+  return raws;
+}
+function hybridSendError(e) {
+  const m = String((e && e.message) || e || "");
+  if (m.includes("ancestor package too large") || m.includes("tx too large"))
+    return "This send needs too many quantum coins in one transaction. Refresh the wallet and send again.";
+  if (m.includes("rate limited"))
+    return "The node asked the wallet to slow down. Wait a few seconds and send again.";
+  if (m.includes("replacement fee must exceed"))
+    return "Previous send is still unconfirmed. Wait for that transaction to confirm, then try again.";
+  if (m.includes("already in mempool"))
+    return "This transaction was already broadcast. Wait for confirmation.";
+  return m;
 }
 
+let _upgradeBusy = false;
 window.alphaShowUpgrade = async function () {
   const HD = window.HD;
   if (!HD) return;
+  if (_upgradeBusy) return;
+  _upgradeBusy = true;
   try {
     HD.hybrid = await deriveHybrid();
+    const box = document.getElementById("myaddr");
+    if (box && HD.hybrid) {
+      window.ADDR2 = HD.hybrid.addr;
+      window.alphaRenderAddrs();
+      drawQR(HD.hybrid.addr);
+      if (window.refreshBuyQuote) window.refreshBuyQuote();
+    }
+    await window.refresh();
   } catch (e) {
     console.warn("hybrid wallet", e);
-    return;
+    await window.refresh();
+  } finally {
+    _upgradeBusy = false;
   }
-  const box = document.getElementById("myaddr");
-  if (box && HD.hybrid) {
-    box.innerHTML =
-      "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>QUANTUM ADDRESS · HYBRID ML-DSA + BIP86</div>" +
-      "<b style='color:var(--gold);font-size:15px;word-break:break-all'>" + HD.hybrid.addr + "</b>" +
-      "<div style='font-size:11px;color:var(--dim);margin-top:8px'>Previous address, still spendable</div>" +
-      "<div style='word-break:break-all'>" + (HD.addrs[0] || window.ADDR2) + "</div>";
-    drawQR(HD.hybrid.addr);
-    window.ADDR2 = HD.hybrid.addr;
-  }
-  window.refresh();
 };
 
 window.alphaMoveOld = async function () {
@@ -169,7 +288,7 @@ window.alphaMoveOld = async function () {
     const b = await (await fetch("/api/balances?addrs=" + encodeURIComponent(HD.addrs.join(",")))).json();
     let bal = 0;
     for (const ad of HD.addrs) bal += (b[ad] && b[ad].balance) || 0;
-    const fee = 0.00001;
+    const fee = bal > 0.01 ? 0.001 : 0.00001;
     const amt = Math.max(0, bal - fee);
     if (amt <= 0) throw new Error("no coins on the previous address");
     document.getElementById("toaddr").value = HD.hybrid.addr;
@@ -181,6 +300,7 @@ window.alphaMoveOld = async function () {
 };
 
 const _send = window.send;
+let _hybridSendBusy = false;
 window.send = async function (o) {
   o = o || {};
   const HD = window.HD;
@@ -188,48 +308,89 @@ window.send = async function (o) {
   const st = o.st || document.getElementById("sendstatus");
   const to = o.to !== undefined ? o.to : document.getElementById("toaddr").value.trim();
   const amt = o.amt !== undefined ? o.amt : parseFloat(document.getElementById("amount").value);
+  if (_hybridSendBusy) {
+    if (st) st.textContent = "send already in progress…";
+    return;
+  }
+  _hybridSendBusy = true;
+  const btn = document.getElementById("sendbtn");
+  if (btn) btn.disabled = true;
   try {
     const sats = Math.round(amt * 1e8);
+    if (!amt || amt <= 0) throw new Error("enter amount");
     const old = await (await fetch("/api/balances?addrs=" + encodeURIComponent(HD.addrs.join(",")))).json();
     let oldBal = 0;
     for (const ad of HD.addrs) oldBal += (old[ad] && old[ad].balance) || 0;
     if (oldBal * 1e8 >= sats + 1000) return hdSend(o);
     st.textContent = "signing with the quantum key…";
-    const raw = await hybridSend(to, sats, 8000);
-    const r = await (await fetch("/api/broadcast", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "hex=" + raw,
-    })).json();
-    if (r.error) throw new Error(typeof r.error === "string" ? r.error : "broadcast failed");
-    st.textContent = "sent";
-    setTimeout(refresh, 4000);
+    const txids = [];
+    await hybridSendRaws(to, sats, HYBRID_FEE, async (raw, i, n) => {
+      st.textContent = n > 1 ? ("broadcasting " + (i + 1) + "/" + n + "…") : "broadcasting…";
+      let r = null;
+      for (let a = 0; a < 6; a++) {
+        r = await (await fetch("/api/broadcast", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: "hex=" + raw,
+        })).json();
+        if (r && r.error && String(r.error).includes("rate limited") && a < 5) {
+          await new Promise((s) => setTimeout(s, 1500 * (a + 1)));
+          continue;
+        }
+        break;
+      }
+      if (r.error) throw new Error(typeof r.error === "string" ? r.error : "broadcast failed");
+      const txid = (r.result || r).toString();
+      txids.push(txid);
+      if (window.rememberBroadcast) window.rememberBroadcast(txid, amt / n);
+    });
+    st.innerHTML = '<span style="color:var(--green)">'
+      + (txids.length > 1 ? ("Sent in " + txids.length + " transactions. ") : "Sent. ")
+      + "Waiting for the next block.</span>";
+    if (window.watchPending) window.watchPending();
+    refresh({ quiet: true });
   } catch (e) {
-    st.textContent = e.message;
+    st.textContent = hybridSendError(e);
+  } finally {
+    _hybridSendBusy = false;
+    if (btn) btn.disabled = false;
   }
 };
 
-const _refresh = window.refresh;
-window.refresh = async function () {
-  await _refresh();
+window.alphaRenderAddrs = function (bmap) {
   const HD = window.HD;
-  if (!HD || !HD.hybrid) return;
-  try {
-    const b = await (await fetch("/api/balances?addrs=" + encodeURIComponent(HD.hybrid.addr))).json();
-    const extra = (b[HD.hybrid.addr] && b[HD.hybrid.addr].balance) || 0;
-    const el = document.getElementById("bal");
-    const cur = parseFloat(el.textContent) || 0;
-    el.textContent = (cur + extra).toFixed(4);
-  } catch (e) {}
+  const box = document.getElementById("myaddr");
+  if (!box || !HD || !HD.hybrid) return;
+  const prev = (HD.addrs && HD.addrs[0]) || "";
+  const quantum = HD.hybrid.addr;
+  const row = (addr) => {
+    if (!bmap || !addr) return null;
+    return bmap[addr] || bmap[addr.toLowerCase()] || null;
+  };
+  const q = row(quantum);
+  const p = row(prev);
+  const qBal = q ? Number(q.balance) || 0 : null;
+  const pBal = p ? Number(p.balance) || 0 : null;
+  const showPrev = !!prev && prev !== quantum && (pBal === null || pBal > 0);
+  box.innerHTML =
+    "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>QUANTUM ADDRESS · HYBRID ML-DSA + BIP86</div>" +
+    "<b style='color:var(--gold);font-size:15px;word-break:break-all'>" + quantum + "</b>" +
+    "<div style='margin-top:6px;color:var(--green,#34e0a1)'>" +
+    (qBal === null ? "Balance loading…" : qBal.toFixed(4) + " ALPHA") +
+    "</div>" +
+    (showPrev
+      ? ("<div style='font-size:11px;color:var(--dim);margin-top:12px'>Previous address, still spendable</div>" +
+         "<div style='word-break:break-all'>" + prev + "</div>" +
+         "<div style='margin-top:6px;color:var(--green,#34e0a1)'>" +
+         (pBal === null ? "Balance loading…" : pBal.toFixed(4) + " ALPHA") +
+         "</div>")
+      : "");
+  const move = document.getElementById("moveoldbtn");
+  const note = document.getElementById("addrnote");
+  if (move) move.style.display = showPrev ? "" : "none";
+  if (note) note.style.display = showPrev ? "" : "none";
+  const prevfold = document.getElementById("prevfold");
+  if (prevfold) prevfold.style.display = showPrev ? "" : "none";
 };
 
-const _copy = window.copyAddr;
-if (window.HD) window.alphaShowUpgrade();
-
-window.copyAddr = function () {
-  if (window.HD && window.HD.hybrid) {
-    navigator.clipboard.writeText(window.HD.hybrid.addr);
-    return;
-  }
-  if (_copy) _copy();
-};
+if (window.HD && !window.HD.hybrid) window.alphaShowUpgrade();

@@ -31,8 +31,19 @@ echo
 
 BIN=./alphad; [ -f ./alphad.exe ] && BIN=./alphad.exe
 echo "[1/2] Starting the node (log: node.log)..."
+echo "First start downloads the chain and can take several minutes."
 "$BIN" --chain main --datadir data-mainnet > node.log 2>&1 &
-sleep 20
+WAITED=0
+while ! grep -q . data-mainnet/.cookie 2>/dev/null; do
+  sleep 5
+  WAITED=$((WAITED + 5))
+  echo "Still starting the node... ${WAITED} seconds"
+  if [ "$WAITED" -ge 600 ]; then
+    echo "[X] The node did not open. Read node.log."
+    exit 1
+  fi
+done
+echo "Node is ready."
 
 MBIN=./mine_alpha; [ -f ./mine_alpha.exe ] && MBIN=./mine_alpha.exe
 echo "[2/2] Mining. Press Ctrl+C to stop."

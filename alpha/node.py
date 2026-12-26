@@ -105,11 +105,13 @@ class Node:
                 self.dex.unapply_block(e.height, self.tokens),
                 self.tokens.unapply_block(e.height),
                 self.txindex.unapply_block(e.height)))
+        # Pool must exist before load: replaying a stored fork can
+        # disconnect the tip, and that callback updates pool state.
+        self.pool = Pool(self, data_dir)
         self.chain.load()   # replay stored blocks (fires the token hook too)
         self.mempool = Mempool(self.chain)
         wallet_path = os.path.join(data_dir, "wallet.json") if data_dir else None
         self.wallet = Wallet(self.params, wallet_path)
-        self.pool = Pool(self, data_dir)
         self.peers: list = []
         self.peers_lock = threading.RLock()
         self.addr_pool = AddrManager()   # prefix-bucketed (eclipse-safe)
@@ -145,9 +147,12 @@ class Node:
         time.sleep(45)   # let chain load / wallet init settle first
         while not self.stopped:
             try:
-                self.pool.due_payouts(self.chain)
-            except Exception:
-                pass
+                sent = self.pool.due_payouts(self.chain)
+                if sent:
+                    print(f"pool payout: sent {len(sent)} transaction(s)",
+                          flush=True)
+            except Exception as e:
+                print(f"pool payout error: {e}", flush=True)
             time.sleep(60)
 
     MAX_OUTBOUND = 10            # outbound peer target
@@ -297,6 +302,21 @@ class Node:
             pass
         return ips
 
+    def _peer_matches_endpoint(self, peer, host, ip, port) -> bool:
+        """True when this socket is the live link to host/ip:port.
+
+        Outbound dials keep the listen port. Inbound sockets arrive from
+        the seed's ephemeral source port, so requiring port 8333 made a
+        healthy seed look missing and redialed it on every keepalive.
+        """
+        if not peer.alive or not peer.addr:
+            return False
+        if peer.addr[0] not in (host, ip):
+            return False
+        if getattr(peer, "inbound", False):
+            return True
+        return peer.addr[1] == port
+
     def seed_dial_targets(self, now: float | None = None):
         """Seeds that need a new outbound connection.
 
@@ -315,8 +335,7 @@ class Node:
             if self.is_banned(ip):
                 continue
             matched = [p for p in peers
-                       if p.alive and p.addr and p.addr[0] in (host, ip)
-                       and p.addr[1] == port]
+                       if self._peer_matches_endpoint(p, host, ip, port)]
             if any(p.handshake_done or now - p.connected_at < 20
                    for p in matched):
                 continue
@@ -350,8 +369,7 @@ class Node:
         peers = self.peer_snapshot()
         for host, ip, port in self._persistent:
             matched = [p for p in peers
-                       if p.alive and p.addr and p.addr[0] in (host, ip)
-                       and p.addr[1] == port]
+                       if self._peer_matches_endpoint(p, host, ip, port)]
             if any(p.handshake_done or now - p.connected_at < 20
                    for p in matched):
                 continue
@@ -359,32 +377,56 @@ class Node:
                 targets.append((host, ip, port))
         for host, ip, port in targets:
             for p in self.peer_snapshot():
-                if (p.alive and p.addr and p.addr[0] in (host, ip)
-                        and p.addr[1] == port and not p.handshake_done):
+                if (self._peer_matches_endpoint(p, host, ip, port)
+                        and not p.handshake_done):
                     p.close()
             ok = self.connect(ip, port)
             print(f"connect {mask_endpoint(host)} "
                   f"({mask_endpoint(ip)}:{port}): "
                   f"{'ok' if ok else 'failed'}", flush=True)
 
-    def _keepalive_loop(self) -> None:
-        """Ping finished peers and redial any seed that has dropped.
+    PEER_SILENCE_SECS = 75
 
-        The receive timeout is 10 minutes. Without a ping, a quiet link
-        between the two seeds dies and the public counter falls to 0
-        until the next handshake.
+    def drop_silent_peers(self, now: float | None = None) -> int:
+        """Close peers that stopped answering after the internet dropped.
+
+        A dead socket can stay marked alive, and that used to block the
+        seed redial. Silence means no message and no pong.
+        """
+        now = time.time() if now is None else now
+        dropped = 0
+        for p in self.peer_snapshot():
+            if not p.alive or not p.handshake_done:
+                continue
+            last = max(getattr(p, "last_recv", 0) or 0,
+                       getattr(p, "last_pong", 0) or 0,
+                       getattr(p, "connected_at", 0) or 0)
+            if now - last > self.PEER_SILENCE_SECS:
+                print(f"peer silent for {int(now - last)}s — dropping "
+                      f"so the node can reconnect", flush=True)
+                p.close()
+                dropped += 1
+        return dropped
+
+    def _keepalive_loop(self) -> None:
+        """Ping peers, drop silent links, and redial seeds.
+
+        When the PC loses internet the old sockets can look connected.
+        This loop closes those links and dials the seeds again as soon
+        as the network is back. With zero peers it retries every 5s.
         """
         time.sleep(15)
         while not self.stopped:
             try:
                 self.sweep_stale_handshakes()
+                self.drop_silent_peers()
                 for p in self.peer_snapshot():
                     if p.alive and p.handshake_done:
                         p.send("ping", os.urandom(8))
                 self.ensure_seed_connections()
             except Exception:
                 pass
-            time.sleep(20)
+            time.sleep(5 if self.handshaken_count() == 0 else 15)
 
     def sweep_stale_handshakes(self, timeout: float = 60.0) -> None:
         """Drop sockets that never finished version/verack.
@@ -555,12 +597,19 @@ class Node:
             peer.send("sendcmpct", net.pack_sendcmpct(announce=False))
             # headers sync once handshaken
             self.request_headers(peer)
+            # Ask for the peer mempool. A transfer that arrived while this
+            # node was busy otherwise stays on the other node, and miners
+            # here keep building empty blocks.
+            peer.send("mempool")
+            if self.mempool.txs:
+                peer.send_inv([(net.MSG_TX, t) for t in list(self.mempool.txs)[:5000]])
 
     def _msg_ping(self, peer, payload: bytes) -> None:
         peer.send("pong", payload)
 
     def _msg_pong(self, peer, payload: bytes) -> None:
-        pass
+        peer.last_pong = time.time()
+        peer.last_recv = peer.last_pong
 
     def _msg_inv(self, peer, payload: bytes) -> None:
         want = []

@@ -121,7 +121,13 @@ class Blockchain:
         self.index: dict[bytes, BlockIndexEntry] = {}
         self.blocks: dict[bytes, Block] = {}
         self.active: list[BlockIndexEntry] = []        # active chain by height
+        # Hashes already written to blocks.dat. A reorg can activate blocks
+        # that arrived earlier as a weaker side branch and were never stored.
+        self._stored: set[bytes] = set()
         self.utxo: dict[tuple, UTXO] = {}
+        # scriptPubKey -> outpoints. Lets address scans skip the rest of
+        # the UTXO set instead of hashing every coin on each wallet load.
+        self.utxo_by_spk: dict[bytes, set] = {}
         # height -> (spent-outpoints map, new-issuance delta)
         self.undo: dict[int, tuple] = {}
         # cumulative subsidy issued (incl. genesis); None = unknown
@@ -216,6 +222,7 @@ class Blockchain:
         with open(self._blocks_path(), "ab") as f:
             payload = block.serialize()
             f.write(struct.pack("<I", len(payload)) + payload)
+        self._stored.add(block.hash())
 
     def _load(self) -> None:
         path = self._blocks_path()
@@ -224,6 +231,8 @@ class Blockchain:
         with open(path, "rb") as f:
             data = f.read()
         r = BytesReader(data)
+        loaded = 0
+        print("loading stored chain…", flush=True)
         while not r.eof():
             try:
                 size = r.read_u32()
@@ -232,10 +241,16 @@ class Blockchain:
                 break  # corrupt tail (e.g. crashed mid-write) — stop loading
             if block.hash() == self.active[0].hash:
                 continue
+            self._stored.add(block.hash())
             try:
                 self.add_block(block, store=False)
             except ChainError:
                 continue  # skip known side-chain / invalid data on load
+            loaded += 1
+            if loaded % 20000 == 0:
+                print(f"loading stored chain… {loaded} blocks, "
+                      f"height {self.height}", flush=True)
+        print(f"chain loaded at height {self.height}", flush=True)
         if self.prune_keep:
             self.prune(self.prune_keep)
 
@@ -404,6 +419,7 @@ class Blockchain:
             mtp = r.read_u32()
             utxo[(txid, vout)] = UTXO(txo, h, cb, mtp)
         self.utxo = utxo
+        self._rebuild_utxo_index()
         # cumulative issuance is unknowable from a UTXO snapshot alone
         # (burned coins aren't visible) -> disable the supply-cap check
         self._issued = None
@@ -436,11 +452,19 @@ class Blockchain:
                     if cp is not None and hash_to_hex(h) != cp:
                         raise ChainError("block conflicts with checkpoint")
                     self.blocks[h] = b
+                    fork_height = None
                     if e.chainwork > self.tip.chainwork:
-                        self._activate(e)
-                    if (store and e.height < len(self.active)
-                            and self.active[e.height] is e):
-                        self._store_block(b)
+                        fork_height = self._activate(e)
+                    # Persist the whole newly active suffix. A reorg connects
+                    # side-branch blocks that were indexed earlier and never
+                    # written, which left a hole and broke the next reload.
+                    if store and fork_height is not None:
+                        for entry in self.active[fork_height + 1:]:
+                            if entry.hash in self._stored:
+                                continue
+                            body = self.blocks.get(entry.hash)
+                            if body is not None:
+                                self._store_block(body)
                     if top:
                         entry = e
                 except ChainError:
@@ -620,7 +644,7 @@ class Blockchain:
             e = e.parent
         return e
 
-    def _activate(self, new_tip: BlockIndexEntry) -> None:
+    def _activate(self, new_tip: BlockIndexEntry) -> int:
         fork = self._find_fork(new_tip)
         if fork is None:
             raise ChainError("cannot reorganize before genesis")
@@ -652,6 +676,7 @@ class Blockchain:
         # connect the new branch
         for e in to_connect:
             self._connect(e)
+        return fork.height
 
     def _connect(self, entry: BlockIndexEntry) -> None:
         block = self.blocks[entry.hash]
@@ -713,6 +738,11 @@ class Blockchain:
                 if coin.is_coinbase and (height - coin.height
                                          < self.params.coinbase_maturity):
                     raise ChainError("immature coinbase spend")
+                from . import minerlock
+                lock_err = minerlock.locked_spend_error(
+                    coin.txout.script_pubkey, height)
+                if lock_err:
+                    raise ChainError(lock_err)
                 # `spent` is populated during THIS phase (below), so the
                 # membership test sees every outpoint already consumed by
                 # an earlier tx in this block — the previous code only
@@ -822,6 +852,17 @@ class Blockchain:
                             if o.script_pubkey == pool_spk)
             if pool_paid < pool_need:
                 raise ChainError("coinbase missing validator pool share")
+        from . import minerlock
+        try:
+            minerlock.check_coinbase(self.params, height, block.txs[0])
+        except ValueError as e:
+            raise ChainError(str(e))
+        for _tx_i, tx, view, _prevouts, _tx_in_sum, _bond_pkhs, _bond_recs in resolved:
+            spent_coins = [view[txin.prevout.key()] for txin in tx.vin]
+            try:
+                minerlock.check_payout(self.params, height, tx, spent_coins)
+            except ValueError as e:
+                raise ChainError(str(e))
 
         # -- index hook (token layer etc.): runs while spent coins still exist
         if self.on_block_connected is not None:
@@ -849,6 +890,8 @@ class Blockchain:
                 for txin in tx.vin:
                     key = txin.prevout.key()
                     coin = self.utxo.pop(key, None)
+                    if coin is not None:
+                        self._utxo_index_del(key, coin)
                     if coin is None:
                         # spent an output created earlier in this block
                         coin = self._utxo_from_txmap(
@@ -860,7 +903,9 @@ class Blockchain:
             tid = tx.txid()
             block_txids.add(tid)
             for n, txo in enumerate(tx.vout):
-                self.utxo[(tid, n)] = UTXO(txo, height, tx.is_coinbase(), mtp)
+                coin = UTXO(txo, height, tx.is_coinbase(), mtp)
+                self.utxo[(tid, n)] = coin
+                self._utxo_index_add((tid, n), coin)
 
         if self._issued is not None:
             self._issued += issued_delta
@@ -1008,12 +1053,55 @@ class Blockchain:
         for tx in reversed(block.txs):
             tid = tx.txid()
             for n in range(len(tx.vout)):
-                self.utxo.pop((tid, n), None)
+                key = (tid, n)
+                coin = self.utxo.pop(key, None)
+                if coin is not None:
+                    self._utxo_index_del(key, coin)
         # restore spent outputs
         for key, coin in spent.items():
             self.utxo[key] = coin
+            self._utxo_index_add(key, coin)
 
     # -- helpers -------------------------------------------------------------
+    def _utxo_index_add(self, key: tuple, coin: UTXO) -> None:
+        spk = coin.txout.script_pubkey
+        bucket = self.utxo_by_spk.get(spk)
+        if bucket is None:
+            bucket = set()
+            self.utxo_by_spk[spk] = bucket
+        bucket.add(key)
+
+    def _utxo_index_del(self, key: tuple, coin: UTXO) -> None:
+        spk = coin.txout.script_pubkey
+        bucket = self.utxo_by_spk.get(spk)
+        if not bucket:
+            return
+        bucket.discard(key)
+        if not bucket:
+            del self.utxo_by_spk[spk]
+
+    def _rebuild_utxo_index(self) -> None:
+        self.utxo_by_spk = {}
+        for key, coin in self.utxo.items():
+            self._utxo_index_add(key, coin)
+
+    def utxos_for_scripts(self, scripts) -> list:
+        """Return [(outpoint, UTXO), ...] for the given scriptPubKeys."""
+        if self.utxo and not self.utxo_by_spk:
+            self._rebuild_utxo_index()
+        out = []
+        seen = set()
+        for spk in scripts:
+            for key in self.utxo_by_spk.get(spk, ()):
+                if key in seen:
+                    continue
+                coin = self.utxo.get(key)
+                if coin is None:
+                    continue
+                seen.add(key)
+                out.append((key, coin))
+        return out
+
     def get_utxo(self, txid: bytes, n: int) -> UTXO | None:
         return self.utxo.get((txid, n))
 

@@ -126,6 +126,10 @@ def main() -> int:
     # starts near the tip instead of syncing from genesis.
     if params.name == "main" and not args.nobootstrap:
         _maybe_bootstrap(datadir)
+    from alpha import crypto as _crypto
+    if not _crypto._CRYPTO_READY:
+        print(f"signature checks unavailable ({_crypto._CRYPTO_ERROR})", flush=True)
+    print("loading chain and starting node…", flush=True)
     port = args.port or params.default_port
     rpcport = args.rpcport or {
         "main": 8332, "test": 18332, "regtest": 18443,

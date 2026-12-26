@@ -427,6 +427,8 @@ class Peer(threading.Thread):
         self.peer_version = {}
         self.best_height = 0
         self.connected_at = time.time()   # for uptime reporting
+        self.last_recv = self.connected_at
+        self.last_pong = self.connected_at
         # node-level nonce: every connection of this node shares it, so a
         # remote nonce equal to ours reveals a self-connection
         self.nonce = getattr(node, "p2p_nonce", None) or int.from_bytes(
@@ -486,6 +488,7 @@ class Peer(threading.Thread):
                                                 self.node.params.network_magic)
                 if command is None:
                     break
+                self.last_recv = time.time()
                 # per-peer rate limit: floods cost CPU/bandwidth on every
                 # node; violators get banned, not just disconnected
                 now_t = time.time()
@@ -582,6 +585,7 @@ class PeerServer(threading.Thread):
                     except OSError:
                         pass
                     continue
+                enable_keepalive(conn)
                 peer = Peer(self.node, conn, addr, inbound=True)
                 peer.send_version()
                 self.node.register_peer(peer)
@@ -632,6 +636,28 @@ def _socks5_connect(proxy: tuple, dest_host: str, dest_port: int,
         raise
 
 
+def enable_keepalive(sock: socket.socket) -> None:
+    """Ask the OS to notice a dead link instead of leaving it half-open."""
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    except OSError:
+        return
+    # Windows exposes idle/interval in milliseconds. Other systems use
+    # their own TCP keepalive defaults once SO_KEEPALIVE is on.
+    if hasattr(socket, "SIO_KEEPALIVE_VALS"):
+        try:
+            sock.ioctl(socket.SIO_KEEPALIVE_VALS, (1, 30000, 5000))
+        except OSError:
+            pass
+    for opt, value in (("TCP_KEEPIDLE", 30), ("TCP_KEEPINTVL", 5),
+                       ("TCP_KEEPCNT", 3)):
+        if hasattr(socket, opt):
+            try:
+                sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, opt), value)
+            except OSError:
+                pass
+
+
 def connect_peer(node, ip: str, port: int, timeout: int = 10,
                  proxy: tuple | None = None) -> Peer | None:
     """Outbound connection with handshake kickoff.
@@ -644,6 +670,7 @@ def connect_peer(node, ip: str, port: int, timeout: int = 10,
         else:
             sock = socket.create_connection((ip, port), timeout=timeout)
         sock.settimeout(None)
+        enable_keepalive(sock)
         peer = Peer(node, sock, (ip, port), inbound=False)
         node.register_peer(peer)
         peer.start()

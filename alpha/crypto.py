@@ -13,6 +13,32 @@ from hashlib import sha256
 
 from .utils import sha256d
 
+# Import the audited backend on the thread that loads this module.
+# The node verifies block scripts on a worker pool. A first import from
+# those workers stalls inside the frozen executable's archive lock, and
+# the node then falls back to pure-Python curve math for the rest of
+# the chain load.
+try:
+    from cryptography.exceptions import InvalidSignature as _InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric import ec as _ec
+    from cryptography.hazmat.primitives.asymmetric import utils as _cutils
+    from cryptography.hazmat.primitives.asymmetric.utils import Prehashed as _Prehashed
+    from cryptography.hazmat.primitives import hashes as _hashes
+    from cryptography.hazmat.primitives.serialization import (
+        Encoding as _Encoding, PublicFormat as _PublicFormat)
+    _CRYPTO_READY = True
+    _CRYPTO_ERROR = ""
+except Exception as exc:
+    _InvalidSignature = None
+    _ec = None
+    _cutils = None
+    _Prehashed = None
+    _hashes = None
+    _Encoding = None
+    _PublicFormat = None
+    _CRYPTO_READY = False
+    _CRYPTO_ERROR = f"{type(exc).__name__}: {exc}"
+
 # ---------------------------------------------------------------------------
 # secp256k1 domain parameters (identical to Bitcoin)
 # ---------------------------------------------------------------------------
@@ -85,19 +111,15 @@ def _openssl_mul_g(k: int):
     """k*G via OpenSSL scalar multiplication (~100x faster than the
     pure-Python double-and-add). Returns (x, y) or None when the
     audited backend is unavailable."""
-    try:
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.hazmat.primitives.serialization import (
-            Encoding, PublicFormat)
-    except ImportError:
+    if not _CRYPTO_READY:
         return None
     k %= ORDER_N
     if k == 0:
         return None
     try:
-        vk = ec.derive_private_key(k, ec.SECP256K1()).public_key()
+        vk = _ec.derive_private_key(k, _ec.SECP256K1()).public_key()
         return _sec1_to_point(vk.public_bytes(
-            Encoding.X962, PublicFormat.CompressedPoint))
+            _Encoding.X962, _PublicFormat.CompressedPoint))
     except Exception:
         return None
 
@@ -278,11 +300,7 @@ def _cryptography_ecdsa_sign(msg32: bytes, priv: int,
     (~50 ms -> sub-ms). Returns None when unavailable."""
     if len(msg32) != 32 or not valid_privkey(priv):
         return None
-    try:
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.hazmat.primitives.serialization import (
-            Encoding, PublicFormat)
-    except ImportError:
+    if not _CRYPTO_READY:
         return None
     z = int.from_bytes(msg32, "big")
     attempt = 0
@@ -292,9 +310,9 @@ def _cryptography_ecdsa_sign(msg32: bytes, priv: int,
             extra_entropy if attempt == 0
             else extra_entropy + attempt.to_bytes(4, "big"))
         try:
-            vk = ec.derive_private_key(k, ec.SECP256K1()).public_key()
-            sec1 = vk.public_bytes(Encoding.X962,
-                                   PublicFormat.CompressedPoint)
+            vk = _ec.derive_private_key(k, _ec.SECP256K1()).public_key()
+            sec1 = vk.public_bytes(_Encoding.X962,
+                                   _PublicFormat.CompressedPoint)
             r = int.from_bytes(sec1[1:33], "big") % ORDER_N
         except Exception:
             return None
@@ -372,12 +390,7 @@ def ecdsa_recover(msg32: bytes, r: int, s: int, recid: int):
 def _cryptography_ecdsa_verify(msg32: bytes, sig, pubkey) -> bool | None:
     """Return True/False via the audited `cryptography` package, or None if
     the inputs can't be mapped (caller falls back to pure Python)."""
-    try:
-        from cryptography.exceptions import InvalidSignature
-        from cryptography.hazmat.primitives.asymmetric import ec, utils as cutils
-        from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
-        from cryptography.hazmat.primitives import hashes
-    except ImportError:
+    if not _CRYPTO_READY:
         return None
     try:
         if isinstance(sig, (bytes, bytearray)):
@@ -397,14 +410,18 @@ def _cryptography_ecdsa_verify(msg32: bytes, sig, pubkey) -> bool | None:
                 return None
         else:
             q_bytes = serialize_pubkey(pubkey, True)
-        vk = ec.EllipticCurvePublicKey.from_encoded_point(
-            ec.SECP256K1(), q_bytes)
-        vk.verify(cutils.encode_dss_signature(r, s), msg32,
-                  ec.ECDSA(Prehashed(hashes.SHA256())))
+        vk = _ec.EllipticCurvePublicKey.from_encoded_point(
+            _ec.SECP256K1(), q_bytes)
+        vk.verify(_cutils.encode_dss_signature(r, s), msg32,
+                  _ec.ECDSA(_Prehashed(_hashes.SHA256())))
         return True
-    except InvalidSignature:
+    except _InvalidSignature:
         return False
-    except Exception:
+    except Exception as exc:
+        global _CRYPTO_ERROR
+        if not _CRYPTO_ERROR:
+            _CRYPTO_ERROR = f"{type(exc).__name__}: {exc}"
+            print(f"signature fast path failed: {_CRYPTO_ERROR}", flush=True)
         return None
 
 

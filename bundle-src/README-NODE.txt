@@ -9,7 +9,9 @@ WINDOWS
      Do not click inside it
 
 The first start downloads a chain snapshot, then the node
-keeps syncing. Closing the window stops the node.
+loads it and connects. This can take several minutes.
+Leave the window open while it says it is loading.
+Closing the window stops the node.
 
 Mine:     use the miner bundle instead
 Validate: use the validator bundle, after you have 105 ALPHA

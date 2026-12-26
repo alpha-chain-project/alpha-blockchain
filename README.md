@@ -15,6 +15,15 @@ cap are enforced by consensus on every block.
 > way applications use Bitcoin. The public API is
 > `https://alphacoin.network/api` (guide: `website/api.html`).
 
+## Welcome
+
+Questions about the wallet, mining, nodes, validators, or the public API
+belong in [GitHub Discussions](https://github.com/alpha-chain-project/alpha-blockchain/discussions).
+Official announcements stay on the
+[Telegram channel](https://t.me/alpha_blockchain_official).
+Never post a seed phrase, private key, wallet password, or WIF.
+Pull requests are not merged.
+
 ## Use the live chain
 
 - **API.** `https://alphacoin.network/api` — chain data, addresses, and mining work. No repository write access is required.

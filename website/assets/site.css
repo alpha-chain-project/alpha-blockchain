@@ -218,10 +218,19 @@ textarea.field{font-family:var(--font-body);resize:vertical}
 .wrow .btn{flex:1;min-width:120px;justify-content:center}
 .bal{font-family:var(--font-mono);font-size:clamp(30px,5vw,44px);font-weight:800;
   color:var(--accent-1);text-align:center}
+.walletnote{font-size:12px;color:var(--dim);margin:6px 0 8px;line-height:1.45}
+.tx-pending{color:var(--warn,#ffb454)}
+.tx-sent{color:#ff7b72}
+.tx-recv{color:var(--green,#34e0a1)}
 .addrbox{background:var(--bg-1);border:1px solid var(--line);padding:14px;
   border-radius:12px;font-family:var(--font-mono);font-size:13px;word-break:break-all;
   color:var(--finality);text-align:center}
 #wallet .card,#setup,#seedcard{margin-bottom:16px}
+.locksum{padding:4px 0 8px;font-size:15px}
+.locksched,.walletfold{margin-top:8px}
+.locksched>summary,.walletfold>summary{cursor:pointer;color:var(--dim);font-size:13px}
+.lockscroll,.activityscroll{max-height:240px;overflow:auto;margin-top:6px;border:1px solid var(--line-soft);border-radius:10px}
+.lockday{margin:0}
 .txrow{padding:9px 12px;border-bottom:1px solid var(--line-soft);
   font-family:var(--font-mono);font-size:12.5px;color:var(--ink-dim)}
 .txrow a{color:var(--accent-1)}
@@ -232,8 +241,8 @@ textarea.field{font-family:var(--font-body);resize:vertical}
 .sec-badge{display:inline-block;padding:4px 12px;border-radius:var(--r-pill);
   background:rgba(52,224,161,.1);border:1px solid rgba(52,224,161,.35);
   color:var(--finality);font-size:11px;font-weight:700;letter-spacing:1px}
-#qrc{text-align:center;margin:14px 0}
-#qrc canvas{border:10px solid #fff;border-radius:12px}
+#qrc{text-align:center;margin:10px 0}
+#qrc canvas{border:8px solid #fff;border-radius:12px;max-width:180px;height:auto}
 details summary{cursor:pointer;color:var(--ink-dim);font-size:13px}
 
 /* ---------- explorer ---------- */
@@ -289,4 +298,16 @@ main h1{font-size:28px;font-size:clamp(24px,3.4vw,38px);margin-bottom:10px}
 }
 @media(max-width:720px){
   .livecard .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+body{
+  padding-left:env(safe-area-inset-left);
+  padding-right:env(safe-area-inset-right);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+@media(max-width:560px){
+  footer .fl{gap:10px 14px}
+  .cta-row .btn{width:100%;justify-content:center}
+  .expl-head{flex-direction:column}
+  .blk-row{flex-direction:column;align-items:flex-start}
+  .card{padding:16px}
 }

@@ -163,15 +163,19 @@ curl -s -u "$COOKIE" -H 'content-type: application/json' \
 Validators attest checkpoints. With one validator your vote carries the
 full bond weight; a 2/3 quorum finalizes the checkpoint.
 
+A vote is accepted only on a checkpoint height (mainnet: a multiple of
+720). Use the latest checkpoint, not the current tip:
+
 ```bash
 H=$(curl -s -u "$COOKIE" -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"getblockcount","params":[]}' \
   http://127.0.0.1:8332/ | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"])')
+CKPT=$((H - H % 720))
 BH=$(curl -s -u "$COOKIE" -H 'content-type: application/json' \
-  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getblockhash\",\"params\":[$H]}" \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getblockhash\",\"params\":[$CKPT]}" \
   http://127.0.0.1:8332/ | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"])')
 curl -s -u "$COOKIE" -H 'content-type: application/json' \
-  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"posvote\",\"params\":[$H,\"$BH\",\"YOUR_ALPHA1_ADDRESS\"]}" \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"posvote\",\"params\":[$CKPT,\"$BH\",\"YOUR_ALPHA1_ADDRESS\"]}" \
   http://127.0.0.1:8332/
 ```
 
@@ -189,8 +193,10 @@ curl -s -u "$COOKIE" -H 'content-type: application/json' \
 ## 7. Keep voting (automation)
 
 Checkpoints land every 720 blocks. A cron job can attest automatically —
-`posvote-cron.sh` works on any node: set `ALPHA_DATADIR` to your datadir
-and `VALIDATOR_ADDRESS` to your `alpha1…` address:
+`posvote-cron.sh` works on any node: set `ALPHA_DATADIR` to your datadir,
+`ALPHA_RPCPORT` to the node RPC port, and `VALIDATOR_ADDRESS` to your
+`alpha1…` address. It attests the latest checkpoint still inside the
+vote window:
 
 ```bash
 export ALPHA_DATADIR=./data-mainnet

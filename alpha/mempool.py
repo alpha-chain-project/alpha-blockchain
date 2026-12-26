@@ -8,7 +8,7 @@ next block, and double-spends are handled with basic RBF (BIP125) rules.
 import threading
 from dataclasses import dataclass
 
-from . import constants, script
+from . import constants, minerlock, script
 from .blockchain import Blockchain, ChainError, UTXO
 from .transaction import Transaction
 from .utils import median, now
@@ -94,6 +94,11 @@ class Mempool:
                         next_height - coin.height
                         < self.chain.params.coinbase_maturity):
                     raise MempoolError("immature coinbase")
+                from . import minerlock
+                lock_err = minerlock.locked_spend_error(
+                    coin.txout.script_pubkey, next_height)
+                if lock_err:
+                    raise MempoolError(lock_err)
                 if key in self.spends:
                     conflicts.add(self.spends[key])
                 in_sum += coin.txout.value
@@ -131,6 +136,13 @@ class Mempool:
                         f"script failed: input {n_in} "
                         f"(spk {coin.txout.script_pubkey.hex()[:20]}…): {e}")
 
+            try:
+                minerlock.check_payout(
+                    self.chain.params, next_height, tx,
+                    [coins[txin.prevout.key()] for txin in tx.vin])
+            except ValueError as e:
+                raise MempoolError(str(e))
+
             out_sum = tx.total_output_value()
             if out_sum > in_sum:
                 raise MempoolError("outputs exceed inputs")
@@ -141,13 +153,19 @@ class Mempool:
                 raise MempoolError(
                     "replacement fee must exceed conflicting tx fee")
 
-            # package limits (Bitcoin: <=25 ancestors/descendants, <=101k WU)
+            # Package limits. Bitcoin caps an ancestor package at 101 kvB,
+            # which is about 404,000 weight units. An earlier check used
+            # 101,000 weight units by mistake, so a hybrid ML-DSA send that
+            # needed more than ~18 inputs was rejected even though consensus
+            # allows a standard transaction up to MAX_TX_WEIGHT.
+            if tx.weight() > constants.MAX_TX_WEIGHT:
+                raise MempoolError("tx too large")
             anc = self._ancestors(tx)
             if len(anc) >= 25:
                 raise MempoolError(
                     f"too many unconfirmed ancestors ({len(anc)})")
             if sum(self.txs[t].tx.weight() for t in anc) \
-                    + tx.weight() > 101_000:
+                    + tx.weight() > constants.MAX_TX_WEIGHT:
                 raise MempoolError("ancestor package too large")
             for dep in {t.prevout.txid for t in tx.vin} & set(self.txs):
                 if len(self._descendants_of(dep)) >= 25:

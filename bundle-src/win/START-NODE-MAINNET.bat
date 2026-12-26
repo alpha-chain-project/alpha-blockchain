@@ -16,7 +16,8 @@ if not errorlevel 1 (
   pause
   exit /b 0
 )
-echo First run downloads a chain snapshot automatically.
+echo First run downloads a chain snapshot, then loads it.
+echo Leave this window open. That can take several minutes.
 echo.
 alphad.exe --chain main --datadir data-mainnet
 echo.

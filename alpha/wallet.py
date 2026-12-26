@@ -748,7 +748,25 @@ class Wallet:
         return None
 
     def _key_for_script(self, spk: bytes) -> WalletKey | None:
-        return self._watched_scripts().get(spk)
+        watched = self._watched_scripts()
+        if spk in watched:
+            return watched[spk]
+        from . import minerlock
+        parsed = minerlock.parse_lock_spk(spk)
+        if parsed is None:
+            return None
+        _unlock, owner = parsed
+        if len(owner) == 32:
+            for rec in self._active_pq():
+                spk_pq = script.script_p2pq(
+                    rec["pubkey"], secp_pubkey=rec.get("secp"))
+                if minerlock.owner_from_payout_script(spk_pq) == owner:
+                    return rec
+            return None
+        for key in self.all_key_records():
+            if getattr(key, "pubkey_hash", None) == owner:
+                return key
+        return None
 
     # -- balance / utxos ------------------------------------------------------
     @staticmethod
@@ -759,6 +777,10 @@ class Wallet:
         key = u.get("key")
         if key is not None and not isinstance(key, dict) and script_pubkey == key.script_p2pkh:
             return 148 * 4
+        from . import minerlock
+        parsed_lock = minerlock.parse_lock_spk(script_pubkey)
+        if parsed_lock is not None:
+            return 1600 * 4 if len(parsed_lock[1]) == 32 else 180 * 4
         return 68 * 4
 
     def list_unspent(self, chain, min_conf: int = 0) -> list:
@@ -766,10 +788,21 @@ class Wallet:
         tip_height = chain.height
         watched = self._watched_scripts()
         out = []
+        from . import minerlock
         for (txid, n), coin in chain.utxo.items():
-            if coin.txout.script_pubkey not in watched:
-                continue
-            key = watched[coin.txout.script_pubkey]
+            spk = coin.txout.script_pubkey
+            if spk in watched:
+                key = watched[spk]
+            else:
+                parsed = minerlock.parse_lock_spk(spk)
+                if parsed is None:
+                    continue
+                key = self._key_for_script(spk)
+                if key is None:
+                    continue
+                # Still locked: keep it out of ordinary spends.
+                if tip_height < parsed[0]:
+                    continue
             conf = tip_height - coin.height + 1 if coin.height >= 0 else 0
             if coin.height < 0:
                 conf = 0
@@ -796,7 +829,12 @@ class Wallet:
     def create_transaction(self, chain, outputs: list, fee_rate: int = 1,
                            change_addrtype: str = ADDRTYPE_BECH32,
                            first_input_script: bytes | None = None,
-                           change_address: str | None = None) -> Transaction:
+                           change_address: str | None = None,
+                           change_script: bytes | None = None,
+                           mempool=None,
+                           max_weight: int | None = None,
+                           allow_partial: bool = False,
+                           exclude: set | None = None) -> Transaction:
         """outputs: list of (script_pubkey, value) or (address, value).
 
         Coin selection: largest confirmed UTXOs first. Change returns to a
@@ -815,6 +853,14 @@ class Wallet:
             total_out += value
 
         candidates = self.list_unspent(chain, min_conf=1)
+        skip = set(exclude or ())
+        if mempool is not None:
+            candidates = [u for u in candidates
+                          if not mempool.is_spent((u["txid"], u["vout"]))
+                          and (u["txid"], u["vout"]) not in skip]
+        elif skip:
+            candidates = [u for u in candidates
+                          if (u["txid"], u["vout"]) not in skip]
         selected = []
         if first_input_script is not None:
             forced = next((u for u in candidates
@@ -825,6 +871,7 @@ class Wallet:
             candidates.remove(forced)
         candidates.sort(key=lambda u: u["value"], reverse=True)
 
+        cap = constants.MAX_TX_WEIGHT if max_weight is None else max_weight
         in_sum = sum(u["value"] for u in selected)
         # rough size: overhead + ~148/in legacy or ~68/in segwit + ~34/out
         est_weight = 40 + len(parsed) * 34 * 4
@@ -834,18 +881,29 @@ class Wallet:
             est_fee = (est_weight + 3) // 4 * fee_rate
             if in_sum >= total_out + est_fee:
                 break
+            next_weight = est_weight + self._input_weight(u)
+            if next_weight > cap:
+                break
             selected.append(u)
             in_sum += u["value"]
-            est_weight += self._input_weight(u)
+            est_weight = next_weight
         est_fee = (est_weight + 3) // 4 * fee_rate
         if in_sum < total_out + est_fee:
-            raise ValueError("insufficient funds")
+            if not (allow_partial and len(parsed) == 1):
+                raise ValueError("insufficient funds")
+            pay = in_sum - est_fee
+            if pay < 546:
+                raise ValueError("insufficient funds")
+            parsed[0] = TxOut(pay, parsed[0].script_pubkey)
+            total_out = pay
         change = in_sum - total_out - est_fee
         if change > 546:  # dust limit (~P2PKH dust threshold)
             change_key = next((k for k in self.all_key_records()), None)
             if change_key is None:
                 raise WalletLocked("no change key available")
-            if change_address is not None:
+            if change_script is not None:
+                change_spk = change_script
+            elif change_address is not None:
                 change_spk = script.script_for_address(change_address,
                                                        self.params)
             elif change_addrtype == ADDRTYPE_TAPROOT:
@@ -861,6 +919,47 @@ class Wallet:
             # dust change goes to the miner as extra fee
             pass
 
+        from . import minerlock
+        custody_pkhs = set()
+        for u in selected:
+            if minerlock.is_custody_spk(u["script"]):
+                parsed_lock = minerlock.parse_lock_spk(u["script"])
+                if parsed_lock is not None:
+                    custody_pkhs.add(parsed_lock[1])
+        if custody_pkhs and minerlock.active(self.params, chain.height + 1):
+            unlock = minerlock.unlock_height(chain.height + 1, self.params) + 12
+            rewritten = []
+            for txo in parsed:
+                typ, _ = script.solver(txo.script_pubkey)
+                if typ == script.TX_NULL_DATA:
+                    rewritten.append(txo)
+                    continue
+                existing = minerlock.parse_lock_spk(txo.script_pubkey)
+                if existing is not None:
+                    pkh = existing[1]
+                else:
+                    pkh = minerlock.owner_from_payout_script(txo.script_pubkey)
+                if pkh is None:
+                    raise ValueError("custody spend needs a lockable payout")
+                if pkh in custody_pkhs:
+                    spk = minerlock.custody_spk(unlock, pkh)
+                else:
+                    spk = minerlock.lock_spk(unlock, pkh)
+                rewritten.append(TxOut(txo.value, spk))
+            parsed = rewritten
+            est_weight = 40 + len(parsed) * 48 * 4
+            for u in selected:
+                est_weight += self._input_weight(u)
+            need = (est_weight + 3) // 4 * fee_rate
+            paid = sum(o.value for o in parsed)
+            extra = paid + need - in_sum
+            if extra > 0:
+                if parsed and parsed[-1].value - extra > 546:
+                    last = parsed[-1]
+                    parsed[-1] = TxOut(last.value - extra, last.script_pubkey)
+                else:
+                    raise ValueError("insufficient funds")
+
         tx = Transaction(
             version=constants.TX_VERSION,
             vin=[TxIn(prevout=OutPoint(u["txid"], u["vout"]),
@@ -869,6 +968,15 @@ class Wallet:
             vout=parsed,
             locktime=0,
         )
+        from . import minerlock
+        unlocks = []
+        for i, u in enumerate(selected):
+            parsed = minerlock.parse_lock_spk(u["script"])
+            if parsed is not None:
+                unlocks.append(parsed[0])
+                tx.vin[i].sequence = 0xFFFFFFFE
+        if unlocks:
+            tx.locktime = max(unlocks)
         if any(u["key"] is None for u in selected):
             raise WalletLocked("wallet is locked (use walletpassphrase)")
         self.sign(tx, [u["script"] for u in selected],
@@ -909,6 +1017,16 @@ class Wallet:
                    all_prevouts: dict | None = None) -> None:
         """Sign a single input (usable on partially-owned transactions)."""
         txin = tx.vin[i]
+        from . import minerlock
+        locked = minerlock.parse_lock_spk(spk)
+        if locked is not None:
+            if len(locked[1]) != 20 or key.pubkey_hash != locked[1]:
+                raise ValueError("key does not own this miner-lock output")
+            sighash = tx.signature_hash(spk, i, SIGHASH_ALL)
+            sig = crypto.ecdsa_sign_der(sighash, key.priv) + b"\x01"
+            txin.script_sig = (script.push_data(sig)
+                               + script.push_data(key.pubkey))
+            return
         typ, data = script.solver(spk)
         if typ == script.TX_PUBKEYHASH:
             if key.pubkey_hash != data:
@@ -956,12 +1074,44 @@ class Wallet:
             raise ValueError(f"wallet cannot sign script type {typ}")
 
     # -- convenience ------------------------------------------------------------
+    def create_send_transactions(self, chain, address: str, value: int,
+                                 fee_rate: int = 1, mempool=None) -> list:
+        """Build one or more standard-weight txs that together pay `value`.
+
+        A large payment from many small coins is split so each transaction
+        stays inside MAX_TX_WEIGHT. Chunks spend distinct confirmed coins,
+        so they can sit in the mempool together and confirm in the next
+        blocks instead of waiting on a parent chain.
+        """
+        dest = script.script_for_address(address, self.params)
+        remaining = value
+        txs = []
+        exclude = set()
+        for _ in range(256):
+            if remaining <= 0:
+                break
+            tx = self.create_transaction(
+                chain, [(address, remaining)], fee_rate,
+                mempool=mempool, allow_partial=True, exclude=exclude)
+            paid = sum(o.value for o in tx.vout if o.script_pubkey == dest)
+            if paid <= 0:
+                raise ValueError("insufficient funds")
+            txs.append(tx)
+            remaining -= paid
+            for txin in tx.vin:
+                exclude.add(txin.prevout.key())
+        if remaining > 0:
+            raise ValueError("send requires too many transactions")
+        return txs
+
     def send_to_address(self, chain, mempool, address: str, value: int,
                         fee_rate: int = 1) -> Transaction:
-        tx = self.create_transaction(chain, [(address, value)], fee_rate)
+        txs = self.create_send_transactions(
+            chain, address, value, fee_rate, mempool=mempool)
         if mempool is not None:
-            mempool.accept(tx)
-        return tx
+            for tx in txs:
+                mempool.accept(tx)
+        return txs[-1]
 
     # -- token / OP_RETURN transactions -------------------------------------------
     def create_token_op_tx(self, chain, payload: bytes,

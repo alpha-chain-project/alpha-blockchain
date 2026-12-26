@@ -42,12 +42,14 @@ echo "      $VALADDR"
 echo "    =================================================="
 echo
 echo ">>> ACTION NEEDED <<<"
-echo "  1. Open https://68.178.163.58.sslip.io/wallet.html"
+echo "  1. Open https://alphacoin.network/wallet.html"
 echo "  2. Unlock your wallet"
 echo "  3. SEND at least 105 ALPHA to the address above"
 echo "  4. Wait ~10-20 minutes for ~100 confirmations"
 echo
 read -rp "Press ENTER when you have sent the coins and they have confirmed..."
+
+BEFORE=$($CLI posinfo 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("validators",0))' 2>/dev/null || echo 0)
 
 echo
 echo "[3/5] Bonding 100 ALPHA - locks your stake, registers you..."
@@ -60,7 +62,7 @@ fi
 echo "    [OK] Bond transaction sent. Waiting for confirmation..."
 echo
 echo "    (checking every 30s - this can take a few minutes)"
-until $CLI posinfo 2>/dev/null | grep -q '"validators": 1'; do
+until [ "$($CLI posinfo 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("validators",0))' 2>/dev/null || echo 0)" -gt "$BEFORE" ]; do
   sleep 30
 done
 echo "    [OK] You are now a registered validator!"
@@ -76,7 +78,7 @@ echo
 echo "NEXT STEPS:"
 echo "  - Keep the node running 24/7 to earn rewards"
 echo "  - Attest every ~720 blocks to earn your full share"
-echo "  - Technical voting guide: https://68.178.163.58.sslip.io/validators.html"
+echo "  - Technical voting guide: https://alphacoin.network/validators.html"
 echo "  - Check status anytime:"
 echo "      ./alpha_cli posinfo --chain main --datadir data-mainnet"
 echo

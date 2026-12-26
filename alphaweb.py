@@ -52,13 +52,14 @@ _RL_RULES = {
     "minework": (12, 60),      # 12 templates / min per IP
     "submitwork": (60, 60),    # share batches + block submissions / min per IP
     "poolinfo": (30, 60),      # pool balance queries / min per IP
-    "broadcast": (20, 60),     # 20 raw tx broadcasts / min per IP
+    "broadcast": (180, 60),    # split large sends need many independent txs
     "support": (10, 3600),     # 10 support tickets / hour per IP
     "faucet": (5, 86400),      # 5 faucet attempts / day per IP
     # scantxoutset-backed reads — expensive, cap per IP
     "address": (20, 60),
     "utxos": (20, 60),
     "balances": (10, 60),
+    "locked": (10, 60),
     "search": (30, 60),
     # market-data reads — cheap index lookups, still cap per IP
     "markets": (60, 60),
@@ -312,7 +313,7 @@ class API:
         # full address history from the txindex (instant, complete)
         txs = []
         try:
-            hist = self.call("addresshistory", addr)
+            hist = self.call("addresshistory", addr, 800)
             for t in hist.get("transactions", []):
                 if t["direction"] > 0:
                     txs.append({"txid": t["txid"], "height": t["height"],
@@ -337,6 +338,8 @@ class API:
         # ask the node to filter server-side — a full 200k+ UTXO scan per
         # call is what made /api/balances take ~14 s
         scan = self.call("scantxoutset", "start", addrs_csv)
+        if not isinstance(scan, dict) or scan.get("success") is False:
+            raise RuntimeError("balance scan failed")
         out = {a: {"balance": 0.0, "utxo_count": 0, "tokens": []}
                for a in addrs}
         for u in scan.get("unspents", []):
@@ -350,6 +353,10 @@ class API:
             except Exception:
                 pass
         return out
+
+    def locked(self, addrs_csv: str):
+        """Locked mining coins and per-batch unlock countdown."""
+        return self.call("scanlocked", addrs_csv or "")
 
     def tokens(self):
         return self.call("listtokens")
@@ -438,7 +445,9 @@ def make_handler(api: API):
                     return
                 # bound the body: an unbounded read lets one connection
                 # pin a thread (and memory) on the public port
-                if n < 0 or n > 1024 * 1024:
+                # 2 MiB: a MAX_TX_WEIGHT transaction is ~400 kB raw,
+                # ~800 kB as hex, plus form encoding.
+                if n < 0 or n > 2 * 1024 * 1024:
                     self.send_error(413)
                     return
                 try:
@@ -493,6 +502,8 @@ def make_handler(api: API):
                     out = api.tokens()
                 elif route == "balances":
                     out = api.balances(qs.get("addrs", [""])[0])
+                elif route == "locked":
+                    out = api.locked(qs.get("addrs", [""])[0])
                 elif route.startswith("token/"):
                     out = api.token(route[6:])
                 elif route == "markets":

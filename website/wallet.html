@@ -8,7 +8,7 @@
 <meta name="robots" content="index, follow">
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
-<link rel="stylesheet" href="assets/site.css?v=6">
+<link rel="stylesheet" href="assets/site.css?v=9">
 <meta property="og:url" content="https://alphacoin.network/wallet.html">
 <meta property="og:type" content="website">
 <meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
@@ -37,10 +37,10 @@
 </div>
 <main><section><div class="wrap"><div style="max-width:680px;margin:0 auto">
   <h1 style="text-align:center">◈ Alpha Wallet</h1>
-  <p class="sub" style="text-align:center">Self-custody — keys are generated and
-    stored <b>in your browser only</b>. Nothing secret is sent to any server.<br>
-    This page is for spending and receiving. A validator key is different: it lives in the node folder <code>data-mainnet\wallet.json</code>, not in this browser wallet.<br>
+  <p class="sub" style="text-align:center">Self-custody — keys stay <b>in your browser only</b>.
     <span class="sec-badge" style="margin-top:8px">🔒 PBKDF2-310k · AES-256-GCM · NON-CUSTODIAL</span></p>
+  <details class="walletfold" style="margin:8px 0 14px">
+    <summary>How this wallet keeps keys safe</summary>
 
   <!-- key-security flow diagram -->
   <svg viewBox="0 0 720 188" style="width:100%;max-width:720px;display:block;margin:20px auto 8px" role="img" aria-label="Wallet security flow: seed stays in browser, disk stores only AES-256-GCM ciphertext">
@@ -89,6 +89,7 @@
   also derives the hybrid quantum address (secp256k1 + ML-DSA-65). Receive
   there. Coins on the previous address can be moved with the button in the
   wallet. The node wallet is separate: it uses Argon2id and holds validator keys.</div>
+  </details>
 
   <!-- shown while a saved wallet is being opened, so Create Wallet does not flash -->
   <div id="opening" class="card hidden" style="text-align:center">
@@ -172,9 +173,15 @@
       <div id="walletnote" class="walletnote">Opening wallet…</div>
       <div class="addrbox" id="myaddr"></div>
       <div id="secstate" style="margin:6px 0"></div>
-      <div id="qrc"></div>
-      <div style="font-size:11.5px;color:var(--dim);margin:0 0 10px">Receive on the quantum address. Coins on the previous address can be moved with the button below.</div>
-      <button class="btn btn-ghost" onclick="alphaMoveOld()" style="width:100%;margin-bottom:8px">Move previous coins to the quantum address</button>
+      <details class="walletfold" id="qrfold">
+        <summary>Show receive QR</summary>
+        <div id="qrc"></div>
+      </details>
+      <details class="walletfold" id="prevfold">
+        <summary>Previous address</summary>
+        <div id="addrnote" style="font-size:11.5px;color:var(--dim);margin:8px 0 10px">Receive on the quantum address. Coins on the previous address can be moved with the button below.</div>
+        <button class="btn btn-ghost" id="moveoldbtn" onclick="alphaMoveOld()" style="width:100%;margin-bottom:8px">Move previous coins to the quantum address</button>
+      </details>
       <div class="wrow">
         <button class="btn btn-ghost" id="copybtn" onclick="copyAddr()">⧉ Copy address</button>
         <button class="btn btn-ghost" onclick="showWif()">🔑 Show WIF</button>
@@ -183,6 +190,31 @@
         <div id="copystatus" style="margin-top:8px;font-size:13px;color:var(--dim)"></div>
       </div>
       <div id="wifout" class="hidden warnbox" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card" id="buycard">
+      <details class="walletfold">
+      <summary><b>Buy ALPHA</b> · USDT on BSC</summary>
+      <div id="buyform" style="margin-top:10px">
+        <div style="font-size:12px;color:var(--dim);margin-bottom:8px">Pay USDT on BSC and receive ALPHA in this wallet. 1 USDT = 10 ALPHA. Minimum 10 USDT. Send only BEP20 USDT, and send the exact amount shown.</div>
+        <label style="font-size:12px;color:var(--dim)">You pay (USDT)</label>
+        <input id="buyusdt" class="field" type="number" min="10" step="0.01" value="10">
+        <div id="buyquote" style="margin:8px 0;font-weight:700">You receive — ALPHA</div>
+        <div id="buyrecv" style="font-size:12px;color:var(--dim);word-break:break-all"></div>
+        <div id="buyerr" style="margin-top:8px;font-size:13px;color:#ffb4bc"></div>
+        <button class="btn btn-primary" id="buybtn" onclick="startBuy()" style="width:100%;margin-top:10px">Buy ALPHA</button>
+      </div>
+      <div id="buyorder" class="hidden">
+        <div style="font-size:12px;color:var(--dim)">Send exactly</div>
+        <div id="buypay" style="font-size:28px;font-weight:800;color:var(--accent-1)"></div>
+        <div id="buystatus" style="font-size:13px;color:var(--dim);margin-top:6px"></div>
+        <div id="buyqr" style="display:flex;justify-content:center;margin-top:12px"></div>
+        <div id="buydeposit" style="font-size:12px;word-break:break-all;margin-top:10px"></div>
+        <button class="btn btn-ghost" onclick="copyBuyAmount()" style="width:100%;margin-top:10px">Copy exact amount</button>
+        <button class="btn btn-ghost" onclick="copyBuyAddress()" style="width:100%;margin-top:8px">Copy BSC address</button>
+        <button class="btn btn-ghost" onclick="resetBuy()" style="width:100%;margin-top:8px">Back</button>
+      </div>
+      </details>
     </div>
 
     <div class="card">
@@ -201,14 +233,22 @@
       <div id="sendstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
     </div>
 
+    <div class="card" id="lockedcard">
+      <h3>Locked coins</h3>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:8px">6-month locking period. Each batch unlocks at its own height. Nearby unlocks are shown together by day.</div>
+      <div id="lockedcoins"><div class="txrow" style="color:var(--dim)">No locked coins</div></div>
+    </div>
+
     <div class="card">
-      <h3>🗳 Delegate stake <span style="font-size:11px;color:var(--dim);font-weight:400">— earn ~80% of a validator's rewards, no node needed</span></h3>
-      <div style="font-size:12px;color:var(--dim);margin-bottom:8px">Bond ALPHA to a validator's address. Your stake boosts their voting power; you keep withdrawal rights and earn your share. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
+      <details class="walletfold">
+      <summary><b>Delegate stake</b> · earn ~80% of a validator's rewards</summary>
+      <div style="font-size:12px;color:var(--dim);margin:8px 0">Bond ALPHA to a validator's address. Your stake boosts their voting power; you keep withdrawal rights and earn your share. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
       <input id="damt" class="field" placeholder="Amount to delegate (ALPHA, min 100)" type="number" step="any" min="100">
       <input id="dval" class="field" placeholder="Validator address (alpha1… / alphaq…)" spellcheck="false">
       <input id="dblocks" class="field" placeholder="Unlock after blocks (default 1000)" type="number" min="1" value="1000">
       <button class="btn btn-primary" onclick="delegateStake()" style="width:100%">Delegate</button>
       <div id="dstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
+      </details>
     </div>
 
     <div class="card hidden" id="tokcard">
@@ -218,7 +258,7 @@
 
     <div class="card">
       <h3>Activity</h3>
-      <div id="txs"><div class="txrow" style="color:var(--dim)">loading…</div></div>
+      <div id="txs" class="activityscroll"><div class="txrow" style="color:var(--dim)">loading…</div></div>
     </div>
 
     <button class="btn btn-ghost" id="securebtn" onclick="secureWallet()" style="width:100%;margin-bottom:8px;display:none">🔐 Secure wallet — set passphrase</button>
@@ -236,12 +276,13 @@
     <div style="font-size:12px;color:var(--dim);margin-top:8px;text-align:center">Point camera at QR — or use the library's "Scan an Image File" button to upload a QR image</div>
   </div>
 </div>
-<script src="assets/site.js?v=8"></script>
+<script src="assets/site.js?v=9"></script>
 <script src="assets/bip39.js"></script>
-<script src="assets/wallet-core.js?v=11"></script>
+<script src="assets/wallet-core.js?v=20"></script>
 <script src="assets/wallet-scan.js"></script>
+<script src="assets/wallet-buy.js?v=1"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
-<script type="module" src="assets/wallet-upgrade.js?v=6"></script>
+<script type="module" src="assets/wallet-upgrade.js?v=13"></script>
 <script>nav('wallet');footer();
 if(!crypto||!crypto.subtle)document.getElementById('insecurewarn').classList.remove('hidden');
 fetch('/api/stats').then(r=>r.json()).then(s=>{

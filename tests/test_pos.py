@@ -203,6 +203,17 @@ class TestAttestations(PosFixture):
         self.assertTrue(self.pos.is_reorg_safe(110))
         self.assertFalse(self.pos.is_reorg_safe(109))
 
+    def test_finality_allows_catchup_when_tip_is_behind(self):
+        """A stored checkpoint must not freeze a node whose tip is behind it."""
+        while self.chain.height < 110:
+            mine_block(self.chain, self.funder)
+        cp = self.chain.get_block_index(110)
+        self.pos.finalized[110] = cp.hash
+        # Pretend reload stopped before the checkpoint block.
+        self.chain.active = self.chain.active[:110]
+        self.assertEqual(self.chain.height, 109)
+        self.assertTrue(self.pos.is_reorg_safe(109))
+
 
     def test_unbonding_delay_excludes_short_lock(self):
         """Stake exitable within pos_unbonding_delay blocks earns no

@@ -517,6 +517,9 @@ def count_p2sh_sigops(script_sig: bytes, script_pubkey: bytes) -> int:
 
 def count_witness_sigops(script_pubkey: bytes, script_sig: bytes, witness) -> int:
     """Witness sigops (BIP141): these count at 1/4 weight in the sigop limit."""
+    from .minerlock import parse_quantum_lock
+    if parse_quantum_lock(script_pubkey) is not None:
+        return PQ_SIGOPS_COST
     wp = witness_program(script_pubkey)
     if wp is None:
         typ, _ = solver(script_pubkey)
@@ -1245,6 +1248,17 @@ def verify_script(script_sig: bytes, script_pubkey: bytes, tx, n_in: int,
     eval_script(stack, script_pubkey, ctx)
     if not stack or not cast_to_bool(stack[-1]):
         raise ScriptError("script evaluated false")
+
+    from .minerlock import parse_quantum_lock
+    quantum = parse_quantum_lock(script_pubkey)
+    if quantum is not None:
+        # The lock prefix only checks CLTV and leaves the commitment.
+        # Spending still requires the witness-v2 quantum signature.
+        if script_sig:
+            raise ScriptError("quantum miner lock scriptSig must be empty")
+        _commit = quantum[1]
+        _eval_pq_program(_commit, tx.vin[n_in].witness, ctx)
+        return True
 
     had_witness = False
     wp = witness_program(script_pubkey)

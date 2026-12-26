@@ -55,7 +55,8 @@ POW_LIMIT_BITS = 0x1D00FFFF
 MAX_BLOCK_WEIGHT = 4_000_000         # segwit weight limit (BIP141)
 MAX_BLOCK_BASE_SIZE = 1_000_000      # pre-segwit 1 MB limit
 MAX_BLOCK_SIGOPS_COST = 80_000       # weighted sigop limit per block
-MAX_TX_WEIGHT = 400_000
+MAX_TX_WEIGHT = 400_000              # mempool standardness; consensus
+                                     # still accepts any tx that fits in a block
 COINBASE_MATURITY = 100              # blocks a coinbase output must mature
 MAX_TX_IN_SEQUENCE = 0xFFFFFFFF
 SEQUENCE_FINAL = 0xFFFFFFFF
@@ -138,6 +139,12 @@ class ChainParams:
                                     # bond weight, this share goes to
                                     # delegators pro-rata (rest = operator
                                     # commission). 0 = delegators earn 0.
+    # Six-month miner-coin lock (alpha/minerlock.py). 0 keeps the rule off
+    # so existing chains and tests stay unchanged until an activation
+    # height is set. end height 0 means the lock stays on until removed.
+    miner_lock_activation_height: int = 0
+    miner_lock_end_height: int = 0
+    miner_lock_blocks: int = 131_400
     pos_committee_size: int = 0        # 0 = all eligible validators vote;
                                     # N > 0 = deterministic committee of N
                                     # (sha256(pubkey || parent hash))
@@ -252,6 +259,7 @@ MAINNET = ChainParams(
     validator_pool_spk=bytes.fromhex(
         "76a914e301653720c1bf5668f4105a2a6aba6708fde42688ac"),
     pos_pool_activation_height=210240,
+    miner_lock_activation_height=212950,
 )
 
 # ---------------------------------------------------------------------------

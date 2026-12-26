@@ -25,6 +25,7 @@ if "%ADDR%"=="" (
 echo.
 echo This PC has %NUMBER_OF_PROCESSORS% logical processors.
 echo More threads mine faster and make the PC hotter.
+echo The graphics card is used too, when its hash matches the node.
 echo Press Enter to use every processor on this PC.
 set /p THREADS=How many threads? Press Enter for %NUMBER_OF_PROCESSORS%:
 if "%THREADS%"=="" set "THREADS=%NUMBER_OF_PROCESSORS%"
@@ -38,8 +39,23 @@ echo [1/2] Node window...
 netstat -ano | findstr "127.0.0.1:8332" | findstr "LISTENING" >nul
 if errorlevel 1 (
   start "Alpha Node - KEEP THIS OPEN" cmd /k "alphad.exe --chain main --datadir data-mainnet"
-  echo     Waiting 20 seconds for the node to open...
-  timeout /t 20 /nobreak >nul
+  echo     First start downloads the chain and can take several minutes.
+  echo     Waiting until the node is ready...
+  set /a WAITED=0
+  :waitnode
+  netstat -ano | findstr "127.0.0.1:8332" | findstr "LISTENING" >nul
+  if not errorlevel 1 goto nodeready
+  timeout /t 5 /nobreak >nul
+  set /a WAITED+=5
+  echo     Still starting the node... !WAITED! seconds
+  if !WAITED! GEQ 600 (
+    echo [X] The node did not open. Leave the node window open and read the lines in it.
+    pause
+    exit /b 1
+  )
+  goto waitnode
+  :nodeready
+  echo     Node is ready.
 ) else (
   echo     A node is already running. This miner will use it.
 )

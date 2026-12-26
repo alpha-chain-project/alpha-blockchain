@@ -30,13 +30,17 @@ def dsha(b: bytes) -> bytes:
 
 class StratumMiner:
     def __init__(self, host, port, address, threads, password="",
-                 pool=False, eno2_bias=0):
+                 pool=False, eno2_bias=0, use_gpu=False):
         self.host, self.port, self.address = host, port, address
         self.password = password
         self.pool = pool
         self.nthreads = threads
         self.eno2_bias = eno2_bias      # per-process extranonce2 offset
+        self.use_gpu = use_gpu
+        self.gpu = None
+        self.gpu_hashes = 0
         self.sock = None
+        self.link_up = False
         self.job = None              # latest notify
         self.eno2 = 0
         self.submitted = set()       # (jobid, nonce) already tried
@@ -63,10 +67,14 @@ class StratumMiner:
         threading.Thread(target=self._reader, daemon=True).start()
 
     def _send(self, obj):
+        sock = self.sock
+        if sock is None:
+            self.link_up = False
+            return
         try:
-            self.sock.sendall((json.dumps(obj) + "\n").encode())
+            sock.sendall((json.dumps(obj) + "\n").encode())
         except OSError:
-            self.stop.set()          # dead socket — let systemd restart us
+            self.link_up = False
 
     def _reader(self):
         buf = b""
@@ -77,6 +85,7 @@ class StratumMiner:
                 break
             if not data:
                 break
+            self.link_up = True
             buf += data
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
@@ -86,7 +95,7 @@ class StratumMiner:
                     self._dispatch(json.loads(line))
                 except Exception as e:
                     print("dispatch error:", e)
-        self.stop.set()              # connection lost — exit so systemd restarts
+        self.link_up = False         # run() reconnects when the link returns
 
     def _dispatch(self, msg):
         # notify: [null, jobid, prevhash, coinb1, coinb2, branch[], ver, bits, ntime, clean]
@@ -191,7 +200,18 @@ class StratumMiner:
                 n = tid
             share_target = self._share_target()
             buf = bytearray(prefix + b"\x00\x00\x00\x00")  # 80 bytes total
-            while n < 0x100000000 and not self.stop.is_set():
+            nonce_limit = 0x80000000 if self.use_gpu else 0x100000000
+            since_check = 0
+            while n < nonce_limit and not self.stop.is_set():
+                # A new block or mempool job must interrupt this nonce
+                # range. Otherwise a solution is found on a dead job and
+                # dropped, and the payout transactions sit in the mempool.
+                if since_check >= 4096:
+                    since_check = 0
+                    with self.lock:
+                        current = self.job["id"] if self.job else None
+                    if current != jid:
+                        break
                 buf[76] = n & 0xFF
                 buf[77] = (n >> 8) & 0xFF
                 buf[78] = (n >> 16) & 0xFF
@@ -209,11 +229,13 @@ class StratumMiner:
                         print(f"shares: {self.shares_found}")
                 n += self.nthreads
                 local_hashes += 1
+                since_check += 1
                 if local_hashes >= 65536:
                     with self._hash_lock:
                         self.hash_count += local_hashes
                     local_hashes = 0
-            if n >= 0x100000000:
+            nonce_limit = 0x80000000 if self.use_gpu else 0x100000000
+            if n >= nonce_limit:
                 # nonce space exhausted — bump extranonce2 for fresh work
                 # instead of re-grinding identical hashes forever
                 with self.lock:
@@ -238,8 +260,65 @@ class StratumMiner:
                                eno2.to_bytes(4, "big").hex(),
                                ntime, "%08x" % nonce]})
 
+    def _gpu_loop(self):
+        from alpha.opencl_pow import try_open_gpu
+        gpu, err = try_open_gpu()
+        if gpu is None:
+            print(f"GPU: not used ({err})", flush=True)
+            self.use_gpu = False
+            return
+        self.gpu = gpu
+        print(f"GPU: {gpu.name} — OpenCL hash matches the node", flush=True)
+        nonce = 0x80000000
+        batch = 131072
+        job_id = None
+        prefix = None
+        version = 1
+        target = 0
+        eno2 = 0
+        try:
+            while not self.stop.is_set():
+                with self.lock:
+                    job = self.job
+                if job is None:
+                    time.sleep(0.2)
+                    continue
+                if job["id"] != job_id:
+                    job_id = job["id"]
+                    eno2 = (job["eno2"] + self.eno2_bias) & 0xFFFFFFFF
+                    prefix = self._header_prefix(job, eno2)
+                    version = job["version"]
+                    target = compact_to_target(job["bits"])
+                    nonce = 0x80000000
+                share_target = self._share_target() or target
+                if nonce < 0x80000000 or nonce > 0xFFFFFFFF - batch:
+                    nonce = 0x80000000
+                done, found = gpu.mine_batch(
+                    prefix, nonce, batch, share_target, version)
+                self.gpu_hashes += done
+                nonce = (nonce + batch) & 0xFFFFFFFF
+                if found is None:
+                    continue
+                hdr = prefix + (found & 0xFFFFFFFF).to_bytes(4, "little")
+                digest = int.from_bytes(pow_digest(hdr, version), "little")
+                if digest <= share_target:
+                    self._submit(job_id, eno2, found)
+                    if digest <= target:
+                        pass
+                    else:
+                        self.shares_found += 1
+        except Exception as e:
+            print(f"GPU stopped: {e}", flush=True)
+            self.use_gpu = False
+        finally:
+            try:
+                gpu.close()
+            except Exception:
+                pass
+
     def run(self):
-        self.connect()
+        if self.use_gpu:
+            threading.Thread(target=self._gpu_loop, daemon=True).start()
         threads = [threading.Thread(target=self._worker, args=(i,),
                                     daemon=True)
                    for i in range(self.nthreads)]
@@ -249,29 +328,53 @@ class StratumMiner:
         last_hashes = 0
         try:
             while not self.stop.is_set():
-                time.sleep(1)
-                now = time.time()
-                if now - last < 30:
+                try:
+                    self.connect()
+                    self.link_up = True
+                    print(f"connected to {self.host}:{self.port}", flush=True)
+                except Exception as e:
+                    print(f"node offline ({e}) — reconnecting", flush=True)
+                    self.link_up = False
+                    time.sleep(3)
                     continue
-                with self._hash_lock:
-                    hc = self.hash_count
-                    errs = self.worker_errors[-1:] if self.worker_errors else []
-                rate = (hc - last_hashes) / (now - last)
-                alive = sum(1 for t in threads if t.is_alive())
-                print(f"[miner] {rate/1e6:.2f} MH/s | workers {alive}/{len(threads)}"
-                      f" | blocks {self.blocks_found} | shares {self.shares_found}"
-                      + (f" | last error: {errs[0]}" if errs else ""),
-                      flush=True)
-                last, last_hashes = now, hc
-                if self.job is not None and alive == 0:
-                    print("[miner] all workers dead — exiting", flush=True)
+                while self.link_up and not self.stop.is_set():
+                    time.sleep(1)
+                    now = time.time()
+                    if now - last < 30:
+                        continue
+                    with self._hash_lock:
+                        hc = self.hash_count + self.gpu_hashes
+                        errs = self.worker_errors[-1:] if self.worker_errors else []
+                    rate = (hc - last_hashes) / (now - last)
+                    alive = sum(1 for t in threads if t.is_alive())
+                    print(f"[miner] {rate/1e6:.2f} MH/s | workers {alive}/{len(threads)}"
+                          f" | blocks {self.blocks_found} | shares {self.shares_found}"
+                          + (f" | last error: {errs[0]}" if errs else ""),
+                          flush=True)
+                    last, last_hashes = now, hc
+                    if self.job is not None and alive == 0:
+                        print("[miner] all workers dead — exiting", flush=True)
+                        self.stop.set()
+                        break
+                if self.stop.is_set():
                     break
+                print("connection lost — waiting to reconnect", flush=True)
+                with self.lock:
+                    self.job = None
+                try:
+                    if self.sock:
+                        self.sock.close()
+                except Exception:
+                    pass
+                self.sock = None
+                time.sleep(3)
         except KeyboardInterrupt:
             pass
         finally:
             self.stop.set()
             try:
-                self.sock.close()
+                if self.sock:
+                    self.sock.close()
             except Exception:
                 pass
 
@@ -299,7 +402,7 @@ def main():
         # grind identical (coinbase, nonce) pairs
         step = 0x100000000 // a.threads
         configs = [(a.host, a.port, a.address, a.password, a.pool,
-                    i * step) for i in range(a.threads)]
+                    i * step, i == 0) for i in range(a.threads)]
         procs = [mp.Process(target=_miner_process, args=cfg, daemon=True)
                  for cfg in configs]
         for p in procs:
@@ -323,12 +426,12 @@ def main():
             p.terminate()
     else:
         StratumMiner(a.host, a.port, a.address, 1, a.password,
-                     pool=a.pool).run()
+                     pool=a.pool, use_gpu=True).run()
 
 
-def _miner_process(host, port, address, password, pool, bias=0):
+def _miner_process(host, port, address, password, pool, bias=0, use_gpu=False):
     StratumMiner(host, port, address, 1, password, pool=pool,
-                 eno2_bias=bias).run()
+                 eno2_bias=bias, use_gpu=use_gpu).run()
 
 
 if __name__ == "__main__":

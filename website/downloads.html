@@ -10,7 +10,7 @@
 <meta property="og:description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet.">
 <meta name="twitter:title" content="Downloads — Alpha Blockchain">
 <meta name="twitter:description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet."><meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/site.css?v=5">
+<link rel="stylesheet" href="assets/site.css?v=7">
 <meta property="og:url" content="https://alphacoin.network/downloads.html">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Downloads — Alpha Blockchain", "url": "https://alphacoin.network/downloads.html", "description": "Alpha Blockchain downloads: node software, web wallet, mobile app status.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -40,7 +40,7 @@
 </div>
 <div class="grid g2">
   <div class="card"><h3>🖥 Node + Miner <span class="pill ok">double-click</span></h3>
-    <p>START-MINING.bat asks for your alpha1 address, then asks how many threads. Enter uses every processor. More threads hash faster and heat the PC more. Proof-of-work is CPU hashing. A graphics card is detected and reported, and it is not used for this hash. The node opens in a second window. Keep both open.</p>
+    <p>START-MINING.bat asks for your alpha1 address, then asks how many CPU threads. Enter uses every processor. The miner also uses the graphics card when its hash matches the node. More threads and a faster GPU raise the hashrate, and the PC runs hotter. The printed hashrate is the measured rate. The node opens in a second window. Keep both open. The first start can take several minutes while the node loads the chain.</p>
     <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux</a>
@@ -62,7 +62,8 @@
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-x86_64.tar.gz">macOS Intel</a>
       <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-linux.tar.gz">Linux</a></p>
     <p style="font-size:13px;color:var(--ink-faint)">First run downloads a chain
-    snapshot automatically. Unsigned — normal OS warning on first launch.</p></div>
+    snapshot, then loads it. Leave the window open. This can take several minutes.
+    Unsigned — normal OS warning on first launch.</p></div
   <div class="card"><h3>🖥 Full node — from source</h3>
     <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum. Needs Python 3.9+.</p>
     <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
@@ -80,12 +81,11 @@ python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
       <div class="step"><b>1</b><span>Download the APK in Chrome on the phone.</span></div>
       <div class="step"><b>2</b><span>Allow the browser to install apps if Android asks, then open the file.</span></div>
       <div class="step"><b>3</b><span>Wallet → Create wallet, or paste the same 12 words as the website. Write the words down. Mining pays that alpha1 address.</span></div>
-      <div class="step"><b>4</b><span>Mining → <b>Pool mining</b> is the big button at the top. Leave it selected, set threads, then Start 24-hour mining. A phone’s own block can take many days; pool shares are how the phone earns.</span></div>
+      <div class="step"><b>4</b><span>Mining → <b>Pool mining</b> is selected by default. Switch to <b>Solo</b> if you want, set threads, then Start 24-hour mining. A phone’s own block can take many days; pool shares are how the phone earns.</span></div>
       <div class="step"><b>5</b><span>Devices → <b>Scan QR</b> and scan the QR on the agent dashboard. The phone then shows this PC’s node and miner.</span></div>
     </div>
     <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-primary btn-sm" href="/downloads/alpha-android-v1.4.0.apk">⬇ Alpha for Android v1.4.0</a>
-      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-android-v1.3.0.apk">v1.3.0 (previous)</a>
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-android-v1.4.7.apk">⬇ Alpha for Android v1.4.7</a>
       <a class="btn btn-ghost btn-sm" href="mining.html#android-app">Full guide</a>
     </p></div>
   <div class="card"><span class="tag live">Desktop</span><h3>🖥 ALPHA Node Agent</h3>
@@ -121,5 +121,5 @@ python pool_miner.py --address alpha1… --threads 4</pre>
 releases begin — unsigned binaries are not endorsed.</div>
 </div></section>
 </main>
-<script src="assets/site.js?v=8"></script><script>nav('dl');footer();</script>
+<script src="assets/site.js?v=9"></script><script>nav('dl');footer();</script>
 </body></html>
