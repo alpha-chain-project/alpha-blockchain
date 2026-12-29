@@ -358,11 +358,11 @@ async function preview() {
     if (side === "buy" && ordertype === "market") {
       const amtN = Number(body.amount);
       if (amtN > curUsdtBal() + 1e-9) {
-        if (wallet && wallet.bsc && bscUsdtBal >= amtN + 1 &&
+        if (wallet && wallet.bsc && bscUsdtBal > amtN + 0.0005 &&
             amtN >= gasSponsorMin) {
           mode = "autoswap";
         } else {
-          const why = (wallet && wallet.bsc && bscUsdtBal >= amtN + 1)
+          const why = (wallet && wallet.bsc && bscUsdtBal > amtN + 0.0005)
             ? "swaps under " + fmtUsdt(gasSponsorMin) +
               " USDT can't be gas-sponsored — deposit from an exchange instead (no BNB needed)"
             : "deposit USDT from an exchange to your trade balance (no BNB needed), or wait for a sell";
@@ -471,8 +471,7 @@ async function waitTransferPaid(id) {
 }
 async function autoSwap() {
   const acct = acct0();
-  const amtStr = String(pending.body.usdt);
-  const amt = Number(amtStr);
+  const amt = Number(String(pending.body.usdt));
   const res = $("result");
   res.classList.remove("hidden");
   $("confirm").classList.add("hidden");
@@ -485,17 +484,45 @@ async function autoSwap() {
     if (!signer) throw new Error("wallet key unavailable — open the Wallet page once on this device");
     if (wallet.bsc && signer.addr.toLowerCase() !== wallet.bsc.toLowerCase())
       throw new Error("BSC address mismatch — reopen the Wallet page so it re-syncs");
-    step("② Creating deposit order…");
-    const dep = await tradePost("trade/deposit", {
-      alpha_address: acct, bsc_address: wallet.bsc,
-      usdt: amtStr, for_swap: true });
-    // the deposit carries a unique sub-cent tail — make sure the wallet
-    // actually covers pay_amount, not just the round number
     await refreshBscUsdt();
+    // pick an explicit 4-decimal deposit amount strictly inside
+    // (buy amount, wallet balance] — the unique tail must fit the wallet,
+    // otherwise a 10.99 USDT wallet could never fund a 10 USDT buy
+    const buyAmt = Number(amt.toFixed(2));
+    const cap = Math.floor(bscUsdtBal * 10000) / 10000;
+    const head = +(cap - buyAmt).toFixed(4);
+    const okD = d => d > buyAmt && d < cap &&
+      Math.abs(d - Number(d.toFixed(2))) > 1e-9;
+    const pickD = () => {
+      for (let i = 0; i < 30; i++) {
+        const d = +(buyAmt + 0.0001 +
+          Math.random() * Math.max(0, head - 0.0002)).toFixed(4);
+        if (okD(d)) return d;
+      }
+      const f = +(buyAmt + 0.0001).toFixed(4);
+      return okD(f) ? f : 0;
+    };
+    let d = pickD();
+    if (!d) throw new Error("BSC wallet needs a little more than " +
+      fmtUsdt(buyAmt) + " USDT — the deposit uses a unique sub-cent " +
+      "amount. Reduce the buy or top up.");
+    step("② Creating deposit order…");
+    let dep = null;
+    for (let i = 0; i < 4 && !dep; i++) {
+      try {
+        dep = await tradePost("trade/deposit", {
+          alpha_address: acct, bsc_address: wallet.bsc,
+          usdt: d.toFixed(4), for_swap: true });
+      } catch (e) {
+        if (!/just taken/i.test(e.message) || i === 3) throw e;
+        d = pickD() || d;
+      }
+    }
+    if (!dep) throw new Error("could not reserve a deposit amount — try again");
     if (bscUsdtBal + 1e-9 < Number(dep.pay_amount))
       throw new Error("BSC wallet has " + fmtUsdt(bscUsdtBal) +
         " USDT but the deposit needs " + dep.pay_amount +
-        " (unique amount) — top up the wallet or use a smaller amount");
+        " — top up the wallet or use a smaller amount");
     step("③ Waiting for gas — the platform is topping up BNB for your address (you never need BNB)…");
     await waitBnbGas(wallet.bsc);
     step(`④ Sending ${dep.pay_amount} USDT from your BSC wallet to the platform…`);
@@ -808,7 +835,7 @@ function quoteNow() {
         const acct = acct0();
         const tradeBal = curUsdtBal();
         const walletCovers = wallet && wallet.bsc &&
-          bscUsdtBal >= amt + 1 && amt >= gasSponsorMin;
+          bscUsdtBal > amt + 0.0005 && amt >= gasSponsorMin;
         if (side === "buy" && amt > tradeBal + 1e-9 && !walletCovers) {
           warn.innerHTML = `⚠ Not enough USDT — trade balance ` +
             `${fmtUsdt(tradeBal)} · BSC wallet ${fmtUsdt(bscUsdtBal)}. ` +
