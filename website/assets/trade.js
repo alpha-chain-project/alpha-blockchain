@@ -302,7 +302,7 @@ async function detectWallet() {
   const load = s => new Promise(res => { const j = document.createElement("script");
     j.src = s; j.onload = res; j.onerror = res; document.head.appendChild(j); });
   try {
-    await load("assets/evm.js?v=7");
+    await load("assets/evm.js?v=8");
     if (typeof evmAddrFromStoredWallet !== "function") { setWallet(null); return; }
     const w = await evmAddrFromStoredWallet();
     setWallet(w);
@@ -451,10 +451,11 @@ async function confirm() {
    The user never needs BNB: the platform watches the open deposit order
    and tops up a little BNB to their address so the USDT send has gas. */
 async function waitBnbGas(addr) {
-  let want = 0.001;
+  let want = 0.0095;   // ~gl*maxFee at BSC's 0.05 gwei floor + margin
   try {
     const gp = BigInt(await bscRpc("eth_gasPrice", []));
-    want = Number(gp) * 90000 * 3 / 1e18;   // ~3x the expected send cost
+    const est = Number(gp > 50000000n ? gp : 50000000n) * 90000 * 2 / 1e18;
+    if (est > want) want = est;
   } catch (e) {}
   const t0 = Date.now();
   while (Date.now() - t0 < 120000) {

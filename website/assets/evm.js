@@ -205,8 +205,11 @@ async function evmSendTx({to,value=0n,data=new Uint8Array(0),gasLimit,signer}){
     bscRpc("eth_getBalance",[from,"latest"]),
     bscRpc("eth_gasPrice",[])]);
   const nonce=_hexQty(nonceH),bal=_hexQty(balH),gp=_hexQty(gasH)||1000000000n;
-  const priority=gp/10n>0n?gp/10n:1n;
-  const maxFee=gp*2n+priority;
+  // BSC rejects transactions below ~0.05 gwei — floor both fee fields
+  const MIN_FEE=50000000n;
+  const fee=gp>MIN_FEE?gp:MIN_FEE;
+  const priority=fee/10n>MIN_FEE?fee/10n:MIN_FEE;
+  const maxFee=fee+priority;
   const gl=BigInt(gasLimit);
   const cost=gl*maxFee+value;
   if(bal<cost)throw new Error("insufficient BNB for gas — send a little BNB to "+acct.addr.slice(0,10)+"… first");
