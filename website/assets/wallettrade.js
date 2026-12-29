@@ -128,9 +128,12 @@
         // reserve the unique 4-decimal amount now so the review screen shows
         // exactly what the user must send — confirm uses it verbatim
         const prev = await jget("trade/deposit-amount?amount=" +
-          encodeURIComponent(v.body.usdt));
+          encodeURIComponent(v.body.usdt) +
+          "&alpha=" + encodeURIComponent(acct) +
+          "&bsc=" + encodeURIComponent(wallet && wallet.bsc ? wallet.bsc : ""));
         v.body.usdt = prev.usdt;
-        v.confirm = `Deposit ${prev.usdt} USDT (BEP-20, BSC network). Send ` +
+        v.confirm = `Deposit ${prev.usdt} USDT (BEP-20, BSC network) — includes a ` +
+          `1 USDT buffer over your ${quoteAmt} USDT entry. Send ` +
           `exactly ${prev.usdt} USDT to the treasury address on this page ` +
           `— the unique tail identifies your deposit automatically. Works from ` +
           `Binance, MetaMask, Trust Wallet or any exchange — no BNB or BSC ` +

@@ -1,6 +1,6 @@
 /* ALPHA/USDT trade desk — Buy/Sell only. USDT deposits & withdrawals
    live in the Wallet page. Requires the on-device Alpha wallet. */
-const MIN_SWAP = 1;
+const MIN_SWAP = 10;
 const TICK_MS = 1200;          // live bundle poll — stays under rate limit
 let side = "buy";
 let ordertype = "market";      // market | limit
@@ -210,6 +210,10 @@ function paintBal() {
   const show = !!(wallet && acct);
   const usdt = usdtBalAcct === acct ? (window.__usdtBal || 0) : 0;
   const ub = $("usdtbal"), ab = $("alphabal"), bb = $("bscusdt");
+  const uw = $("usdtbalwrap");
+  // the platform trade balance only matters once it holds funds — a
+  // zero row just confuses (the BSC wallet balance above is the real one)
+  if (uw) uw.style.display = usdt > 0 ? "" : "none";
   if (bb) bb.textContent = (wallet && wallet.bsc)
     ? fmtUsdt(bscUsdtBal) + " USDT" : "—";
   if (ub) ub.textContent = show ? fmtUsdt(usdt) + " USDT" : "—";
@@ -324,7 +328,7 @@ function validate() {
   if (!alpha) throw new Error("Enter your ALPHA address. Keys stay in your wallet.");
   const amt = Number($("swapamt").value);
   if (side === "buy") {
-    if (!(amt >= MIN_SWAP)) throw new Error("Minimum swap is 1 USDT.");
+    if (!(amt >= MIN_SWAP)) throw new Error("Minimum swap is 10 USDT.");
     // balance sufficiency is decided in preview() — a market buy can also
     // be funded automatically from the wallet's BSC USDT (gas sponsored)
   } else if (!(amt > 0)) {
@@ -344,6 +348,12 @@ function validate() {
 function acct0() { return ($("alpha").value || "").trim(); }
 function curUsdtBal() {
   return usdtBalAcct === acct0() ? (window.__usdtBal || 0) : 0;
+}
+/* USDT the BSC wallet can actually fund a swap with — kept a cent below
+   the balance so the unique deposit tail always fits */
+function walletUsableUsdt() {
+  if (!wallet || !wallet.bsc) return 0;
+  return Math.max(0, Math.floor(bscUsdtBal * 10000) / 10000 - 0.01);
 }
 
 async function preview() {
@@ -808,7 +818,7 @@ document.querySelectorAll("#swapchips .qchip").forEach(b => b.onclick = () => {
   const v = b.dataset.v;
   inp.value = v === "maxusdt"
     ? (side === "buy"
-        ? Math.max(0, curUsdtBal()).toFixed(2)
+        ? Math.max(0, curUsdtBal(), walletUsableUsdt()).toFixed(2)
         : Math.max(0, lastAlphaBal).toFixed(8).replace(/0+$/, "").replace(/\.$/, ""))
     : v;
   inp.dispatchEvent(new Event("input"));

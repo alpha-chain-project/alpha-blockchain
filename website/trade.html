@@ -104,7 +104,7 @@ body.fs-lock{overflow:hidden}
 <div class="statrow">
   <div><span>Last price</span><b id="px">$0.10</b></div>
   <div><span>USDT in BSC wallet</span><b id="bscusdt">—</b></div>
-  <div><span>USDT trade balance</span><b id="usdtbal">—</b></div>
+  <div id="usdtbalwrap"><span>USDT trade balance</span><b id="usdtbal">—</b></div>
   <div><span>ALPHA wallet balance</span><b id="alphabal">—</b></div>
 </div>
 <div class="trade-grid">
@@ -170,7 +170,6 @@ body.fs-lock{overflow:hidden}
       <label class="note-sm" id="swaplbl">You pay (USDT)</label>
       <input id="swapamt" class="field" type="number" min="1" step="0.01" value="1">
       <div class="qchips" id="swapchips">
-        <button type="button" class="qchip" data-target="swapamt" data-v="1">1</button>
         <button type="button" class="qchip" data-target="swapamt" data-v="10">10</button>
         <button type="button" class="qchip" data-target="swapamt" data-v="25">25</button>
         <button type="button" class="qchip" data-target="swapamt" data-v="50">50</button>
@@ -194,6 +193,6 @@ body.fs-lock{overflow:hidden}
 </div>
 </div></section></main>
 <script src="assets/site.js?v=16"></script>
-<script src="assets/trade.js?v=19"></script>
+<script src="assets/trade.js?v=20"></script>
 <script>nav('trade');footer();</script>
 </body></html>
