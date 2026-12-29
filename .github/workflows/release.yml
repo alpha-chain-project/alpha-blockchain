@@ -1,0 +1,71 @@
+name: Release binaries
+# Tag push → build alphad/alpha_cli for all OSes → attach to GitHub Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            ext: .exe
+            launcher: Start-Alpha-Node.bat
+          - os: ubuntu-latest
+            ext: ""
+            launcher: start-node.sh
+          - os: macos-latest
+            ext: ""
+            launcher: start-node.sh
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --console --name alphad -y alphad.py
+      - run: pyinstaller --onefile --console --name alpha_cli -y alpha_cli.py
+      - run: pyinstaller --onefile --console --name mine_alpha -y mine_alpha.py
+      # Signed only when repo variable SIGNING_ENABLED=true and the Azure
+      # Trusted Signing secrets below are configured (see docs/CODESIGNING.md).
+      - name: Sign Windows binaries
+        if: matrix.os == 'windows-latest' && vars.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        env:
+          AZ_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZ_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZ_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          TS_ENDPOINT: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          TS_ACCOUNT: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          TS_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
+        run: |
+          dotnet tool install --global AzureSignTool
+          AzureSignTool sign `
+            -dvu "$env:TS_ENDPOINT" -dva "$env:TS_ACCOUNT" -dvc "$env:TS_PROFILE" `
+            -t "$env:AZ_TENANT_ID" -i "$env:AZ_CLIENT_ID" -s "$env:AZ_CLIENT_SECRET" `
+            -tr "http://timestamp.acs.microsoft.com" -td sha256 -fd sha256 `
+            dist\alphad.exe dist\alpha_cli.exe
+      - name: package
+        shell: bash
+        run: |
+          mkdir -p pkg/alphad
+          cp dist/alphad${{ matrix.ext }} dist/alpha_cli${{ matrix.ext }} dist/mine_alpha${{ matrix.ext }} pkg/alphad/ || true
+          cp dist/alphad.exe dist/alpha_cli.exe dist/mine_alpha.exe pkg/alphad/ 2>/dev/null || true
+          cp -r release-pkg/AlphaNode/* pkg/alphad/ 2>/dev/null || true
+          cd pkg
+          if command -v zip >/dev/null; then
+            zip -r ../alphad-${{ matrix.os }}.zip alphad
+          else
+            7z a ../alphad-${{ matrix.os }}.zip alphad
+          fi
+          cd ..
+          sha256sum alphad-${{ matrix.os }}.zip > alphad-${{ matrix.os }}.zip.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            alphad-${{ matrix.os }}.zip
+            alphad-${{ matrix.os }}.zip.sha256

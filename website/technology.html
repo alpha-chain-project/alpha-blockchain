@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Technology — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.">
+<link rel="canonical" href="https://alphacoin.network/technology.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Technology — Alpha Blockchain">
+<meta property="og:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.">
+<meta name="twitter:title" content="Technology — Alpha Blockchain">
+<meta name="twitter:description" content="Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2, UTXO model, SegWit/Taproot script."><meta name="robots" content="index, follow">
+<link rel="stylesheet" href="assets/site.css?v=12">
+<meta property="og:url" content="https://alphacoin.network/technology.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Technology — Alpha Blockchain", "url": "https://alphacoin.network/technology.html", "description": "Alpha Blockchain technology: hybrid PoW + PoS consensus, post-quantum ML-DSA signatures, PoW-v2 double hashing, UTXO model, SegWit/Taproot script.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h1>Technology</h1>
+<p class="sub">Alpha is a UTXO blockchain derived from Bitcoin's proven security model,
+extended with a Proof-of-Stake finality layer and a post-quantum signature
+stack — live on public mainnet.</p>
+<div class="grid g2">
+  <div class="card"><h3>L1 — Native PoW chain</h3>
+    <ul>
+      <li><b>PoW-v2</b> — SHA3-256(SHA256d(header)) for v2 blocks; legacy SHA-256d for old versions</li>
+      <li><b>UTXO model</b> — Bitcoin-style unspent-output accounting</li>
+      <li><b>Script engine</b> — legacy, SegWit (P2WPKH/P2WSH), Taproot (P2TR) + PQ spend type</li>
+      <li><b>BIP34/68/112</b> — height in coinbase, sequence locks, median-time-past rules</li>
+      <li><b>Merkle commitments</b> + BIP141 witness commitment</li>
+      <li><b>Deterministic consensus</b> — integer arithmetic only, no floats in consensus code</li>
+    </ul></div>
+  <div class="card"><h3>🔐 Post-quantum layer</h3>
+    <ul>
+      <li><b>ML-DSA (FIPS 204)</b> — Dilithium-family lattice signatures via liboqs</li>
+      <li><b>Hybrid mode</b> — secp256k1 ECDSA ‖ ML-DSA-65; both halves must verify</li>
+      <li><b>PQ spend type</b> — witness program v2, versioned algorithm IDs</li>
+      <li><b>PQ validator votes</b> — OP_REGISTER_PQ binding + hybrid attestations;
+        <b>mandatory on mainnet</b> (<code>pos_require_pq</code>) — classical-only votes are rejected</li>
+      <li><b>Wallet KDF</b> — node: Argon2id + AES-256-CBC. Browser: PBKDF2-310k + AES-256-GCM</li>
+      <li><b>Crypto-agility</b> — algorithm IDs allow future PQ upgrades without a hard fork</li>
+    </ul></div>
+  <div class="card"><h3>L2 — PoS finality (mainnet)</h3>
+    <ul>
+      <li>Validator registration with bonded ALPHA stake (POSBOND outputs)</li>
+      <li>Deterministic validator-set selection + committee</li>
+      <li>In-block attestations, 2/3 quorum checkpoints, finality</li>
+      <li>Slashing for provable equivocation — evidence-based only</li>
+      <li>Delegation, unbonding delay, inactivity handling, key rotation (OP_ROTATE)</li>
+      <li>Reward accounting with OP_CLAIM. The pool script is set. Blocks before height 210240 paid the miner 100%. From 210240 the coinbase pays 95/5 of subsidy and 80/20 of fees.</li>
+      <li><b>Status:</b> live on mainnet; external audit coverage ongoing</li>
+    </ul></div>
+  <div class="card"><h3>L0 — Networking</h3>
+    <ul>
+      <li>Bitcoin-style P2P: version/verack, headers-first sync, inv/getdata relay</li>
+      <li>Compact blocks, merkle-block relay, transaction relay</li>
+      <li>Orphan handling, headers-sync, assumeutxo snapshot load</li>
+      <li>Tor support (SOCKS5 + hidden service), LAN discovery</li>
+      <li>Peer scoring/banning and eclipse resistance — hardening in progress</li>
+    </ul></div>
+  <div class="card"><h3>L3 — Performance (partial)</h3>
+    <ul>
+      <li>Parallel signature verification — implemented + benchmarked</li>
+      <li>O(1) UTXO lookup, mempool ancestor packages + CPFP — implemented</li>
+      <li>Package relay, batched DB writes — in progress</li>
+      <li>Honest benchmarks only — no fabricated TPS claims</li>
+    </ul></div>
+</div>
+<div class="note blue"><b>Consensus honesty:</b> PoW-v2 remains the base security layer;
+PoS finality and post-quantum signatures are implemented and live on public
+mainnet — validator attestations are PQ-mandatory from genesis. The external
+audit program continues — we do not claim
+audit-complete status before it exists.</div>
+</div></section>
+</main>
+<script src="assets/site.js?v=16"></script><script>nav('tech');footer();</script>
+</body></html>

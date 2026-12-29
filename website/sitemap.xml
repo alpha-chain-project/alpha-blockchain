@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://alphacoin.network/</loc><lastmod>2026-12-26</lastmod><priority>1.0</priority></url>
+  <url><loc>https://alphacoin.network/index.html</loc><lastmod>2026-12-26</lastmod><priority>1.0</priority></url>
+  <url><loc>https://alphacoin.network/technology.html</loc><lastmod>2026-12-26</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/architecture.html</loc><lastmod>2026-12-26</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/coin.html</loc><lastmod>2026-12-26</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/tokenomics.html</loc><lastmod>2026-12-26</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/mining.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/mine.html</loc><lastmod>2026-12-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://alphacoin.network/validators.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/explorer.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/wallet.html</loc><lastmod>2026-12-26</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/trade.html</loc><lastmod>2026-12-27</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/developers.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/api.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/whitepaper.html</loc><lastmod>2026-12-26</lastmod><priority>0.8</priority></url>
+  <url><loc>https://alphacoin.network/roadmap.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/security.html</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://alphacoin.network/tokens.html</loc><lastmod>2026-12-26</lastmod><priority>0.5</priority></url>
+  <url><loc>https://alphacoin.network/dex.html</loc><lastmod>2026-12-26</lastmod><priority>0.5</priority></url>
+  <url><loc>https://alphacoin.network/ecosystem.html</loc><lastmod>2026-12-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://alphacoin.network/downloads.html</loc><lastmod>2026-12-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://alphacoin.network/dashboard.html</loc><lastmod>2026-12-26</lastmod><priority>0.4</priority></url>
+  <url><loc>https://alphacoin.network/news.html</loc><lastmod>2026-12-26</lastmod><priority>0.5</priority></url>
+  <url><loc>https://alphacoin.network/about.html</loc><lastmod>2026-12-26</lastmod><priority>0.5</priority></url>
+  <url><loc>https://alphacoin.network/community.html</loc><lastmod>2026-12-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://alphacoin.network/contact.html</loc><lastmod>2026-12-26</lastmod><priority>0.4</priority></url>
+</urlset>

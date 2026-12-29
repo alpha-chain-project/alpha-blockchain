@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- favicon / app icon: bold simplified 3D hex tile + alpha constellation -->
+  <defs>
+    <linearGradient id="fav-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#26324f"/>
+      <stop offset="100%" stop-color="#0e1526"/>
+    </linearGradient>
+    <linearGradient id="fav-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5ee6ff"/>
+      <stop offset="55%" stop-color="#7c6cff"/>
+      <stop offset="100%" stop-color="#b48cff"/>
+    </linearGradient>
+    <radialGradient id="fav-node" cx="35%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#e6fdff"/>
+      <stop offset="45%" stop-color="#5ee6ff"/>
+      <stop offset="100%" stop-color="#2f7fd6"/>
+    </radialGradient>
+  </defs>
+  <!-- tile -->
+  <polygon points="126,223 256,482 386,407" fill="#0d1322"/>
+  <polygon points="386,223 256,482 386,407" fill="#101830"/>
+  <polygon points="256,148 386,223 386,373 256,448 126,373 126,223"
+           fill="url(#fav-top)"/>
+  <polygon points="256,148 386,223 386,373 256,448 126,373 126,223"
+           fill="none" stroke="url(#fav-edge)" stroke-width="10"
+           stroke-linejoin="round"/>
+  <!-- constellation -->
+  <g stroke="url(#fav-edge)" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="205" x2="205" y2="315"/>
+    <line x1="256" y1="205" x2="307" y2="315"/>
+    <line x1="205" y1="315" x2="307" y2="315"/>
+    <line x1="205" y1="315" x2="168" y2="395"/>
+    <line x1="307" y1="315" x2="344" y2="395"/>
+  </g>
+  <g fill="url(#fav-node)">
+    <circle cx="256" cy="205" r="17"/>
+    <circle cx="205" cy="315" r="15"/>
+    <circle cx="307" cy="315" r="15"/>
+    <circle cx="168" cy="395" r="13"/>
+    <circle cx="344" cy="395" r="13"/>
+  </g>
+</svg>

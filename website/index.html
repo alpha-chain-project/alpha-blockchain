@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA</title>
+<meta name="description" content="Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.">
+<link rel="canonical" href="https://alphacoin.network/">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Alpha Blockchain">
+<meta property="og:description" content="Security-first hybrid PoW + PoS blockchain. Exactly 21,000,000 ALPHA.">
+<link rel="stylesheet" href="assets/site.css?v=12">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Organization","name":"Alpha Blockchain",
+ "url":"https://alphacoin.network","logo":"https://alphacoin.network/assets/icon-512.png"}
+</script>
+<meta property="og:url" content="https://alphacoin.network/">
+<meta name="twitter:title" content="Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA">
+<meta name="twitter:description" content="Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Alpha Blockchain — Quantum-Ready Hybrid PoW + PoS · 21M ALPHA", "url": "https://alphacoin.network/", "description": "Alpha Blockchain — the quantum-ready hybrid Proof-of-Work + Proof-of-Stake ecosystem. Hybrid secp256k1 + ML-DSA signatures, PoW-v2 double hashing, Argon2id wallets. Exactly 21,000,000 ALPHA.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+<style>
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+#lc-tf button.on,#lc-ct button.on{background:var(--accent-grad,linear-gradient(135deg,#5ee6ff,#7c5cff));color:#0a0d14;font-weight:700}
+#lc-tf button,#lc-ct button{transition:background .15s,color .15s}
+#livechart:fullscreen,#livechart.is-fs{display:flex;flex-direction:column;justify-content:center;padding:24px;overflow:auto}
+#livechart:fullscreen #livechart-canvas,#livechart.is-fs #livechart-canvas{flex:1 1 auto;min-height:0;height:auto}
+#livechart.is-fs{position:fixed;inset:0;z-index:4000;margin:0;border-radius:0;background:var(--bg-0,#0b0e14)}
+body.fs-lock{overflow:hidden}
+.lcnav{display:flex;align-items:center;gap:8px;margin-top:8px}
+.lcnav .cnavbtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line,#1c2333);background:var(--surface,#131a26);color:var(--ink,#e8edf7);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+.lcnav .cnavbtn:hover{border-color:var(--accent,#5ee6ff);color:var(--accent,#5ee6ff)}
+.lcnav .cnavbtn:disabled{opacity:.35;cursor:default}
+.lcnav .cnavlive{width:auto;border-radius:999px;padding:0 12px;font-size:10px;font-weight:800;letter-spacing:.5px;font-family:var(--font-mono,monospace)}
+.lcnav .hint{flex:1;min-width:0;text-align:right;font-size:10px;color:var(--ink-faint,#5a6478);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:860px){#livechart-canvas{height:200px!important}}
+</style>
+</head>
+<body>
+<nav></nav>
+<main>
+<div class="hero wrap">
+  <img class="mark" src="assets/logo-mark.svg" alt="Alpha Blockchain logo">
+  <h1>Alpha <span class="grad">Blockchain</span></h1>
+  <p class="lede">The <b>quantum-ready</b> hybrid <b>Proof-of-Work + Proof-of-Stake</b> chain.
+     Exactly <b>21,000,000 ALPHA</b> — ever. Miners produce 120-second blocks.
+     Validators lock checkpoints. Hybrid classical and post-quantum signatures
+     protect spends, and the same 12-word wallet works on the website and Android.</p>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="wallet.html">Open Wallet</a>
+    <a class="btn btn-ghost" href="explorer.html">Explore Mainnet</a>
+    <a class="btn btn-ghost" href="whitepaper.html">Read Whitepaper</a>
+  </div>
+  <div class="badges">
+    <span class="badge done">21M hard cap</span>
+    <span class="badge done">Hybrid secp256k1 + ML-DSA signatures</span>
+    <span class="badge done">PoW-v2: SHA256d + SHA3-256</span>
+    <span class="badge done">Argon2id wallet encryption</span>
+    <span class="badge done">PQ-mandatory validator votes</span>
+    <span class="badge done">Pool split from height 210240</span>
+    <span class="badge done">Mainnet live</span>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <div class="card" id="livechart" style="padding:18px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div>
+        <h3 style="margin:0">ALPHA / USDT</h3>
+        <div style="font-size:12px;color:var(--ink-dim, #8b96ab)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34e0a1;margin-right:5px;animation:pulse 1.6s infinite"></span>Live market — streaming</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div style="display:flex;gap:4px;background:var(--bg-1,#0d1119);border:1px solid var(--line,#1c2333);border-radius:10px;padding:3px" id="lc-tf">
+          <button type="button" data-tf="1m" class="on" style="border:none;background:transparent;color:var(--ink-dim,#8b96ab);border-radius:7px;padding:4px 10px;font-size:12px;font-family:var(--font-mono,monospace);cursor:pointer">1m</button>
+          <button type="button" data-tf="5m" style="border:none;background:transparent;color:var(--ink-dim,#8b96ab);border-radius:7px;padding:4px 10px;font-size:12px;font-family:var(--font-mono,monospace);cursor:pointer">5m</button>
+          <button type="button" data-tf="15m" style="border:none;background:transparent;color:var(--ink-dim,#8b96ab);border-radius:7px;padding:4px 10px;font-size:12px;font-family:var(--font-mono,monospace);cursor:pointer">15m</button>
+          <button type="button" data-tf="1h" style="border:none;background:transparent;color:var(--ink-dim,#8b96ab);border-radius:7px;padding:4px 10px;font-size:12px;font-family:var(--font-mono,monospace);cursor:pointer">1H</button>
+        </div>
+        <div style="display:flex;gap:4px;background:var(--bg-1,#0d1119);border:1px solid var(--line,#1c2333);border-radius:10px;padding:3px" id="lc-ct">
+          <button type="button" data-ct="candles" class="on" style="border:none;background:var(--accent-grad,linear-gradient(135deg,#5ee6ff,#7c5cff));color:#0a0d14;border-radius:7px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer">Candles</button>
+          <button type="button" data-ct="line" style="border:none;background:transparent;color:var(--ink-dim,#8b96ab);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer">Line</button>
+          <button type="button" data-ct="area" style="border:none;background:transparent;color:var(--ink-dim,#8b96ab);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer">Area</button>
+        </div>
+        <button id="livechart-fs" type="button" title="Fullscreen" style="border:1px solid var(--line,#1c2333);background:var(--surface,#131a26);color:var(--ink-dim,#8b96ab);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:14px">⛶</button>
+        <div style="text-align:right">
+          <div id="livechart-px" style="font-family:var(--font-mono,monospace);font-size:clamp(20px,3vw,30px);font-weight:700;line-height:1.1">$0.10</div>
+          <div id="livechart-chg" style="font-size:12px;font-family:var(--font-mono,monospace)">—</div>
+        </div>
+        <a class="btn btn-primary" href="trade.html" style="padding:8px 16px">Trade →</a>
+      </div>
+    </div>
+    <canvas id="livechart-canvas" style="width:100%;height:280px;display:block;background:var(--bg-1,#0d1119);border:1px solid var(--line,#1c2333);border-radius:14px;touch-action:none"></canvas>
+    <div class="lcnav">
+      <button type="button" id="lcnavolder" class="cnavbtn" title="Older candles">‹</button>
+      <button type="button" id="lcnavnewer" class="cnavbtn" title="Newer candles">›</button>
+      <button type="button" id="lcnavlive" class="cnavbtn cnavlive" title="Back to live">LIVE</button>
+      <span class="hint" id="lcnavhint"></span>
+      <button type="button" id="lczoomin" class="cnavbtn" title="Zoom in">+</button>
+      <button type="button" id="lczoomout" class="cnavbtn" title="Zoom out">−</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink-faint,#5a6478);margin-top:8px">
+      <span>Updated <span id="livechart-upd">—</span></span>
+      <span>Drag to pan · pinch/scroll to zoom · ‹ › history · double-tap reset</span>
+      <span>USDT settles on BSC · ALPHA stays in your wallet · 0.30% swap fee</span>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How Alpha works</h2>
+  <p class="sub">Miners find blocks. Validators lock those blocks in. Your wallet, explorer and miner all read the same chain.</p>
+  <div class="steps">
+    <div class="step"><b>1 · Wallet</b><span>Create a 12-word wallet in the browser or the Android app. The seed stays on your device. Receive on the quantum address.</span></div>
+    <div class="step"><b>2 · Coins</b><span>Mine a block, earn pool shares, or receive ALPHA. Every coin is an unspent output on the chain.</span></div>
+    <div class="step"><b>3 · Mine</b><span>PoW-v2 hashes SHA256d, then SHA3-256. The target is 120 seconds. Difficulty retargets; the clock does not mint blocks.</span></div>
+    <div class="step"><b>4 · Finalize</b><span>A validator bonds 100 ALPHA and signs checkpoints with a hybrid vote. Two-thirds of eligible stake locks finality.</span></div>
+  </div>
+  <svg viewBox="0 0 720 170" style="width:100%;max-width:760px;display:block;margin:10px auto" role="img" aria-label="Alpha stack: miners produce PoW blocks, validators finalize checkpoints, products sit on top">
+    <defs>
+      <marker id="iarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#5a6478"/>
+      </marker>
+    </defs>
+    <!-- top: products -->
+    <rect x="60" y="10" width="600" height="44" rx="12" fill="#131a26" stroke="#5ee6ff" stroke-opacity=".4"/>
+    <text x="360" y="28" fill="#e8edf7" font-size="12.5" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700">PRODUCTS — wallet · explorer · DEX · payments · mining tools</text>
+    <text x="360" y="45" fill="#8b96ab" font-size="10" text-anchor="middle">everything settles on-chain in ALPHA</text>
+    <line x1="360" y1="54" x2="360" y2="66" stroke="#5a6478" stroke-width="1.5" marker-end="url(#iarr)"/>
+    <!-- middle: consensus -->
+    <rect x="60" y="68" width="290" height="56" rx="12" fill="#131a26" stroke="#ffb454" stroke-opacity=".5"/>
+    <text x="205" y="90" fill="#e8edf7" font-size="12" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700">PoW miners</text>
+    <text x="205" y="107" fill="#8b96ab" font-size="9.5" text-anchor="middle">PoW-v2 SHA256d+SHA3-256 · subsidy+fees</text>
+    <rect x="370" y="68" width="290" height="56" rx="12" fill="#131a26" stroke="#34e0a1" stroke-opacity=".55"/>
+    <text x="515" y="90" fill="#e8edf7" font-size="12" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700">PoS validators</text>
+    <text x="515" y="107" fill="#8b96ab" font-size="9.5" text-anchor="middle">hybrid PQ attestations · 2/3 finality</text>
+    <line x1="350" y1="96" x2="368" y2="96" stroke="#5a6478" stroke-width="1.5" marker-end="url(#iarr)"/>
+    <text x="359" y="88" fill="#8b96ab" font-size="8.5" text-anchor="middle">finality</text>
+    <!-- bottom: base layer -->
+    <rect x="60" y="136" width="600" height="0" fill="none"/>
+    <rect x="60" y="134" width="600" height="30" rx="10" fill="#0d1119" stroke="#8b96ab" stroke-opacity=".35"/>
+    <text x="360" y="153" fill="#8b96ab" font-size="11" text-anchor="middle" font-family="JetBrains Mono,monospace">L1 base — UTXO · Script · 21M cap · P2P network · every rule verified by every node</text>
+  </svg>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Network status</h2>
+  <p class="sub">Live numbers from this node. Nothing here is typed in by hand.</p>
+  <div class="card livecard">
+    <div class="stats" id="netstats"><div class="stat"><b>…</b><span>loading</span></div></div>
+    <div class="facts">
+      <span>Block target 120 seconds</span>
+      <span>Supply cap 21,000,000 ALPHA</span>
+      <span>Two public seeds</span>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-ghost" href="explorer.html">Explorer</a>
+      <a class="btn btn-ghost" href="dashboard.html">Node dashboard</a>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Latest blocks</h2>
+  <div class="card tablecard"><table id="blocks"><tbody></tbody></table></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>The ecosystem</h2>
+  <p class="sub">Modular products, each independently secured and tested.</p>
+  <div class="grid g3">
+    <div class="card hover"><span class="icon">◈</span><h3>Alpha Wallet</h3>
+      <p>Self-custody wallet for the browser and Android. The same 12 words restore the hybrid quantum address. Browser encryption is PBKDF2-310k and AES-256-GCM. The node wallet is separate: Argon2id, and it holds validator keys. Keys never leave the device that created them.</p>
+      <a href="wallet.html">Open wallet →</a></div>
+    <div class="card hover"><span class="icon">🔍</span><h3>Alpha Explorer</h3>
+      <p>Blocks, transactions, addresses and network stats — every claim independently verifiable on-chain.</p>
+      <a href="explorer.html">Explore →</a></div>
+    <div class="card hover"><span class="icon">⛏</span><h3>Alpha Mining</h3>
+      <p>Browser mining on a phone or computer, or the Android app: one tap mines for 24 hours. Desktop mining uses CPU threads and the GPU when the digest matches the node. Solo, pool and stratum are on the same page.</p>
+      <a href="mining.html#browser-miner">Browser mining →</a></div>
+    <div class="card hover"><span class="tag live">Mainnet live</span><span class="icon">🛡</span><h3>Alpha Validators</h3>
+      <p>PoS finality: 100 ALPHA bond, hybrid attestations, 2/3 checkpoints, slashing and delegation. From height 210240 the coinbase pays 5% of subsidy and 20% of fees to the validator pool.</p>
+      <a href="validators.html">Validator status →</a></div>
+    <div class="card hover"><span class="icon">⇄</span><h3>Alpha DEX</h3>
+      <p>Order-book exchange + AMM pools with OHLCV market data — engine and market-data API built; no markets deployed yet.</p>
+      <a href="dex.html">DEX status →</a></div>
+    <div class="card hover"><span class="icon">⚙</span><h3>Developer Platform</h3>
+      <p>JSON-RPC on localhost, the public REST API, and the node software. Build against the live chain; every balance is recomputed from blocks.</p>
+      <a href="developers.html">Docs →</a></div>
+    <div class="card hover"><span class="icon">▣</span><h3>Android and Node Agent</h3>
+      <p>The Android app holds the wallet and can mine for 24 hours. The Node Agent starts and watches the node, miner and validator on a PC. Pair the phone with the agent; validator keys stay on the node.</p>
+      <a href="downloads.html">Downloads →</a></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Why Alpha</h2>
+  <p class="sub">Built for the post-quantum era — the chains you know were designed before it.</p>
+  <div class="grid g2">
+    <div class="card"><h3>Quantum-ready by design</h3>
+      <ul>
+        <li><b>Hybrid signatures</b> — every spend can carry secp256k1 <i>and</i> ML-DSA-65 (NIST FIPS 204); an attacker must break both</li>
+        <li><b>PoW-v2</b> — SHA256d + SHA3-256 double hashing; no single hash function is a single point of failure</li>
+        <li><b>Validator attestations</b> — PQ-signed votes; a quantum computer can't forge finality</li>
+        <li><b>Argon2id wallet KDF</b> — memory-hard seed encryption resists GPU/ASIC cracking</li>
+      </ul></div>
+    <div class="card"><h3>vs. the chains you know</h3>
+      <ul>
+        <li><b>vs Bitcoin:</b> same UTXO security model + PQ signatures + PoS finality + faster 120s blocks — Bitcoin has none of these</li>
+        <li><b>vs Ethereum:</b> account-free UTXO simplicity, no smart-contract attack surface, CPU-mineable launch, quantum migration already in code</li>
+        <li><b>vs Binance/CEX:</b> self-custody keys, no custodian, consensus-enforced 21M cap — verify everything on-chain</li>
+        <li><b>Honest caveat:</b> PQ signatures are implemented and tested; <b>mainnet is live</b> on the post-quantum codebase. The chain is still young, and the external audit is still open.</li>
+      </ul></div>
+  </div>
+</div></section>
+
+<section><div class="wrap" style="text-align:center">
+  <h2>Start here</h2>
+  <p class="sub" style="margin-left:auto;margin-right:auto">Create a wallet, explore the chain, or read the technical docs.</p>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="wallet.html">Create Wallet</a>
+    <a class="btn btn-ghost" href="mining.html#browser-miner">Browser mining</a>
+    <a class="btn btn-ghost" href="validators.html">Run a Validator</a>
+    <a class="btn btn-ghost" href="technology.html">How it works</a>
+    <a class="btn btn-ghost" href="whitepaper.html">Whitepaper</a>
+    <a class="btn btn-ghost" href="roadmap.html">Roadmap</a>
+    <a class="btn btn-ghost" href="downloads.html">Downloads</a>
+    <a class="btn btn-ghost" href="community.html">Community</a>
+  </div>
+</div></section>
+</main>
+<script src="assets/site.js?v=16"></script>
+<script src="assets/livechart.js?v=4"></script>
+<script>
+nav('home'); footer();
+loadStats('netstats');
+function loadRecent(){
+api('blocks?n=8').then(bs=>{
+  document.querySelector('#blocks tbody').innerHTML = (bs||[]).map(b=>`
+    <tr><td class="num">${b.height}</td>
+    <td class="mono-s"><a href="explorer.html#block/${b.hash}">${short(b.hash)}</a></td>
+    <td>${time(b.time)}</td><td class="num">${b.nTx}</td>
+    <td class="num">${ago(b.time)}</td></tr>`).join('') ||
+    '<tr><td colspan="5" class="txrow">no blocks</td></tr>';
+}).catch(()=>{document.querySelector('#blocks tbody').innerHTML='<tr><td colspan="5" class="txrow">node offline</td></tr>';});
+}
+loadRecent(); setInterval(loadRecent, 15000);
+</script>
+</body>
+</html>

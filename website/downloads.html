@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Downloads — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet.">
+<link rel="canonical" href="https://alphacoin.network/downloads.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Downloads — Alpha Blockchain">
+<meta property="og:description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet.">
+<meta name="twitter:title" content="Downloads — Alpha Blockchain">
+<meta name="twitter:description" content="Alpha Blockchain downloads: Android wallet and miner, node software, and the web wallet."><meta name="robots" content="index, follow">
+<link rel="stylesheet" href="assets/site.css?v=12">
+<meta property="og:url" content="https://alphacoin.network/downloads.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Downloads — Alpha Blockchain", "url": "https://alphacoin.network/downloads.html", "description": "Alpha Blockchain downloads: node software, web wallet, mobile app status.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h1>Downloads</h1>
+<p class="sub">Download, unzip, double-click. No Python install. The file asks for what it needs.</p>
+<div class="steps">
+  <div class="step"><b>Node</b><span>Unzip. Double-click START-NODE-MAINNET. Leave the window open.</span></div>
+  <div class="step"><b>Miner</b><span>Unzip. Double-click START-MINING. Paste your address, then type how many CPU threads.</span></div>
+  <div class="step"><b>Validator</b><span>Unzip. Start the node. Then double-click VALIDATOR-SETUP and send 105 ALPHA to the address it shows.</span></div>
+  <div class="step"><b>Node Agent</b><span>Download the Windows app. Double-click it. If mining is already running, the agent connects by itself.</span></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h3>🖥 Node + Miner <span class="pill ok">double-click</span></h3>
+    <p>START-MINING.bat asks for your alpha1 address, then asks how many CPU threads. Enter uses every processor. The miner also uses the graphics card when its hash matches the node. More threads and a faster GPU raise the hashrate, and the PC runs hotter. The printed hashrate is the measured rate. The node opens in a second window. Keep both open. The first start can take several minutes while the node loads the chain.</p>
+    <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-macos-arm64.tar.gz">macOS Apple Silicon</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-macos-x86_64.tar.gz">macOS Intel</a></p></div>
+  <div class="card"><h3>✓ Node + Validator bundle <span class="pill ok">recommended</span></h3>
+    <p>One node window plus a wizard. The wizard creates an address whose key stays in <code>data-mainnet\wallet.json</code> on that PC. Send 105 ALPHA to it. After 100 confirmations the wizard bonds 100 ALPHA for 1000 blocks and binds the post-quantum key. Unstake later with <code>poswithdraw</code> on the same machine. Copy <code>wallet.json</code> before you bond.</p>
+    <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-validator-windows.zip">⬇ Windows</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-validator-linux.tar.gz">Linux</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-validator-macos-arm64.tar.gz">macOS Apple Silicon</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-validator-macos-x86_64.tar.gz">macOS Intel</a></p></div>
+  <div class="card"><h3>🖥 Node only <span class="pill ok">no install</span></h3>
+    <p>Just the node — for running/validating the network without mining.
+    Bundled executables — Python included, nothing else to install.</p>
+    <p style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-windows.zip">⬇ Windows</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-arm64.tar.gz">macOS Apple Silicon</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-macos-x86_64.tar.gz">macOS Intel</a>
+      <a class="btn btn-ghost btn-sm" href="/downloads/alpha-node-linux.tar.gz">Linux</a></p>
+    <p style="font-size:13px;color:var(--ink-faint)">First run downloads a chain
+    snapshot, then loads it. Leave the window open. This can take several minutes.
+    Unsigned — normal OS warning on first launch.</p></div
+  <div class="card"><h3>🖥 Full node — from source</h3>
+    <p>Python reference node: consensus, mempool, wallet, P2P, RPC, stratum. Needs Python 3.9+.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
+cd alpha-blockchain
+pip install -r requirements.txt
+python alphad.py --chain main --datadir ./data-mainnet   # public mainnet
+# testnet: python alphad.py --chain test --datadir ./data-testnet</pre>
+    <p style="font-size:13px;color:var(--ink-faint)">Or <a href="https://github.com/alpha-chain-project/alpha-blockchain/archive/refs/heads/master.zip">download source ZIP</a>. Mainnet live on VPS (post-quantum codebase).</p></div>
+  <div class="card"><h3>◈ Web wallet</h3>
+    <p>Self-custody browser wallet — no install needed.</p>
+    <a class="btn btn-primary btn-sm" href="wallet.html">Open web wallet →</a></div>
+  <div class="card"><span class="tag live">Android</span><h3>📱 Alpha for Android</h3>
+    <p>Wallet, pool mining and device tracking in one app. Create a wallet on the phone, then tap once. That tap mines for 24 hours, including with the screen off, while the Alpha notification stays up. The <b>Devices</b> tab pairs with the ALPHA Node Agent on your PC or Mac to monitor and control node, miner and validator remotely. iPhone uses browser mining.</p>
+    <div class="steps" style="margin-top:10px">
+      <div class="step"><b>1</b><span>Download the APK in Chrome on the phone.</span></div>
+      <div class="step"><b>2</b><span>Allow the browser to install apps if Android asks, then open the file.</span></div>
+      <div class="step"><b>3</b><span>Wallet → Create wallet, or paste the same 12 words as the website. Write the words down. Mining pays that alpha1 address.</span></div>
+      <div class="step"><b>4</b><span>Mining → <b>Pool mining</b> is selected by default. Switch to <b>Solo</b> if you want, set threads, then Start 24-hour mining. A phone’s own block can take many days; pool shares are how the phone earns.</span></div>
+      <div class="step"><b>5</b><span>Devices → <b>Scan QR</b> and scan the QR on the agent dashboard. The phone then shows this PC’s node and miner.</span></div>
+    </div>
+    <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-android-v1.4.12.apk">⬇ Alpha for Android v1.4.12</a>
+      <a class="btn btn-ghost btn-sm" href="mining.html#android-app">Full guide</a>
+    </p></div>
+  <div class="card"><span class="tag live">Desktop</span><h3>🖥 ALPHA Node Agent</h3>
+    <p>One professional window to run and monitor everything — <b>Full Node, Miner, Validator and Website</b> — each startable and stoppable on its own, with live status, real logs and system stats. If a node or miner is already running, the agent attaches to it automatically and leaves it running when the window closes.</p>
+    <p style="font-size:13px;color:var(--ink-faint)">Same Wi-Fi: the mining PC appears under Devices and connects with one click. Another network: use the Agent ID and pairing code on the dashboard. The Android app's <b>Devices</b> tab can watch the same PC. Validator keys always stay on the server.</p>
+    <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <a class="btn btn-primary btn-sm" href="/downloads/alpha-node-agent-windows.exe">⬇ Windows app</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/alpha-chain-project/alpha-blockchain/tree/master/agent">macOS / Linux (source)</a>
+    </p>
+    <div class="steps" style="margin-top:10px">
+      <div class="step"><b>1</b><span>On the mining PC, keep the node and miner windows open.</span></div>
+      <div class="step"><b>2</b><span>Download the Windows app below and double-click it. No install.</span></div>
+      <div class="step"><b>3</b><span>Devices shows My Device with this PC name. If the node is already running, it connects automatically.</span></div>
+      <div class="step"><b>4</b><span>On another PC, click Connect or use the Agent ID and pairing code. On the phone, open Devices and tap Scan QR.</span></div>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-faint);margin-top:8px">Windows: download and double-click — no install. macOS/Linux: <code>cd agent && pip install -r requirements.txt && python alpha_agent.py</code></p></div>
+  <div class="card"><h3>⛏ Mining from source</h3>
+    <p>The same miners as the zip, if you already run Python. Each one asks for threads with <code>--threads N</code>. <code>0</code> means about 75% of the CPU.</p>
+    <pre class="mono" style="background:var(--bg-1);padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto">python mine_alpha.py --address alpha1… --threads 4
+python pool_miner.py --address alpha1… --threads 4</pre>
+    <p style="font-size:13px;color:var(--ink-faint)">Solo pays this computer when it finds a block. Pool shares are also on <a href="mining.html#browser-miner">browser mining</a> and in the Android app. Full commands: <a href="mining.html">mining guide</a>.</p></div>
+</div>
+<h3 style="margin-top:16px">New here? Follow a guide</h3>
+<div class="grid g3">
+  <div class="card"><h3>⛏ <a href="mining.html#browser-miner">Browser mining</a></h3>
+    <p style="font-size:13.5px">No install: paste an address and start in the browser. The same page has the full guide — solo, pool, and stratum commands.</p></div>
+  <div class="card"><h3>🖥 <a href="mining.html#run-a-node">Run a node</a></h3>
+    <p style="font-size:13.5px">Download a bundle (no install) or build from source. First run syncs the chain automatically — keep it online 24/7.</p></div>
+  <div class="card"><h3>✓ <a href="validators.html">Become a validator</a></h3>
+    <p style="font-size:13.5px">8-step walkthrough: get 100 ALPHA → node → wallet → bond → bind PQ key → attest → earn.</p></div>
+</div>
+<div class="note">Always verify downloads against signed release hashes once
+releases begin — unsigned binaries are not endorsed.</div>
+</div></section>
+</main>
+<script src="assets/site.js?v=16"></script><script>nav('dl');footer();</script>
+</body></html>

@@ -1,0 +1,66 @@
+/* Alpha Blockchain — design tokens (NEW brand system)
+   Source of truth: brand/BRAND_GUIDELINES.md */
+:root {
+  /* surfaces */
+  --bg-0: #07090f;
+  --bg-1: #0d1119;
+  --surface: #131a26;
+  --surface-2: #1a2334;
+  --glass: rgba(19, 26, 38, 0.72);
+
+  /* text */
+  --ink: #e8edf7;
+  --ink-dim: #8b96ab;
+  --ink-faint: #5a6478;
+
+  /* brand accent — cyan → violet */
+  --accent-1: #5ee6ff;
+  --accent-2: #7c6cff;
+  --accent-3: #b48cff;
+  --accent-grad: linear-gradient(135deg, #5ee6ff 0%, #7c6cff 55%, #b48cff 100%);
+
+  /* semantic */
+  --finality: #34e0a1;      /* confirmed / finalized */
+  --warn: #ffb454;
+  --danger: #ff5d6c;
+  --info: #6ea8ff;
+
+  /* lines */
+  --line: #22304a;
+  --line-soft: rgba(94, 230, 255, 0.14);
+
+  /* type */
+  --font-display: 'Space Grotesk', 'Sora', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* radius / space */
+  --r-card: 18px;
+  --r-pill: 999px;
+  --gap: clamp(12px, 2vw, 24px);
+
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 240ms;
+}
+
+/* light-surface variant (docs/blog contexts) */
+[data-theme="light"] {
+  --bg-0: #f4f6fb;
+  --bg-1: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #eef1f8;
+  --glass: rgba(255, 255, 255, 0.8);
+  --ink: #101623;
+  --ink-dim: #4a5568;
+  --ink-faint: #8b96ab;
+  --line: #d7deee;
+  --line-soft: rgba(124, 108, 255, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

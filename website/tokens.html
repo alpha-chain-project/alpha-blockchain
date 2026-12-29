@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tokens — Alpha Blockchain</title>
+<meta name="description" content="Alpha Blockchain token layer: OP_RETURN-based token issuance, transfers and registry.">
+<link rel="canonical" href="https://alphacoin.network/tokens.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tokens — Alpha Blockchain">
+<meta property="og:description" content="Alpha Blockchain token layer: OP_RETURN-based token issuance, transfers and registry.">
+<meta name="twitter:title" content="Tokens — Alpha Blockchain">
+<meta name="twitter:description" content="Alpha Blockchain token layer: OP_RETURN-based token issuance, transfers and registry."><meta name="robots" content="index, follow">
+<link rel="stylesheet" href="assets/site.css?v=12">
+<meta property="og:url" content="https://alphacoin.network/tokens.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Tokens — Alpha Blockchain", "url": "https://alphacoin.network/tokens.html", "description": "Alpha Blockchain token layer: OP_RETURN-based token issuance, transfers and registry.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h1>Tokens</h1>
+<p class="sub">ALPHA is the native coin. The table below is a separate registry: anyone can issue a token with an OP_RETURN payload. A token is not ALPHA, and this list is not an endorsement.</p>
+<div class="steps">
+  <div class="step"><b>ALPHA</b><span>Mined and bonded. 21 million cap. Use the wallet and the explorer.</span></div>
+  <div class="step"><b>Token</b><span>Created by a user. Supply and issuer come from chain data.</span></div>
+  <div class="step"><b>Trade</b><span>The DEX can list a token. An empty book means nobody has opened a market.</span></div>
+</div>
+<div class="card tablecard"><table id="tokens"><thead><tr><th>Name</th><th>ID</th><th>Issuer</th><th>Supply</th></tr></thead><tbody><tr><td colspan="4" class="txrow">loading…</td></tr></tbody></table></div>
+<div class="note"><b>Asset safety:</b> tokens are separate assets from native ALPHA.
+Verify token metadata before trading — the registry does not endorse any token.
+Official bridged assets will be clearly labeled when supported.</div>
+</div></section>
+</main>
+<script src="assets/site.js?v=16"></script>
+<script>
+nav('tokens');footer();
+api('tokens').then(ts=>{
+  const list=ts.tokens||ts||[];
+  document.querySelector('#tokens tbody').innerHTML=list.length?list.map(t=>`
+    <tr><td>${esc(t.name||'—')}</td><td class="mono-s">${short(t.token_id||t.id||'')}</td>
+    <td class="mono-s">${short(t.issuer||'')}</td><td class="num">${t.supply??'—'}</td></tr>`).join('')
+    :'<tr><td colspan="4" class="txrow">no tokens issued yet</td></tr>';
+}).catch(()=>{document.querySelector('#tokens tbody').innerHTML='<tr><td colspan="4" class="txrow">node offline</td></tr>';});
+</script>
+</body></html>

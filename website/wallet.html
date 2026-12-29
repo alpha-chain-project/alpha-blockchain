@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alpha Wallet — self-custody ALPHA wallet</title>
+<meta name="description" content="Alpha Wallet — self-custody browser wallet for ALPHA. HD seed, PBKDF2-310k + AES-256-GCM encryption, post-quantum-ready. Keys never leave your device.">
+<link rel="canonical" href="https://alphacoin.network/wallet.html">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="Alpha Wallet">
+<meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
+<link rel="stylesheet" href="assets/site.css?v=16">
+<meta property="og:url" content="https://alphacoin.network/wallet.html">
+<meta property="og:type" content="website">
+<meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
+<meta name="twitter:description" content="Alpha Wallet — self-custody browser wallet for ALPHA. HD seed, PBKDF2-310k + AES-256-GCM encryption, post-quantum-ready. Keys never leave your device.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Alpha Wallet — self-custody ALPHA wallet", "url": "https://alphacoin.network/wallet.html", "description": "Alpha Wallet — self-custody browser wallet for ALPHA. HD seed, PBKDF2-310k + AES-256-GCM encryption, post-quantum-ready. Keys never leave your device.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+</head>
+<body>
+<nav></nav>
+<div id="insecurewarn" class="hidden" style="background:rgba(255,180,84,.12);border:1px solid var(--warn,#ffb454);border-radius:10px;padding:12px 16px;margin:14px auto;max-width:680px;font-size:13px;color:var(--warn,#ffb454)">
+  ⚠ <b>Insecure connection.</b> Wallet encryption needs a secure (HTTPS) context — this page was opened over plain HTTP, so wallet creation/unlock will not work here.
+  Open the wallet at <b>https://alphacoin.network/wallet.html</b> instead.
+</div>
+<main><section><div class="wrap"><div style="max-width:680px;margin:0 auto">
+  <h1 style="text-align:center">◈ Alpha Wallet</h1>
+  <p class="sub" style="text-align:center">Self-custody — keys stay <b>in your browser only</b>.
+    <span class="sec-badge" style="margin-top:8px">🔒 PBKDF2-310k · AES-256-GCM · NON-CUSTODIAL</span></p>
+  <details class="walletfold" style="margin:8px 0 14px">
+    <summary>How this wallet keeps keys safe</summary>
+
+  <!-- key-security flow diagram -->
+  <svg viewBox="0 0 720 188" style="width:100%;max-width:720px;display:block;margin:20px auto 8px" role="img" aria-label="Wallet security flow: seed stays in browser, disk stores only AES-256-GCM ciphertext">
+    <defs>
+      <marker id="warr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#5a6478"/>
+      </marker>
+    </defs>
+    <!-- zone labels -->
+    <text x="180" y="28" fill="#5ee6ff" font-size="11" text-anchor="middle" font-family="JetBrains Mono,monospace">INSIDE YOUR BROWSER</text>
+    <text x="560" y="28" fill="#ffb454" font-size="11" text-anchor="middle" font-family="JetBrains Mono,monospace">ON DISK / SERVER</text>
+    <line x1="360" y1="24" x2="360" y2="150" stroke="#22304a" stroke-width="1" stroke-dasharray="4,4"/>
+    <g font-family="Space Grotesk,sans-serif">
+      <rect x="30" y="64" width="150" height="50" rx="10" fill="#131a26" stroke="#5ee6ff" stroke-opacity=".5"/>
+      <text x="105" y="85" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">12-word seed</text>
+      <text x="105" y="102" fill="#8b96ab" font-size="9.5" text-anchor="middle">BIP39 · generated locally</text>
+
+      <rect x="220" y="64" width="140" height="50" rx="10" fill="#131a26" stroke="#7c6cff" stroke-opacity=".55"/>
+      <text x="290" y="85" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">HD keys (BIP32)</text>
+      <text x="290" y="102" fill="#8b96ab" font-size="9.5" text-anchor="middle">memory only · never uploaded</text>
+
+      <rect x="410" y="64" width="140" height="50" rx="10" fill="#131a26" stroke="#ffb454" stroke-opacity=".5"/>
+      <text x="480" y="85" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">AES-256-GCM</text>
+      <text x="480" y="102" fill="#8b96ab" font-size="9.5" text-anchor="middle">PBKDF2-310k + salt · passphrase</text>
+
+      <rect x="580" y="64" width="120" height="50" rx="10" fill="#0d1119" stroke="#ff5d6c" stroke-opacity=".55"/>
+      <text x="640" y="85" fill="#e8edf7" font-size="11.5" text-anchor="middle" font-weight="700">Ciphertext only</text>
+      <text x="640" y="102" fill="#8b96ab" font-size="9.5" text-anchor="middle">localStorage · no plaintext</text>
+    </g>
+    <g stroke="#5a6478" stroke-width="1.5" fill="none">
+      <line x1="180" y1="89" x2="218" y2="89" marker-end="url(#warr)"/>
+      <line x1="360" y1="89" x2="408" y2="89" marker-end="url(#warr)"/>
+      <line x1="550" y1="89" x2="578" y2="89" marker-end="url(#warr)"/>
+    </g>
+    <!-- sign path -->
+    <path d="M290,114 L290,148 L105,148 L105,116" fill="none" stroke="#34e0a1" stroke-width="1.4" marker-end="url(#warr)"/>
+    <text x="195" y="142" fill="#34e0a1" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">sign tx locally — raw tx broadcast, keys never move</text>
+    <!-- threat note -->
+    <rect x="30" y="140" width="660" height="0" fill="none"/>
+  </svg>
+  <div class="note" style="margin-top:10px"><b>What this means:</b> even if this website's
+  server or localStorage is copied, an attacker gets only AES-256-GCM ciphertext —
+  useless without your passphrase (PBKDF2-SHA-256, 310,000 iterations + random salt —
+  GPU cracking is slowed ~1000× vs a single hash round). Signing happens in your
+  browser; the node only ever sees signed transactions. This 12-word wallet
+  also derives the hybrid quantum address (secp256k1 + ML-DSA-65). Receive
+  there. Coins on the previous address can be moved with the button in the
+  wallet. The node wallet is separate: it uses Argon2id and holds validator keys.</div>
+  </details>
+
+  <!-- shown while a saved wallet is being opened, so Create Wallet does not flash -->
+  <div id="opening" class="card hidden" style="text-align:center">
+    <div style="font-size:15px;color:var(--dim)">Opening the wallet saved on this device…</div>
+  </div>
+
+  <!-- setup -->
+  <div id="setup" class="card hidden" style="text-align:center">
+    <div style="font-size:15px;color:var(--dim);margin-bottom:18px">Your keys stay in this browser — nothing is sent anywhere.</div>
+
+    <div style="font-size:11px;letter-spacing:1.5px;color:var(--accent-1);margin-bottom:8px">NEW HERE?</div>
+    <button class="btn btn-primary" onclick="createHD()" style="width:100%;margin-bottom:14px">✦ Create Wallet</button>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:6px">12-word seed · HD addresses · recommended</div>
+
+    <div style="font-size:11px;letter-spacing:1.5px;color:var(--dim);margin:16px 0 8px">ALREADY HAVE A WALLET?</div>
+    <div class="wrow" style="justify-content:center">
+      <button class="btn btn-ghost" onclick="unlockWallet()" style="flex:1">🔓 Unlock</button>
+      <button class="btn btn-ghost" onclick="showImport()" style="flex:1">⇩ Import WIF</button>
+      <button class="btn btn-ghost" onclick="showRestore()" style="flex:1">🌱 Restore seed</button>
+    </div>
+    <div class="note" style="margin-top:10px;font-size:12px">Unlock opens the wallet saved on <b>this device</b>. Restore seed works on <b>any device</b> — just paste your 12 words.</div>
+    <div id="restore" class="hidden" style="margin-top:10px">
+      <textarea id="seedin" class="field" rows="3" placeholder="Paste your 12-word seed phrase (or hex seed)" spellcheck="false" style="font-size:14px"></textarea>
+      <input id="restpass" class="field" type="password" placeholder="passphrase (only if you set one)">
+      <button class="btn btn-primary" onclick="restoreHD()" style="width:100%">Restore Wallet</button>
+    </div>
+    <div id="import" class="hidden" style="margin-top:10px">
+      <input id="wifin" class="field" placeholder="WIF private key (any network prefix)" spellcheck="false">
+      <button class="btn btn-primary" onclick="importWif()" style="width:100%">Import</button>
+    </div>
+    <details style="margin-top:14px;text-align:left"><summary style="cursor:pointer;color:var(--dim);font-size:12.5px">Advanced: encrypt with passphrase</summary>
+      <input id="pass" class="field" type="password" placeholder="encryption passphrase (optional)">
+    </details>
+
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px">
+      <span class="sec-badge">HD seed (BIP39)</span>
+      <span class="sec-badge">AES-256-GCM</span>
+      <span class="sec-badge">PBKDF2 · 310k iter</span>
+      <span class="sec-badge">Non-custodial</span>
+      <span class="sec-badge">PQ-ready</span>
+    </div>
+  </div>
+
+  <!-- testnet faucet (hidden on mainnet — free coins would be inflation) -->
+  <div class="card hidden" id="faucetcard" style="margin-top:14px">
+    <h3 style="margin-top:0">🪙 Testnet faucet</h3>
+    <p style="color:var(--dim);font-size:13px;margin:6px 0 10px">
+      Free <b>10 ALPHA</b> test coins — one claim per address per 24h.
+      Test coins have <b>no value</b>. Works on testnet/regtest only.</p>
+    <div style="display:flex;gap:8px">
+      <input id="faucetaddr" class="field" placeholder="alpha… address" spellcheck="false" style="flex:1">
+      <button class="btn btn-ghost" onclick="claimFaucet()" id="faucetbtn">Claim</button>
+    </div>
+    <div id="faucetmsg" style="margin-top:8px;font-size:13px;color:var(--dim)"></div>
+  </div>
+
+  <!-- seed backup -->
+  <div id="seedcard" class="card hidden">
+    <h3 style="margin-top:0">🌱 Backup your wallet seed</h3>
+    <p style="color:var(--dim);font-size:13.5px">This seed is the <b>only</b> way to
+      recover your wallet. Write it down or save it somewhere safe —
+      <b style="color:#ff7b72">never share it</b>.</p>
+    <div id="seedtext" class="field" style="word-break:break-all;font-size:13px;line-height:1.7;user-select:all"></div>
+    <div class="wrow">
+      <button class="btn btn-ghost" onclick="copySeed()">⧉ Copy seed</button>
+      <button class="btn btn-primary" onclick="proceedHD()">I've saved it — Continue →</button>
+    </div>
+    <div style="margin-top:12px;text-align:left">
+      <label style="font-size:12.5px;color:var(--dim)">Wallet passphrase <b style="color:var(--accent-1)">(recommended — encrypts your seed on this device)</b></label>
+      <input id="hdpass" class="field" type="password" placeholder="choose a passphrase (required to open wallet later)" autocomplete="new-password">
+      <div style="font-size:11px;color:var(--dim);margin-top:-4px">Without a passphrase the seed stays readable in browser storage — set one for real security.</div>
+    </div>
+  </div>
+
+  <!-- wallet -->
+  <div id="wallet" class="hidden">
+    <div class="card" style="text-align:center">
+      <div style="color:var(--dim);font-size:13px">Portfolio Balance</div>
+      <div class="bal" id="bal">…</div>
+      <div style="color:var(--dim)">ALPHA</div>
+      <div id="walletnote" class="walletnote">Opening wallet…</div>
+      <div class="addrbox" id="myaddr"></div>
+      <div id="secstate" style="margin:6px 0"></div>
+      <details class="walletfold" id="qrfold">
+        <summary>Show receive QR</summary>
+        <div id="qrc"></div>
+      </details>
+      <details class="walletfold" id="prevfold">
+        <summary>Previous address</summary>
+        <div id="addrnote" style="font-size:11.5px;color:var(--dim);margin:8px 0 10px">Receive on the quantum address. Coins on the previous address can be moved with the button below.</div>
+        <button class="btn btn-ghost" id="moveoldbtn" onclick="alphaMoveOld()" style="width:100%;margin-bottom:8px">Move previous coins to the quantum address</button>
+      </details>
+      <div class="wrow">
+        <button class="btn btn-ghost" id="copybtn" onclick="copyAddr()">⧉ Copy address</button>
+        <button class="btn btn-ghost" onclick="showWif()">🔑 Show WIF</button>
+        <button class="btn btn-ghost" id="seedbtn" onclick="showSeed()" style="display:none">🌱 Backup seed</button>
+        <button class="btn btn-ghost" id="refreshbtn" onclick="refresh()">↻ Refresh</button>
+        <div id="copystatus" style="margin-top:8px;font-size:13px;color:var(--dim)"></div>
+      </div>
+      <div id="wifout" class="hidden warnbox" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h3>Trade ALPHA / USDT</h3>
+      <div id="tradebal" class="walletnote" style="margin-bottom:8px">Trade desk balance: …</div>
+      <p class="walletnote">Swap from 1 USDT. Deposit or withdraw USDT from 10 USDT. ALPHA keys stay in this wallet.</p>
+      <a class="btn btn-primary" href="trade.html" style="width:100%;justify-content:center">⇄ Open trade desk — Buy / Sell ALPHA</a>
+    </div>
+
+    <div class="card" id="usdtcard">
+      <h3>USDT Deposit / Withdraw</h3>
+      <div id="wtstate" class="walletnote" style="margin-bottom:8px">USDT moves between your BSC wallet and your trade balance.</div>
+      <div class="dwtabs" id="wttabs">
+        <button class="dep on" data-wt="deposit" type="button">▼ Deposit USDT</button>
+        <button class="wd" data-wt="withdraw" type="button">▲ Withdraw USDT</button>
+      </div>
+      <div id="wt-deposit">
+        <div class="dep-hero">
+          <span class="dep-net">BSC · BEP-20</span>
+          <b>Deposit USDT to your trade balance</b>
+          <p>Send USDT on the <b>BNB Smart Chain</b> to the treasury address below. Once the transfer confirms on-chain, USDT is credited — usually within a few minutes.</p>
+        </div>
+        <div class="dsteps">
+          <div class="dstep">
+            <span class="dnum">1</span>
+            <div class="dstep-b">
+              <b>Copy the treasury deposit address</b>
+              <div class="depaddr">
+                <input id="wttreasury" class="field mono" readonly spellcheck="false">
+                <button class="btn btn-ghost btn-sm" id="wtcopytreasury" type="button">⧉ Copy</button>
+              </div>
+              <div class="note-sm" style="margin:6px 0 0">Send only <b>USDT (BEP-20)</b>. Contract: <span class="mono" id="wtusdtcontract">—</span></div>
+            </div>
+          </div>
+          <div class="dstep">
+            <span class="dnum">2</span>
+            <div class="dstep-b">
+              <b>USDT amount <span class="minibadge">MIN 10</span></b>
+              <input id="wtdepamt" class="field" type="number" min="10" step="0.01" value="10">
+              <div class="qchips">
+                <button type="button" class="qchip" data-target="wtdepamt" data-v="10">10</button>
+                <button type="button" class="qchip" data-target="wtdepamt" data-v="25">25</button>
+                <button type="button" class="qchip" data-target="wtdepamt" data-v="50">50</button>
+                <button type="button" class="qchip" data-target="wtdepamt" data-v="100">100</button>
+              </div>
+              <div class="note-sm" style="margin:4px 0 0">Enter any amount — at review the system reserves a <b>unique exact amount</b> for you (e.g. 100 → 100.3742). You send precisely that; it identifies your deposit automatically, from any wallet or exchange.</div>
+            </div>
+          </div>
+          <div class="dstep">
+            <span class="dnum">3</span>
+            <div class="dstep-b">
+              <b>Review → Confirm</b>
+              <div class="note-sm" style="margin:4px 0 0">The review screen shows your <b>exact unique amount</b> to send — confirm, then transfer precisely that amount (BEP-20) to the treasury address above.</div>
+              <div class="warnbox">⚠ Select the <b>BSC / BEP-20</b> network — never ERC-20, TRC-20 or other networks. Funds sent on the wrong network cannot be recovered.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="wt-withdraw" class="hidden">
+        <div class="dsteps">
+          <div class="dstep">
+            <span class="dnum">1</span>
+            <div class="dstep-b">
+              <b>BSC address that should receive USDT</b>
+              <div class="fieldrow">
+                <input id="wtwdbsc" class="field" placeholder="0x… — Binance, MetaMask, Trust Wallet" spellcheck="false">
+                <button class="btn btn-ghost btn-sm wtpaste" type="button" data-paste="wtwdbsc">Paste</button>
+              </div>
+              <div class="note-sm" style="margin:4px 0 0">Your connected BSC wallet is pre-filled — change it only to withdraw elsewhere.</div>
+            </div>
+          </div>
+          <div class="dstep">
+            <span class="dnum">2</span>
+            <div class="dstep-b">
+              <b>USDT amount <span class="minibadge">MIN 10</span></b>
+              <div class="note-sm" id="wtwdbal" style="margin:4px 0 0">Trade balance: —</div>
+              <input id="wtwdamt" class="field" type="number" min="10" step="0.01" value="10">
+              <div class="qchips">
+                <button type="button" class="qchip" data-target="wtwdamt" data-v="10">10</button>
+                <button type="button" class="qchip" data-target="wtwdamt" data-v="25">25</button>
+                <button type="button" class="qchip" data-target="wtwdamt" data-v="50">50</button>
+                <button type="button" class="qchip" data-target="wtwdamt" data-v="max">MAX</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="wtmsg" class="note-sm"></div>
+      <button class="btn btn-primary" id="wtreview" type="button" style="width:100%">Review order →</button>
+      <div id="wtconfirm" class="hidden" style="margin-top:12px">
+        <div id="wtconfirmtxt" class="note-sm"></div>
+        <button class="btn btn-primary" id="wtconfirmbtn" type="button" style="width:100%;margin-top:8px">Confirm</button>
+        <button class="btn btn-ghost" id="wtcancelbtn" type="button" style="width:100%;margin-top:8px">Back</button>
+      </div>
+      <div id="wtresult" class="hidden" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h3>Send ALPHA</h3>
+      <div style="display:flex;gap:8px"><input id="toaddr" class="field" placeholder="Recipient address" spellcheck="false" style="flex:1"><button class="btn btn-ghost" onclick="scanQR('toaddr')" style="white-space:nowrap">📷 Scan</button></div>
+      <input id="amount" class="field" placeholder="Amount (ALPHA)" type="number" step="any" min="0">
+      <div id="sendhint" class="walletnote">Spendable amount appears after the wallet opens.</div>
+      <details style="margin:8px 0"><summary style="cursor:pointer;color:var(--dim);font-size:13px">Options ▾</summary>
+        <input id="memo" class="field" placeholder="Memo / OP_RETURN (optional)" spellcheck="false" maxlength="200">
+        <div id="coinctl"><div style="color:var(--dim);font-size:12px">loading coins…</div></div>
+        <button class="btn btn-ghost" onclick="consolidate()" style="width:100%;margin-top:8px">⛏ Consolidate UTXOs</button>
+        <button class="btn btn-ghost" onclick="cpfp()" style="width:100%;margin-top:6px">⚡ Speed up unconfirmed tx (CPFP)</button>
+        <div style="font-size:11.5px;color:var(--dim);margin-top:6px">Advanced: merge tiny UTXOs · bump stuck tx fee · pick specific coins.</div>
+      </details>
+      <button class="btn btn-primary" id="sendbtn" onclick="send()" style="width:100%">Send</button>
+      <div id="sendstatus" class="walletnote" style="margin-top:10px;font-size:13px;color:var(--dim);min-height:1.4em"></div>
+    </div>
+
+    <div class="card" id="lockedcard">
+      <h3>Locked coins</h3>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:8px">6-month locking period. Each batch unlocks at its own height. Nearby unlocks are shown together by day.</div>
+      <div id="lockedcoins"><div class="txrow" style="color:var(--dim)">No locked coins</div></div>
+    </div>
+
+    <div class="card">
+      <details class="walletfold">
+      <summary><b>Delegate stake</b> · earn ~80% of a validator's rewards</summary>
+      <div style="font-size:12px;color:var(--dim);margin:8px 0">Bond ALPHA to a validator's address. Your stake boosts their voting power; you keep withdrawal rights and earn your share. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
+      <input id="damt" class="field" placeholder="Amount to delegate (ALPHA, min 100)" type="number" step="any" min="100">
+      <input id="dval" class="field" placeholder="Validator address (alpha1…) — pick from list" spellcheck="false" list="dvallist">
+      <input id="dblocks" class="field" placeholder="Unlock after blocks (default 1000)" type="number" min="1" value="1000">
+      <button class="btn btn-primary" onclick="delegateStake()" style="width:100%">Delegate</button>
+      <button class="btn btn-ghost" onclick="withdrawStake()" style="width:100%;margin-top:8px">My stake — check / withdraw</button>
+      <button class="btn btn-ghost" onclick="claimStake()" style="width:100%;margin-top:8px">Claim staking rewards</button>
+      <div style="font-size:11px;color:var(--dim);margin-top:6px">Stake unlocks after the chosen block count (~33 h for 1000 blocks). Withdrawal pays back to this wallet automatically once matured.</div>
+      <div id="dstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
+      </details>
+    </div>
+
+    <div class="card hidden" id="tokcard">
+      <h3>My Tokens</h3>
+      <div id="mytokens"></div>
+    </div>
+
+    <div class="card">
+      <h3>Activity</h3>
+      <div id="txs" class="activityscroll"><div class="txrow" style="color:var(--dim)">loading…</div></div>
+    </div>
+
+    <button class="btn btn-ghost" id="securebtn" onclick="secureWallet()" style="width:100%;margin-bottom:8px;display:none">🔐 Secure wallet — set passphrase</button>
+    <button class="btn btn-ghost" onclick="logout()" style="width:100%">Lock wallet</button>
+  </div>
+</div></div></section></main>
+<!-- QR scanner modal -->
+<div id="qrmodal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:none;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:420px;width:100%">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <b>📷 Scan QR code</b>
+      <button class="btn btn-ghost" onclick="closeQR()" style="padding:4px 12px">✕</button>
+    </div>
+    <div id="qrreader" style="width:100%"></div>
+    <div style="font-size:12px;color:var(--dim);margin-top:8px;text-align:center">Point camera at QR — or use the library's "Scan an Image File" button to upload a QR image</div>
+  </div>
+</div>
+<script src="assets/site.js?v=16"></script>
+<script src="assets/bip39.js"></script>
+<script src="assets/wallet-core.js?v=28"></script>
+<script src="assets/evm.js?v=7"></script>
+<script src="assets/wallet-scan.js"></script>
+<script src="assets/wallettrade.js?v=6"></script>
+<script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
+<script type="module" src="assets/wallet-upgrade.js?v=16"></script>
+<script>nav('wallet');footer();
+if(!crypto||!crypto.subtle)document.getElementById('insecurewarn').classList.remove('hidden');
+fetch('/api/stats').then(r=>r.json()).then(s=>{
+  if(s.chain && s.chain!=='main')document.getElementById('faucetcard').classList.remove('hidden');
+}).catch(()=>{});
+// trade-desk balance chip — platform USDT + live ALPHA price for this wallet
+(function(){
+  let lastKey="";
+  async function paint(){
+    const el=document.getElementById('tradebal');
+    if(!el)return;
+    const w=document.getElementById('wallet');
+    if(!w||w.classList.contains('hidden')){lastKey="";return;}
+    let acct="";
+    try{acct=(typeof walletAddress==="function"&&walletAddress())||"";}catch(e){}
+    if(!acct){el.textContent="Trade desk balance: open wallet first";return;}
+    if(acct!==lastKey){el.textContent="Trade desk balance: loading…";}
+    try{
+      const[b,m]=await Promise.all([
+        fetch('/api/trade/balance?account='+encodeURIComponent(acct),{cache:'no-store'}).then(r=>r.json()),
+        fetch('/api/trade/market',{cache:'no-store'}).then(r=>r.json())]);
+      const usdt=Number(b.usdt||0),px=Number(m.price||0);
+      el.innerHTML="Trade desk balance: <b style='color:var(--finality,#34e0a1)'>"
+        +usdt.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+        +" USDT</b> · ALPHA "+(px?"$"+px.toFixed(4):"—");
+      lastKey=acct;
+    }catch(e){el.textContent="Trade desk balance: unavailable";}
+  }
+  setInterval(paint,8000);paint();
+})();
+async function claimFaucet(){
+  const a=document.getElementById('faucetaddr').value.trim(),
+        m=document.getElementById('faucetmsg'),
+        b=document.getElementById('faucetbtn');
+  if(!a){m.textContent='Enter an alpha… address first';return;}
+  b.disabled=true;m.textContent='Claiming…';
+  try{
+    const r=await fetch('/api/faucet?address='+encodeURIComponent(a));
+    const d=await r.json();
+    m.textContent = d.txid
+      ? '✅ Sent 10 ALPHA — tx '+String(d.txid).slice(0,16)+'… (next claim in 24h)'
+      : ('⚠ '+(d.error||'claim failed'));
+    m.style.color = d.txid ? 'var(--green,#4ade80)' : 'var(--red,#f87171)';
+  }catch(e){m.textContent='⚠ network error — is the node online?';}
+  b.disabled=false;
+}
+</script>
+</body></html>

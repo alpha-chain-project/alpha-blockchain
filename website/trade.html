@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trade ALPHA/USDT — Alpha Blockchain</title>
+<meta name="description" content="Swap ALPHA against USDT on BSC. Deposit and withdraw USDT. ALPHA stays in your own wallet.">
+<link rel="canonical" href="https://alphacoin.network/trade.html">
+<meta property="og:title" content="Trade ALPHA/USDT — Alpha Blockchain">
+<meta property="og:description" content="Swap ALPHA with USDT on the platform. ALPHA stays in your wallet; USDT settles on BSC.">
+<meta property="og:url" content="https://alphacoin.network/trade.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Trade ALPHA/USDT — Alpha Blockchain">
+<meta name="twitter:description" content="Swap ALPHA with USDT on the platform. ALPHA stays in your wallet; USDT settles on BSC.">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Trade ALPHA/USDT — Alpha Blockchain","url":"https://alphacoin.network/trade.html","description":"Swap ALPHA against USDT on BSC. Deposit and withdraw USDT. ALPHA stays in your own wallet.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Alpha Blockchain","url":"https://alphacoin.network/"}}</script>
+<link rel="stylesheet" href="assets/site.css?v=16">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+.trade-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.9fr);gap:16px;align-items:start}
+@media(max-width:980px){.trade-grid{grid-template-columns:1fr}}
+.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 18px}
+.statrow div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.statrow b{display:block;font-family:var(--font-mono);font-size:clamp(15px,2.4vw,18px);overflow-wrap:anywhere}
+.statrow span{font-size:11px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em}
+#chart{width:100%;height:280px;background:var(--bg-1);border:1px solid var(--line);border-radius:14px;display:block;touch-action:none}
+#chartcard:fullscreen,#chartcard.is-fs{display:flex;flex-direction:column;padding:16px}
+#chartcard:fullscreen #chart,#chartcard.is-fs #chart{flex:1;min-height:0;height:auto}
+#chartcard.is-fs{position:fixed;inset:0;z-index:4000;margin:0;border-radius:0;background:var(--bg-0,#0b0e14);overflow:auto}
+body.fs-lock{overflow:hidden}
+#fsbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink-dim);border-radius:8px;padding:2px 9px;cursor:pointer;font-size:13px;margin-left:8px;vertical-align:middle}
+.chartbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chartctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctf{display:flex;gap:4px;background:var(--bg-1);border:1px solid var(--line);border-radius:10px;padding:3px}
+.ctf button{border:none;background:transparent;color:var(--ink-dim);border-radius:7px;padding:4px 10px;font-size:12px;font-family:var(--font-mono);cursor:pointer}
+.ctf button.on{background:var(--accent-grad);color:#0a0d14;font-weight:700}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--finality,#34e0a1);margin-right:6px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.dep-hero{background:linear-gradient(135deg,rgba(94,230,255,.08),rgba(124,108,255,.08));border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.dep-net{display:inline-block;font-family:var(--font-mono);font-size:10px;font-weight:800;letter-spacing:.8px;color:#0a0d14;background:var(--accent-grad);padding:3px 9px;border-radius:999px;margin-bottom:8px}
+.dep-hero b{display:block;font-size:15px}
+.dep-hero p{margin:6px 0 0;font-size:12.5px;color:var(--ink-dim);line-height:1.55}
+.depaddr{display:flex;gap:8px;align-items:center;background:var(--bg-1);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;margin-top:6px}
+.depaddr input{flex:1;min-width:0;border:none;background:transparent;padding:8px 0;font-size:12px}
+.depaddr .btn{flex-shrink:0}
+.warnbox{background:rgba(255,180,84,.08);border:1px solid rgba(255,180,84,.35);color:var(--warn,#ffb454);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;margin-top:8px}
+.minibadge{display:inline-block;font-family:var(--font-mono);font-size:9.5px;font-weight:800;letter-spacing:.5px;color:var(--warn,#ffb454);border:1px solid rgba(255,180,84,.4);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+.dstep-b>b{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.fieldrow{display:flex;gap:8px;align-items:center}
+.fieldrow .field{flex:1;min-width:0;margin:8px 0}
+.fieldrow .btn{flex-shrink:0}
+.qchips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.qchip{border:1px solid var(--line);background:var(--bg-1);color:var(--ink-dim);border-radius:999px;padding:4px 13px;font-size:11.5px;font-family:var(--font-mono);cursor:pointer;transition:.15s}
+.qchip:hover{border-color:var(--accent-2);color:var(--accent-1)}
+.book td.bid{color:var(--finality)}.book td.ask{color:var(--danger)}
+.fee-low{color:var(--finality)}.fee-high{color:var(--warn)}
+.chartnav{display:flex;align-items:center;gap:8px;margin-top:8px}
+.cnavbtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+.cnavbtn:hover{border-color:var(--accent,#5ee6ff);color:var(--accent,#5ee6ff)}
+.cnavbtn:disabled{opacity:.35;cursor:default}
+.cnavlive{width:auto;border-radius:999px;padding:0 12px;font-size:10px;font-weight:800;letter-spacing:.5px;font-family:var(--font-mono)}
+.chartnav .note-sm{flex:1;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsteps{display:flex;flex-direction:column;gap:10px}
+.dstep{display:flex;gap:10px;align-items:flex-start;background:var(--bg-1);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.dnum{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:var(--accent-grad);color:#0a0d14;font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.dstep-b{flex:1;min-width:0}
+.dstep-b>b{font-size:13px;color:var(--ink)}
+.okbox{color:var(--finality)}.errbox{color:var(--danger)}
+.note-sm{font-size:12px;color:var(--ink-dim);margin:8px 0;overflow-wrap:anywhere}
+@media(max-width:640px){
+  .statrow{grid-template-columns:repeat(2,1fr);gap:8px}
+  #chart{height:240px}
+  .trade-grid{gap:12px}
+  .tabs button{flex:1 1 auto;padding:9px 10px}
+  .card{padding:14px}
+  .chartbar{gap:6px}
+  .chartbar h3{font-size:15px;white-space:nowrap}
+  .chartctl{width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none;padding-bottom:2px}
+  .chartctl::-webkit-scrollbar{display:none}
+  .ctf{flex-shrink:0}
+  .ctf button{padding:5px 9px;font-size:11px}
+  #fsbtn{flex-shrink:0}
+  .depaddr{flex-direction:column;align-items:stretch;padding:10px}
+  .depaddr .btn{width:100%}
+  .fieldrow{flex-wrap:wrap}
+  .fieldrow .field{flex:1 1 140px}
+}
+</style>
+</head>
+<body>
+<nav></nav>
+<main><section><div class="wrap">
+<h1>ALPHA / USDT</h1>
+<p class="sub">Swap ALPHA with USDT on the platform. ALPHA stays in your wallet. USDT deposits and withdrawals settle on BSC. Price moves with platform liquidity — buys lift it, sells ease it.</p>
+<p class="note-sm" style="margin:0 0 10px">Your <b>BSC wallet USDT</b> (shown above) can fund a buy directly — the platform covers the BSC gas, no BNB needed. Smaller amounts or exchange deposits use <a href="wallet.html#wallet" style="color:var(--accent,#5ee6ff)">Wallet → Deposit USDT</a> (unique amount to the treasury address).</p>
+<div class="statrow">
+  <div><span>Last price</span><b id="px">$0.10</b></div>
+  <div><span>USDT in BSC wallet</span><b id="bscusdt">—</b></div>
+  <div><span>USDT trade balance</span><b id="usdtbal">—</b></div>
+  <div><span>ALPHA wallet balance</span><b id="alphabal">—</b></div>
+</div>
+<div class="trade-grid">
+  <div>
+    <div class="card" id="chartcard">
+      <div class="chartbar">
+        <h3 style="margin:0"><span class="live-dot"></span>Live chart</h3>
+        <div class="chartctl">
+          <div class="ctf" id="tfbtns">
+            <button type="button" data-tf="1m">1m</button>
+            <button type="button" data-tf="5m">5m</button>
+            <button type="button" data-tf="15m">15m</button>
+            <button type="button" data-tf="30m">30m</button>
+            <button type="button" data-tf="1h" class="on">1H</button>
+          </div>
+          <div class="ctf" id="typebtns">
+            <button type="button" data-ct="candles" class="on">Candles</button>
+            <button type="button" data-ct="line">Line</button>
+            <button type="button" data-ct="area">Area</button>
+          </div>
+          <button id="fsbtn" class="mini" title="Fullscreen">⛶</button>
+        </div>
+      </div>
+      <p class="note-sm">Live candles — updates every second. <span id="chartupd"></span> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset</p>
+      <canvas id="chart" width="720" height="280"></canvas>
+      <div class="chartnav">
+        <button type="button" id="navolder" class="cnavbtn" title="Older candles">‹</button>
+        <button type="button" id="navnewer" class="cnavbtn" title="Newer candles">›</button>
+        <button type="button" id="navlive" class="cnavbtn cnavlive" title="Back to live">LIVE</button>
+        <span class="note-sm" id="navhint" style="margin:0"></span>
+        <button type="button" id="zoomin" class="cnavbtn" title="Zoom in">+</button>
+        <button type="button" id="zoomout" class="cnavbtn" title="Zoom out">−</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Recent activity</h3>
+      <p class="note-sm">Latest buys, sells, deposits and withdrawals on the desk.</p>
+      <div class="tablecard"><table class="book" id="activity"><tr><th>Time</th><th>Type</th><th>Address</th><th>Amount</th><th>Status</th></tr></table></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="wrow" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <label class="note-sm" style="margin:0">ALPHA address</label>
+      <span id="wstate"></span>
+    </div>
+    <div id="wallethint" class="note-sm hidden"></div>
+    <input id="alpha" class="field" placeholder="alpha1…" spellcheck="false">
+    <div id="pane-swap">
+      <div class="sidebtns" id="sidebtns">
+        <button class="buy on" data-side="buy" type="button">▲ Buy ALPHA</button>
+        <button class="sell" data-side="sell" type="button">▼ Sell ALPHA</button>
+      </div>
+      <div class="otyp" id="otypbtns">
+        <button type="button" data-ot="market" class="on">⚡ Market</button>
+        <button type="button" data-ot="limit">◎ Limit</button>
+      </div>
+      <div id="limitrow" class="hidden">
+        <label class="note-sm" id="limitlbl" style="margin-top:0">Limit price (USD per ALPHA)</label>
+        <input id="limitpx" class="field" type="number" min="0" step="0.000001" placeholder="0.10">
+        <div class="note-sm" id="limithint">Buy limit fills when price drops to your limit · Sell limit fills when price rises to it.</div>
+      </div>
+      <div id="sidehint" class="note-sm" style="margin-top:0">Spend USDT from your trade balance — ALPHA is sent to your wallet address.</div>
+      <label class="note-sm" id="swaplbl">You pay (USDT)</label>
+      <input id="swapamt" class="field" type="number" min="1" step="0.01" value="1">
+      <div class="qchips" id="swapchips">
+        <button type="button" class="qchip" data-target="swapamt" data-v="1">1</button>
+        <button type="button" class="qchip" data-target="swapamt" data-v="10">10</button>
+        <button type="button" class="qchip" data-target="swapamt" data-v="25">25</button>
+        <button type="button" class="qchip" data-target="swapamt" data-v="50">50</button>
+        <button type="button" class="qchip" data-target="swapamt" data-v="maxusdt">MAX</button>
+      </div>
+      <div class="note-sm" id="swapavail"></div>
+      <div class="note-sm" id="swapquote">You receive —</div>
+      <div class="note-sm" id="feenote"></div>
+      <div class="note-sm" id="swapwarn"></div>
+      <div class="note-sm">USDT deposits &amp; withdrawals are handled in your <a href="wallet.html" style="color:var(--accent,#5ee6ff)">Wallet →</a></div>
+    </div>
+    <div id="msg" class="note-sm"></div>
+    <button class="btn btn-primary" id="previewbtn" type="button" style="width:100%">Review order →</button>
+    <div id="confirm" class="hidden" style="margin-top:12px">
+      <div id="confirmtxt" class="note-sm"></div>
+      <button class="btn btn-primary" id="confirmbtn" type="button" style="width:100%;margin-top:8px">Confirm</button>
+      <button class="btn btn-ghost" id="cancelbtn" type="button" style="width:100%;margin-top:8px">Back</button>
+    </div>
+    <div id="result" class="hidden" style="margin-top:12px"></div>
+  </div>
+</div>
+</div></section></main>
+<script src="assets/site.js?v=16"></script>
+<script src="assets/trade.js?v=18"></script>
+<script>nav('trade');footer();</script>
+</body></html>

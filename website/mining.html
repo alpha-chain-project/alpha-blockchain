@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mining Guide — Alpha Blockchain</title>
+<meta name="description" content="Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.">
+<link rel="canonical" href="https://alphacoin.network/mining.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mining Guide — Alpha Blockchain">
+<meta property="og:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands.">
+<meta name="twitter:title" content="Mining Guide — Alpha Blockchain">
+<meta name="twitter:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands."><meta name="robots" content="index, follow">
+<link rel="stylesheet" href="assets/site.css?v=12">
+<meta property="og:url" content="https://alphacoin.network/mining.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Mining Guide — Alpha Blockchain", "url": "https://alphacoin.network/mining.html", "description": "Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h1 id="browser-miner">Browser mining</h1>
+<p class="sub">No install. Paste your <code>alpha1…</code> address, tap Start, and leave this tab open. Phone and computer browsers hash real PoW-v2 (SHA3-256 of SHA-256d) and send pool shares to that address. Switching apps pauses mining.</p>
+<div class="card">
+  <div class="miner-desk">
+    <div class="miner-row">
+      <input id="mine-address" type="text" inputmode="text" placeholder="alpha1… payout address" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <label style="font-size:14px;color:var(--ink-dim)">Threads
+        <select id="mine-threads">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="4">4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+          <option value="all">All cores</option>
+        </select>
+      </label>
+      <label style="font-size:14px;color:var(--ink-dim)"><input type="checkbox" id="mine-pool" checked> pool shares</label>
+      <button id="mine-start" class="btn btn-primary" type="button">Start mining</button>
+      <button id="mine-stop" class="btn btn-ghost" type="button">Stop</button>
+    </div>
+    <div class="miner-meters" aria-live="polite">
+      <div><b id="m-rate">—</b><span>hashrate</span></div>
+      <div><b id="m-hashes">0</b><span>hashes</span></div>
+      <div><b id="m-shares">0</b><span>shares ok</span></div>
+      <div><b id="m-blocks">0</b><span>blocks</span></div>
+      <div><b id="m-pending">0</b><span>pool pending</span></div>
+    </div>
+    <div id="mine-stats" class="mono" style="margin-top:8px;font-size:12px;color:var(--ink-faint)"></div>
+    <div id="mine-status" style="margin-top:12px;font-size:15px;color:var(--accent-1)">Idle. Paste an address and tap Start.</div>
+  </div>
+</div>
+<p class="sub" style="margin-top:14px">On a phone browser, 1 thread is enough. Pool shares stay on so a small hashrate still counts. Android can also install the app below. A full desktop miner is further down this page.</p>
+
+<h2 id="android-app" style="margin-top:28px">Android app</h2>
+<p class="sub">The app holds a wallet and mines in the background for 24 hours after one tap. When those 24 hours end, open the app and tap again. iPhone stays on <a href="#browser-miner">browser mining</a> — this file is Android only. The screen can turn off while the Alpha notification is showing. Swiping the app away stops it.</p>
+<div class="steps">
+  <div class="step"><b>1</b><span>On the Android phone, open <a href="downloads.html">Downloads</a> in Chrome and tap <b>Alpha for Android</b>.</span></div>
+  <div class="step"><b>2</b><span>If Android asks, allow installs from the browser, then open the downloaded file.</span></div>
+  <div class="step"><b>3</b><span>In the app, open <b>Wallet</b>. Create a wallet, or paste the same 12 words as the website wallet. Write the words on paper. Mining pays that alpha1 address.</span></div>
+  <div class="step"><b>4</b><span>Open <b>Mining</b>. <b>Pool mining</b> is selected by default, and <b>Solo</b> stays available. Set threads, then tap <b>Start 24-hour mining</b>. A phone alone can take many days to find one coin; pool shares are how that work is paid.</span></div>
+  <div class="step"><b>5</b><span>Shares are tickets. Coins show as pool pending after the pool finds a block, then in the wallet balance. After 24 hours, tap once more.</span></div>
+</div>
+<p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android-v1.4.12.apk">Download Alpha for Android</a></p>
+<h2 style="margin-top:28px">Mining guide</h2>
+<p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
+can never claim more than the protocol allows. The desktop miner hashes on the CPU processes you choose and on the GPU when the graphics card produces the same digest as the node.</p>
+
+<div class="card" style="margin:18px 0;border-color:rgba(94,230,255,.35)">
+<h3 style="margin-top:0">What do you want to do?</h3>
+<div class="grid g3" style="gap:12px">
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:var(--accent-1)">⛏ Browser mining</b>
+    <p style="font-size:13px;margin:6px 0 8px">No install. Paste an address in the miner at the top of this page.</p>
+    <a class="btn btn-primary btn-sm" href="#browser-miner">Open miner ↑</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:var(--accent-1)">📱 Android app</b>
+    <p style="font-size:13px;margin:6px 0 8px">Install the APK. One tap mines for 24 hours with the screen off.</p>
+    <a class="btn btn-ghost btn-sm" href="#android-app">App guide →</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:var(--accent-2)">🖥 I want to run a node</b>
+    <p style="font-size:13px;margin:6px 0 8px">Help secure &amp; verify the network. No mining required — just stay online.</p>
+    <a class="btn btn-ghost btn-sm" href="downloads.html">Downloads →</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:12px;padding:14px">
+    <b style="color:#34e0a1">✓ I want to validate</b>
+    <p style="font-size:13px;margin:6px 0 8px">Stake ≥100 ALPHA, bond it, sign checkpoints — earn staking rewards.</p>
+    <a class="btn btn-ghost btn-sm" href="validators.html">Validator guide →</a>
+  </div>
+</div></div>
+
+<h3 style="margin-top:26px">Step 0 — Get the software</h3>
+<p>Everything is in the public repo — no binaries to trust, you run the audited Python source:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">git clone https://github.com/alpha-chain-project/alpha-blockchain.git
+cd alpha-blockchain
+pip install -r requirements.txt
+# Python 3.10+ · cryptography · pqcrypto · dilithium-py</pre>
+<p style="font-size:14px">Or download single files:
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alphad.py">alphad.py</a> (node) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a> (solo) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/pool_miner.py">pool_miner.py</a> (getwork pool) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/stratum_miner.py">stratum_miner.py</a> (stratum) ·
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/alpha_cli.py">alpha_cli.py</a> (RPC wallet commands)</p>
+
+<h3 style="margin-top:26px" id="run-a-node">Step 1 — Run a node</h3>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (local, trivial difficulty — for learning/testing)
+python alphad.py --chain regtest --datadir data-regtest --rpcport 18499 --port 18444 --stratum --strataport 18435
+
+# testnet (public network — connect to the VPS node or seeds)
+python alphad.py --chain test --datadir data-testnet
+
+# mainnet (public network — live)
+python alphad.py --chain main --datadir data-mainnet</pre>
+<table style="margin-top:12px">
+<tr><th>Network</th><th>P2P port</th><th>RPC port</th><th>Stratum port</th><th>Status</th></tr>
+<tr><td>regtest (yours)</td><td class="mono-s">18444</td><td class="mono-s">18443 (yours: 18499)</td><td class="mono-s">8335 (yours: 18435)</td><td><span class="pill ok">local</span></td></tr>
+<tr><td>testnet (VPS)</td><td class="mono-s">68.178.163.58:18333</td><td class="mono-s">127.0.0.1:18332</td><td class="mono-s">68.178.163.58:18335</td><td><span class="pill warn">paused</span></td></tr>
+<tr><td>mainnet (VPS)</td><td class="mono-s">68.178.163.58:8333</td><td class="mono-s">127.0.0.1:8332</td><td class="mono-s">68.178.163.58:8335</td><td><span class="pill ok">live</span></td></tr>
+</table>
+<p style="font-size:13.5px;color:var(--ink-dim)">RPC is localhost-only with cookie auth — miners on your own machine
+just need the <code>datadir/.cookie</code> file. For remote stratum mining, only the stratum
+TCP port is exposed.</p>
+
+<h3 style="margin-top:26px">Step 2 — Get a payout address</h3>
+<p>Open <a href="wallet.html">the wallet</a> on this site and create a wallet — or run
+<code>python alpha_cli.py getnewaddress</code> on your node. Mainnet addresses start with
+<code>alpha1…</code>. The website wallet pays mining to the quantum address. Testnet uses
+<code>alphat1…</code>. Regtest uses <code>alphart1…</code>.</p>
+
+<h3 style="margin-top:26px">How a mined block flows</h3>
+<svg viewBox="0 0 720 150" style="width:100%;max-width:720px;display:block;margin:14px auto" role="img" aria-label="Mining flow: miner requests work, grinds PoW-v2, submits, node verifies and pays reward">
+  <defs>
+    <marker id="marr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5a6478"/>
+    </marker>
+  </defs>
+  <g font-family="Space Grotesk,sans-serif">
+    <rect x="15" y="45" width="130" height="56" rx="10" fill="#131a26" stroke="#5ee6ff" stroke-opacity=".5"/>
+    <text x="80" y="68" fill="#e8edf7" font-size="12" text-anchor="middle" font-weight="700">Miner</text>
+    <text x="80" y="85" fill="#8b96ab" font-size="9.5" text-anchor="middle">PoW-v2 grind</text>
+
+    <rect x="185" y="45" width="130" height="56" rx="10" fill="#131a26" stroke="#7c6cff" stroke-opacity=".55"/>
+    <text x="250" y="68" fill="#e8edf7" font-size="12" text-anchor="middle" font-weight="700">Node / stratum</text>
+    <text x="250" y="85" fill="#8b96ab" font-size="9.5" text-anchor="middle">job + share target</text>
+
+    <rect x="355" y="45" width="130" height="56" rx="10" fill="#131a26" stroke="#ffb454" stroke-opacity=".55"/>
+    <text x="420" y="68" fill="#e8edf7" font-size="12" text-anchor="middle" font-weight="700">Consensus check</text>
+    <text x="420" y="85" fill="#8b96ab" font-size="9.5" text-anchor="middle">PoW + coinbase cap</text>
+
+    <rect x="525" y="45" width="180" height="56" rx="10" fill="#131a26" stroke="#34e0a1" stroke-opacity=".6"/>
+    <text x="615" y="68" fill="#34e0a1" font-size="12" text-anchor="middle" font-weight="700">Block accepted</text>
+    <text x="615" y="85" fill="#8b96ab" font-size="9.5" text-anchor="middle">subsidy + fees → payout</text>
+  </g>
+  <g stroke="#5a6478" stroke-width="1.6" fill="none">
+    <line x1="145" y1="73" x2="183" y2="73" marker-end="url(#marr)"/>
+    <line x1="315" y1="73" x2="353" y2="73" marker-end="url(#marr)"/>
+    <line x1="485" y1="73" x2="523" y2="73" marker-end="url(#marr)"/>
+  </g>
+  <g fill="#5a6478" font-size="9.5" font-family="JetBrains Mono,monospace" text-anchor="middle">
+    <text x="164" y="62">getwork / job</text>
+    <text x="334" y="62">share / block</text>
+    <text x="504" y="62">verify</text>
+  </g>
+  <!-- reject path -->
+  <path d="M420,101 L420,128 L250,128 L250,103" fill="none" stroke="#ff5d6c" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#marr)"/>
+  <text x="335" y="122" fill="#ff5d6c" font-size="10" text-anchor="middle" font-family="JetBrains Mono,monospace">reject: bad PoW / over-claim / stale</text>
+</svg>
+
+<div class="card" style="margin:18px 0;border-color:rgba(52,224,161,.4)">
+<h3 style="margin-top:0">⚡ Easiest way — Miner bundle (no commands)</h3>
+<p style="font-size:14px;margin:6px 0">Download <b>one zip</b> — it contains the node,
+the miner and a launcher:
+<strong>extract → double-click <code>START-MINING.bat</code> (Windows) or
+<code>START-MINING.sh</code> (Linux) → paste your <code>alpha1…</code> address → type how many CPU threads → mining starts.</strong>
+Enter uses every processor. This launcher is solo: the block reward pays that address. Pool mining is the checkbox at the top of this page, and the Pool mining button in the Android app.</p>
+<p style="margin:8px 0"><a class="btn btn-primary btn-sm" href="/downloads/alpha-miner-windows.zip">⬇ Windows bundle</a>
+<a class="btn btn-ghost btn-sm" href="/downloads/alpha-miner-linux.tar.gz">Linux bundle</a>
+<a class="btn btn-ghost btn-sm" href="downloads.html">all downloads →</a></p>
+<p style="font-size:12.5px;color:var(--ink-faint);margin:0">Prefer full control?
+The command-line methods below do the exact same thing — pick whichever you like.</p>
+</div>
+
+<h3 style="margin-top:26px" id="method-a">Method A — Solo mining (recommended to start)</h3>
+<p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a>
+grinds nonces through your node's RPC and pays <b>100% of subsidy + fees</b> to your address:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (your local node on :18499)
+python mine_alpha.py --rpcport 18499 --datadir data-regtest --address alphart1…
+
+# testnet (local node, default rpc :18332):
+python mine_alpha.py --rpcport 18332 --datadir data-testnet --address alphat1…
+
+# mainnet (live — local node, default rpc :8332):
+python mine_alpha.py --address alpha1…</pre>
+<p><b>CPU and GPU:</b> <code>--threads N</code> starts N CPU processes (default <code>0</code> = every logical processor). The miner also uses the GPU unless you pass <code>--no-gpu</code>. The printed hashrate is the number of hashes actually performed in the last few seconds. A nonce is submitted only after the CPU digest meets the target.</p>
+
+<h3 style="margin-top:26px">Method B — Pool mining (getwork / submitwork)</h3>
+<p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/pool_miner.py">pool_miner.py</a>
+speaks the node's <code>getwork</code>/<code>submitwork</code> JSON-RPC. The node validates every
+share independently and credits your address pro-rata when a block pays out:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px">python pool_miner.py --rpcport 18499 --datadir data-regtest --address alphart1… --threads 4</pre>
+<p><b>CPU control:</b> <code>--threads N</code> (default every core),
+<code>--batch N</code> nonces per submit. Note: on regtest every share-nonce is also a block
+solution, so shares mostly resolve as instant blocks — real share accounting shows on
+higher-difficulty networks.</p>
+
+<h3 style="margin-top:26px">Method C — Stratum mining (external miners)</h3>
+<p>Start the stratum server on your node with <code>--stratum</code>, then either use our client
+<a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/stratum_miner.py">stratum_miner.py</a>
+or any standard stratum-compatible miner pointed at the port:</p>
+<pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># 1) on the node host:
+python alphad.py --chain regtest --stratum --strataport 18435 ...
+
+# 2) our client — SOLO mode on YOUR regtest node (block wins pay you 100%):
+python stratum_miner.py --host 127.0.0.1 --port 18435 --address alphart1… --threads 8
+
+#    POOL mode on public testnet stratum (paused — shares earn pro-rata):
+python stratum_miner.py --host 68.178.163.58 --port 18335 --address alphat1… --pool --threads 8
+
+#    SOLO mode on public testnet stratum (when testnet returns):
+python stratum_miner.py --host 68.178.163.58 --port 18335 --address alphat1… --threads 8</pre>
+<p><b>Pool mode:</b> authorize as <code>&lt;address&gt;@pool</code> — the server pushes
+<code>mining.set_difficulty</code> as vardiff retunes your share target (~1 share / 5s per session,
+adjusted every 30s). The public testnet stratum requires the shared secret from
+<code>stratum.secret</code> in the node datadir (or <code>ALPHA_STRATUM_SECRET</code> env var).</p>
+<p><b>Public mainnet stratum:</b> <code>68.178.163.58:8335</code> — same protocol, access is
+credential-gated (request the stratum secret from the team/community channels). For
+permissionless solo mining today, run your own node and use Method A — that needs no
+credentials at all.</p>
+<p><b>Public testnet stratum (paused):</b> <code>68.178.163.58:18335</code> — testnet is
+currently offline while mainnet is the focus; it will return for testing.</p>
+
+<h3 style="margin-top:26px" id="method-d">Method D — Browser mining</h3>
+<div class="card">
+  <p class="sub" style="margin-top:0">The miner is at the <a href="#browser-miner">top of this page</a> — heading <b>Browser mining</b>. Same form works in a phone browser and on a computer. One thread on a phone; 2–4 on a laptop. Leave the tab in front. Pool shares are on so small hashrate still counts.</p>
+  <div class="steps">
+    <div class="step"><b>1</b><span>Paste the ALPHA address that should receive shares.</span></div>
+    <div class="step"><b>2</b><span>Phone: 1 thread. Laptop: 2 or 4. All cores will heat the device.</span></div>
+    <div class="step"><b>3</b><span>Start. Keep the tab open. Stop when you are done.</span></div>
+  </div>
+  <p style="margin:8px 0 0"><a class="btn btn-primary btn-sm" href="#browser-miner">Browser mining ↑</a></p>
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h3>Block reward rules</h3>
+    <ul>
+      <li>Coinbase may pay <b>at most</b> subsidy + collected fees — verified by every node</li>
+      <li>Excessive coinbase rewards → block rejected</li>
+      <li>Subsidy follows the emission schedule; fees are separate</li>
+      <li>Coinbase outputs mature after <b>100 blocks</b></li>
+    </ul></div>
+  <div class="card"><h3>Mining security guarantees</h3>
+    <ul>
+      <li>Modified clients cannot inflate rewards — consensus re-checks everything</li>
+      <li>Duplicate/fake shares are rejected at the pool layer</li>
+      <li>Nonce grinding cannot exceed the 100-byte coinbase scriptSig limit</li>
+      <li>Timestamp/difficulty manipulation is consensus-checked</li>
+      <li>Share submissions are rate-limited; getwork is rate-limited per address</li>
+    </ul></div>
+</div>
+<div class="note"><b>Choosing threads:</b> the browser miner defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). The desktop miner defaults to every logical processor and also hashes on the GPU when OpenCL is available.
+More CPU processes use more of the machine. On a full desktop, 8 processes can keep the processors near full load.
+The hashrate shown by the desktop miner is counted from hashes it actually performed.
+SHA-256d (v1 blocks) / SHA3-256(SHA256d) (v2 blocks), same class as early
+Bitcoin CPU mining with an added quantum margin.</div>
+<div class="note"><b>Mainnet is live</b> — PoW-v2 mining from genesis; PoS finality and
+post-quantum signatures are consensus rules on mainnet. The external
+audit program continues post-launch. Testnet coins have no value.</div>
+</div></section>
+</main>
+<script src="assets/site.js?v=16"></script><script src="js/miner.js?v=3"></script><script>
+nav('mine');footer();
+AlphaMiner.bind();
+document.getElementById('mine-start').onclick = function () {
+  AlphaMiner.start(document.getElementById('mine-pool').checked);
+};
+document.getElementById('mine-stop').onclick = function () { AlphaMiner.stop(); };
+</script>
+</body></html>

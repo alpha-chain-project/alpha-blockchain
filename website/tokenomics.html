@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tokenomics — Alpha Blockchain</title>
+<meta name="description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.">
+<link rel="canonical" href="https://alphacoin.network/tokenomics.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tokenomics — Alpha Blockchain">
+<meta property="og:description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.">
+<meta name="twitter:title" content="Tokenomics — Alpha Blockchain">
+<meta name="twitter:description" content="ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule."><meta name="robots" content="index, follow">
+<link rel="stylesheet" href="assets/site.css?v=12">
+<meta property="og:url" content="https://alphacoin.network/tokenomics.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Tokenomics — Alpha Blockchain", "url": "https://alphacoin.network/tokenomics.html", "description": "ALPHA tokenomics: exactly 21,000,000 ALPHA max supply, 10 ALPHA initial subsidy, halvings every 1,051,200 blocks, verified emission schedule.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#07090f">
+<meta property="og:site_name" content="Alpha Blockchain">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://alphacoin.network/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alpha Blockchain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap">
+<h1>Tokenomics &amp; supply</h1>
+<p class="sub">The emission schedule is enforced in consensus and verified
+integer-exact in alphasats — <b>exactly 21,000,000 ALPHA, zero dust</b>.</p>
+<div class="grid g4" style="margin-bottom:28px">
+  <div class="stat"><b>21,000,000</b><span>max ALPHA</span></div>
+  <div class="stat"><b>10 ALPHA</b><span>initial subsidy</span></div>
+  <div class="stat"><b>120s</b><span>block time</span></div>
+  <div class="stat"><b>1,051,200</b><span>halving interval</span></div>
+</div>
+<div class="steps">
+  <div class="step"><b>Today</b><span>Blocks before height 210240 paid the miner 100%. From 210240 the coinbase pays 95% of subsidy and 80% of fees to the miner, and the rest to the validator pool.</span></div>
+  <div class="step"><b>Halving</b><span>Subsidy starts at 10 ALPHA and halves every 1,051,200 blocks, about four years at a 120 second target.</span></div>
+  <div class="step"><b>Cap</b><span>The last era is shorter so the total is exactly 21,000,000. After that, fees only.</span></div>
+</div>
+
+<!-- Cumulative emission chart -->
+<div class="card" style="margin-bottom:24px">
+<svg viewBox="0 0 720 340" style="width:100%;display:block" role="img" aria-label="Cumulative ALPHA issuance curve approaching the 21 million cap">
+  <!-- gridlines -->
+  <g stroke="#22304a" stroke-width="1">
+    <line x1="60" y1="40" x2="700" y2="40"/><line x1="60" y1="120" x2="700" y2="120"/>
+    <line x1="60" y1="200" x2="700" y2="200"/><line x1="60" y1="280" x2="700" y2="280"/>
+  </g>
+  <!-- axes -->
+  <line x1="60" y1="300" x2="700" y2="300" stroke="#5a6478" stroke-width="1.5"/>
+  <line x1="60" y1="20" x2="60" y2="300" stroke="#5a6478" stroke-width="1.5"/>
+  <!-- 21M cap line -->
+  <line x1="60" y1="20" x2="700" y2="20" stroke="#34e0a1" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="695" y="14" fill="#34e0a1" font-size="11" text-anchor="end" font-family="JetBrains Mono,monospace">21,000,000 cap</text>
+  <!-- cumulative issuance curve -->
+  <polyline points="60,300 125,160 190,90 255,55 320,37 386,29 451,24 516,22 581,21 646,20.5 700,20"
+    fill="none" stroke="url(#emitGrad)" stroke-width="2.5" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="emitGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5ee6ff"/><stop offset="1" stop-color="#7c6cff"/>
+    </linearGradient>
+  </defs>
+  <!-- era boundary ticks -->
+  <g stroke="#5a6478" stroke-width="1">
+    <line x1="125" y1="292" x2="125" y2="300"/><line x1="190" y1="292" x2="190" y2="300"/>
+    <line x1="255" y1="292" x2="255" y2="300"/><line x1="320" y1="292" x2="320" y2="300"/>
+    <line x1="386" y1="292" x2="386" y2="300"/><line x1="451" y1="292" x2="451" y2="300"/>
+    <line x1="516" y1="292" x2="516" y2="300"/><line x1="581" y1="292" x2="581" y2="300"/>
+    <line x1="646" y1="292" x2="646" y2="300"/>
+  </g>
+  <g fill="#5a6478" font-size="9" font-family="JetBrains Mono,monospace" text-anchor="middle">
+    <text x="92" y="314">E0</text><text x="157" y="314">E1</text><text x="222" y="314">E2</text>
+    <text x="287" y="314">E3</text><text x="353" y="314">E4</text><text x="418" y="314">E5</text>
+    <text x="483" y="314">E6</text><text x="548" y="314">E7</text><text x="613" y="314">E8</text>
+    <text x="673" y="314">E9</text>
+  </g>
+  <!-- y labels -->
+  <g fill="#8b96ab" font-size="10" font-family="JetBrains Mono,monospace" text-anchor="end">
+    <text x="54" y="304">0</text><text x="54" y="204">7M</text>
+    <text x="54" y="124">14M</text><text x="54" y="44">21M</text>
+  </g>
+  <!-- end annotation -->
+  <circle cx="700" cy="20" r="4" fill="#34e0a1"/>
+  <text x="700" y="212" fill="#e8edf7" font-size="11" text-anchor="end" font-family="Space Grotesk,sans-serif" font-weight="600">issuance ends at height 10,334,400</text>
+  <text x="700" y="228" fill="#8b96ab" font-size="10.5" text-anchor="end">~39.3 years · fees only afterwards</text>
+</svg>
+<p class="sub" style="text-align:center;margin-top:-8px">Cumulative issuance — each era halves the per-block subsidy;
+the final era is truncated so the total lands on exactly 21,000,000 ALPHA.</p>
+</div>
+
+<div class="card tablecard"><table>
+<tr><th>Era</th><th>Start height</th><th>Blocks</th><th>Subsidy</th><th>Era issued (ALPHA)</th><th>Cumulative</th></tr>
+<tr><td>0</td><td class="num">0</td><td class="num">1,051,200</td><td class="num">10.00000000</td><td class="num">10,512,000.00</td><td class="num">10,512,000.00</td></tr>
+<tr><td>1</td><td class="num">1,051,200</td><td class="num">1,051,200</td><td class="num">5.00000000</td><td class="num">5,256,000.00</td><td class="num">15,768,000.00</td></tr>
+<tr><td>2</td><td class="num">2,102,400</td><td class="num">1,051,200</td><td class="num">2.50000000</td><td class="num">2,628,000.00</td><td class="num">18,396,000.00</td></tr>
+<tr><td>3</td><td class="num">3,153,600</td><td class="num">1,051,200</td><td class="num">1.25000000</td><td class="num">1,314,000.00</td><td class="num">19,710,000.00</td></tr>
+<tr><td>4</td><td class="num">4,204,800</td><td class="num">1,051,200</td><td class="num">0.62500000</td><td class="num">657,000.00</td><td class="num">20,367,000.00</td></tr>
+<tr><td>5</td><td class="num">5,256,000</td><td class="num">1,051,200</td><td class="num">0.31250000</td><td class="num">328,500.00</td><td class="num">20,695,500.00</td></tr>
+<tr><td>6</td><td class="num">6,307,200</td><td class="num">1,051,200</td><td class="num">0.15625000</td><td class="num">164,250.00</td><td class="num">20,859,750.00</td></tr>
+<tr><td>7</td><td class="num">7,358,400</td><td class="num">1,051,200</td><td class="num">0.07812500</td><td class="num">82,125.00</td><td class="num">20,941,875.00</td></tr>
+<tr><td>8</td><td class="num">8,409,600</td><td class="num">1,051,200</td><td class="num">0.03906250</td><td class="num">41,062.50</td><td class="num">20,982,937.50</td></tr>
+<tr><td>9</td><td class="num">9,460,800</td><td class="num"><b>873,600</b></td><td class="num">0.01953125</td><td class="num">17,062.50</td><td class="num">21,000,000.00</td></tr>
+<tr class="total"><td colspan="4">Issuance complete at height 10,334,400 (~39.3 years) — fees only after</td><td class="num">—</td><td class="num">21,000,000.00</td></tr>
+</table></div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h3>Reward allocation</h3>
+    <ul>
+      <li><b>Subsidy:</b> 95% miner / 5% validator reward pool</li>
+      <li><b>Fees:</b> 80% miner / 20% validator reward pool</li>
+      <li>PoS finality is live on mainnet. The pool script is set. Blocks before height 210240 pay the miner 100%. From 210240 the coinbase pays 95/5 and 80/20.</li>
+      <li>Validator rewards come from the same 21M supply — never new issuance; delegators earn 80% of their validator's rewards</li>
+    </ul></div>
+  <div class="card"><h3>Why the cap needed truncation</h3>
+    <p>The naive geometric series (10 ALPHA × 2 × 1,051,200 blocks) sums to
+    <b>21,024,000 ALPHA — 24,000 over the cap</b>. The final era is therefore
+    truncated to 873,600 blocks so cumulative issuance equals exactly
+    21,000,000 ALPHA with zero dust — enforced by consensus, not by policy.</p></div>
+</div>
+<div class="note green"><b>Verifiable:</b> <code>tools/emission_sim.py</code> reproduces this
+schedule in integer alphasats; <code>tests/test_consensus.py::test_mainnet_total_issuance_exactly_21m</code>
+asserts the total equals MAX_MONEY; the supply-cap check runs on every block connect.</div>
+</div></section>
+</main>
+<script src="assets/site.js?v=16"></script><script>nav('tok');footer();</script>
+</body></html>

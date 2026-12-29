@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" width="1500" height="500">
+
+  <defs>
+    <pattern id="bggrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#1b2745" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="bgglow" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#16204a" stop-opacity=".9"/>
+      <stop offset="100%" stop-color="#0a0f1e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1500" height="500" fill="#0a0f1e"/>
+  <rect width="1500" height="500" fill="url(#bggrid)"/>
+  <rect width="1500" height="500" fill="url(#bgglow)"/>
+  <rect x="0" y="498" width="1500" height="2" fill="#5ee6ff" opacity=".5"/>
+  <svg x="60" y="60" width="380" height="380" viewBox="0 0 512 512">
+  <defs>
+    <!-- 3D tile: lit top face, shaded extruded sides -->
+    <linearGradient id="am-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"  stop-color="#26324f"/>
+      <stop offset="55%" stop-color="#161f36"/>
+      <stop offset="100%" stop-color="#0e1526"/>
+    </linearGradient>
+    <linearGradient id="am-left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a2340"/>
+      <stop offset="100%" stop-color="#0d1322"/>
+    </linearGradient>
+    <linearGradient id="am-right" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#232f52"/>
+      <stop offset="100%" stop-color="#101830"/>
+    </linearGradient>
+    <linearGradient id="am-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%"  stop-color="#5ee6ff"/>
+      <stop offset="55%" stop-color="#7c6cff"/>
+      <stop offset="100%" stop-color="#b48cff"/>
+    </linearGradient>
+    <radialGradient id="am-node" cx="35%" cy="30%" r="85%">
+      <stop offset="0%"  stop-color="#e6fdff"/>
+      <stop offset="45%" stop-color="#5ee6ff"/>
+      <stop offset="100%" stop-color="#2f7fd6"/>
+    </radialGradient>
+    <radialGradient id="am-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5ee6ff" stop-opacity=".45"/>
+      <stop offset="100%" stop-color="#5ee6ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="am-blur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="am-blur3" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <filter id="am-glowf" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- ambient glow + floor shadow -->
+  <ellipse cx="256" cy="470" rx="200" ry="24" fill="#000000"
+           opacity=".5" filter="url(#am-blur)"/>
+  <circle cx="256" cy="300" r="215" fill="url(#am-glow)"/>
+
+  <!-- back layer tile (depth: blockchain has layers) -->
+  <g opacity=".55">
+    <polygon points="256,86 356,141 356,251 256,306 156,251 156,141"
+             fill="url(#am-top)" stroke="url(#am-edge)"
+             stroke-opacity=".5" stroke-width="4"/>
+    <polygon points="156,141 256,86 256,196 156,251" fill="url(#am-right)"/>
+    <polygon points="356,141 256,86 256,196 356,251" fill="url(#am-left)"/>
+  </g>
+
+  <!-- ===== main 3D hex tile ===== -->
+  <!-- extruded side faces (drop = 34px) -->
+  <polygon points="126,223 256,448 256,482 126,407"
+           fill="url(#am-left)"/>
+  <polygon points="386,223 256,448 256,482 386,407"
+           fill="url(#am-right)"/>
+  <!-- top face -->
+  <polygon points="256,148 386,223 386,373 256,448 126,373 126,223"
+           fill="url(#am-top)"/>
+  <!-- top-face lighting: light pool upper-left -->
+  <ellipse cx="215" cy="235" rx="130" ry="80" fill="#5ee6ff"
+           opacity=".07" filter="url(#am-blur3)"/>
+  <!-- edge stroke -->
+  <polygon points="256,148 386,223 386,373 256,448 126,373 126,223"
+           fill="none" stroke="url(#am-edge)" stroke-width="7"
+           stroke-linejoin="round"/>
+  <!-- side-face edge lines -->
+  <line x1="126" y1="223" x2="126" y2="407" stroke="#0a0f1e"
+        stroke-width="3" opacity=".8"/>
+  <line x1="386" y1="223" x2="386" y2="407" stroke="#0a0f1e"
+        stroke-width="3" opacity=".8"/>
+
+  <!-- ===== alpha constellation on the tile face ===== -->
+  <g filter="url(#am-glowf)">
+    <!-- edges -->
+    <g stroke="url(#am-edge)" stroke-width="6" stroke-linecap="round"
+       stroke-opacity=".95">
+      <line x1="256" y1="205" x2="205" y2="315"/>
+      <line x1="256" y1="205" x2="307" y2="315"/>
+      <line x1="205" y1="315" x2="307" y2="315"/>
+      <line x1="205" y1="315" x2="168" y2="395"/>
+      <line x1="307" y1="315" x2="344" y2="395"/>
+    </g>
+    <!-- nodes -->
+    <g>
+      <circle cx="256" cy="205" r="15" fill="url(#am-node)"/>
+      <circle cx="205" cy="315" r="13" fill="url(#am-node)"/>
+      <circle cx="307" cy="315" r="13" fill="url(#am-node)"/>
+      <circle cx="168" cy="395" r="12" fill="url(#am-node)"/>
+      <circle cx="344" cy="395" r="12" fill="url(#am-node)"/>
+    </g>
+    <!-- node cores -->
+    <g fill="#0b0f18">
+      <circle cx="256" cy="205" r="5"/>
+      <circle cx="205" cy="315" r="4.5"/>
+      <circle cx="307" cy="315" r="4.5"/>
+      <circle cx="168" cy="395" r="4"/>
+      <circle cx="344" cy="395" r="4"/>
+    </g>
+  </g>
+
+  <!-- circuit accent on right side face -->
+  <g stroke="#5ee6ff" stroke-width="3" stroke-opacity=".5"
+     stroke-linecap="round">
+    <line x1="396" y1="330" x2="430" y2="330"/>
+    <line x1="396" y1="352" x2="418" y2="352"/>
+    <line x1="396" y1="374" x2="440" y2="374"/>
+  </g>
+  <g fill="#5ee6ff" fill-opacity=".6">
+    <circle cx="430" cy="330" r="4"/>
+    <circle cx="418" cy="352" r="4"/>
+    <circle cx="440" cy="374" r="4"/>
+  </g>
+</svg>
+  <text x="500" y="215" font-family="Segoe UI, Inter, Arial, sans-serif"
+        font-size="96" font-weight="800" fill="#e8eefc" letter-spacing="6">ALPHA</text>
+  <text x="505" y="285" font-family="Segoe UI, Inter, Arial, sans-serif"
+        font-size="40" font-weight="500" fill="#8b96b8" letter-spacing="10">BLOCKCHAIN</text>
+  <text x="505" y="360" font-family="Segoe UI, Inter, Arial, sans-serif"
+        font-size="26" fill="#5ee6ff" letter-spacing="3">Proof-of-Stake &#183; 21M ALPHA &#183; ASIC-Resistant</text>
+</svg>
