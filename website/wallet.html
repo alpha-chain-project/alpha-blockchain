@@ -9,7 +9,7 @@
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
 <link rel="stylesheet" href="assets/site.css?v=16">
-<link rel="stylesheet" href="assets/wallet.css?v=2">
+<link rel="stylesheet" href="assets/wallet.css?v=3">
 <meta property="og:url" content="https://alphacoin.network/wallet.html">
 <meta property="og:type" content="website">
 <meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
@@ -194,38 +194,40 @@
     </div>
 
     <div class="wgrid">
-    <div class="card">
-      <h3>Trade ALPHA / USDT</h3>
+    <div class="card wspan">
+      <h3>⇄ Trade ALPHA / USDT</h3>
       <div id="tradebal" class="walletnote" style="margin-bottom:8px">Trade desk balance: …</div>
-      <p class="walletnote">Swap, deposit or withdraw any amount — from 0.01 USDT up. ALPHA keys stay in this wallet.</p>
-      <a class="btn btn-primary" href="trade.html" style="width:100%;justify-content:center">⇄ Open trade desk — Buy / Sell ALPHA</a>
-      <button class="btn btn-ghost" id="quickwithdraw" type="button" style="width:100%;margin-top:8px">⇩ Move trade balance → BSC wallet (USDT)</button>
-      <div class="note-sm" style="margin-top:6px">Trade balance USDT exits via Withdraw below — platform covers BSC gas, no BNB needed.</div>
+      <p class="walletnote">Trade balance = platform ke andar ka USDT. Buy/sell yahin se hota hai — ALPHA aapke wallet mein aata hai, USDT BSC par settle hota hai. Koi bhi amount chalega — 0.01 USDT se upar.</p>
+      <div class="wacts" style="justify-content:flex-start">
+        <a class="btn btn-primary" href="trade.html" style="flex:0 1 auto">⇄ Open trade desk — Buy / Sell ALPHA</a>
+        <button class="btn btn-ghost" id="quickwithdraw" type="button">⇩ Trade balance → BSC wallet</button>
+      </div>
+      <div class="note-sm" style="margin-top:8px">Trade balance USDT nikalna ho to "Trade balance → BSC wallet" dabayein — Withdraw section khul jayega. Platform BSC gas deta hai, aapko BNB nahi chahiye.</div>
     </div>
 
     <div class="card" id="usdtcard">
       <h3>USDT Deposit / Withdraw</h3>
       <div id="wtstate" class="walletnote" style="margin-bottom:8px">USDT moves between your BSC wallet and your trade balance.</div>
       <div class="dwtabs" id="wttabs">
-        <button class="dep on" data-wt="deposit" type="button">▼ Deposit USDT</button>
-        <button class="wd" data-wt="withdraw" type="button">▲ Withdraw USDT</button>
+        <button class="dep on" data-wt="deposit" type="button">▼ Deposit USDT — add funds</button>
+        <button class="wd" data-wt="withdraw" type="button">▲ Withdraw USDT — cash out</button>
       </div>
       <div id="wt-deposit">
         <div class="dep-hero">
           <span class="dep-net">BSC · BEP-20</span>
-          <b>Deposit USDT to your trade balance</b>
-          <p>Send USDT on the <b>BNB Smart Chain</b> to the treasury address below. Once the transfer confirms on-chain, USDT is credited — usually within a few minutes.</p>
+          <b>Deposit = bahar se USDT lao → trade balance mein jaye</b>
+          <p>Binance, exchange ya kisi bhi BSC wallet se USDT treasury address par bhejo — confirm hote hi wo <b>trade balance</b> mein credit ho jayega. Phir upar "Open trade desk" se ALPHA kharid/sell kar sakte hain.</p>
         </div>
         <div class="dsteps">
           <div class="dstep">
             <span class="dnum">1</span>
             <div class="dstep-b">
-              <b>Copy the treasury deposit address</b>
+              <b>Copy the treasury deposit address <span class="minibadge">BSC</span></b>
               <div class="depaddr">
                 <input id="wttreasury" class="field mono" readonly spellcheck="false">
                 <button class="btn btn-ghost btn-sm" id="wtcopytreasury" type="button">⧉ Copy</button>
               </div>
-              <div class="note-sm" style="margin:6px 0 0">Send only <b>USDT (BEP-20)</b>. Contract: <span class="mono" id="wtusdtcontract">—</span></div>
+              <div class="note-sm" style="margin:6px 0 0">Ye address <b>BSC network</b> ka hai — TRON address nahi. Send only <b>USDT (BEP-20)</b>. Contract: <span class="mono" id="wtusdtcontract">—</span></div>
             </div>
           </div>
           <div class="dstep">
@@ -247,12 +249,17 @@
             <div class="dstep-b">
               <b>Review → Confirm</b>
               <div class="note-sm" style="margin:4px 0 0">The review screen shows your <b>exact unique amount</b> to send — confirm, then transfer precisely that amount (BEP-20) to the treasury address above.</div>
-              <div class="warnbox">⚠ Select the <b>BSC / BEP-20</b> network — never ERC-20, TRC-20 or other networks. Funds sent on the wrong network cannot be recovered.</div>
+              <div class="warnbox">⚠ <b>Sirf BSC network (BEP-20)</b> par bhejein. TRC-20 (Tron), ERC-20 (Ethereum) ya kisi aur network par USDT bhej diya to funds <b>permanently lost</b> — wapas nahi aayenge.</div>
             </div>
           </div>
         </div>
       </div>
       <div id="wt-withdraw" class="hidden">
+        <div class="dep-hero" style="margin-bottom:12px">
+          <span class="dep-net" style="background:rgba(255,180,84,.12);border-color:rgba(255,180,84,.4);color:var(--warn,#ffb454)">CASH OUT</span>
+          <b>Withdraw = trade balance ka USDT aapke BSC wallet mein wapas</b>
+          <p>Trade balance mein pada USDT yahan se apne BSC address (Binance deposit address, MetaMask, Trust Wallet — jo bhi ho) par nikal sakte hain. Platform gas deta hai — aapko BNB nahi chahiye.</p>
+        </div>
         <div class="dsteps">
           <div class="dstep">
             <span class="dnum">1</span>
@@ -357,7 +364,7 @@
 <script src="assets/site.js?v=16"></script>
 <script src="assets/bip39.js"></script>
 <script src="assets/wallet-core.js?v=29"></script>
-<script src="assets/evm.js?v=9"></script>
+<script src="assets/evm.js?v=10"></script>
 <script src="assets/wallet-scan.js"></script>
 <script src="assets/wallettrade.js?v=8"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>

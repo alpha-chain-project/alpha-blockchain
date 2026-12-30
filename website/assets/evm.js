@@ -398,29 +398,26 @@ async function renderEvmCard(){
     "<h3>USDT wallet · BSC</h3>"+
     "<div class='evm-bal'><span class='big' id='evmbal'>…</span>"+
     "<span class='gas' id='evmgas'></span></div>"+
-    "<p class='walletnote'>USDT lives on the BNB Smart Chain (BEP-20). "+
-    "The same 12-word seed restores this address in MetaMask or Trust Wallet.</p>"+
-    "<div class='wrow' style='flex-direction:column;gap:8px'>"+
+    "<div class='walletnote' style='margin-bottom:10px'>BEP-20 · BNB Smart Chain — "+
+    "same seed restores in MetaMask / Trust Wallet.</div>"+
+    "<label class='note-sm'>Your BSC address — receive USDT here</label>"+
     _evmRow("USDT","BEP-20 · BSC network","qr-usdt",bsc)+
-    "</div>"+
-    "<div class='walletnote' style='margin-top:8px'>Moving USDT to an exchange? "+
-    "Use <b>Trade → Deposit USDT</b> then <b>Withdraw</b> — the platform covers "+
-    "all BSC gas, so you never need BNB. Direct sends below spend from this "+
-    "wallet and do need a little BNB for gas. Deposit on the <b>BSC network (BEP-20)</b> — not ERC-20.</div>"+
-    "<div style='margin-top:14px;border-top:1px solid var(--line);padding-top:12px'>"+
+    "<div style='border-top:1px solid var(--line);padding-top:12px;margin-top:12px'>"+
     "<h3 style='margin:0 0 4px'>Send USDT on BSC</h3>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
     "<label class='note-sm'>To — recipient 0x address</label>"+
     "<input id='bscto' class='field' placeholder='0x…' spellcheck='false'>"+
     "<label class='note-sm'>Amount (USDT)</label>"+
     "<input id='bscamt' class='field' type='number' min='0' step='any' placeholder='0.00'>"+
+    "<div class='qchips'><button class='qchip' id='bscmax' type='button'>MAX</button></div>"+
     "<div id='bscbal' class='walletnote'>checking balances…</div>"+
     "<button class='btn btn-primary' id='bscsendbtn' type='button' "+
     "style='width:100%;margin-top:10px'>Send</button>"+
     "<div id='bscstatus' class='walletnote' style='margin-top:8px'></div>"+
     "</div>"+
-    "<a class='btn btn-ghost' href='trade.html' style='width:100%;margin-top:12px;"+
-    "justify-content:center'>Trade ALPHA ⇄ USDT →</a>";
+    "<div class='note-sm' style='margin-top:10px'>Direct sends need a little "+
+    "BNB for gas — for gas-free moves use Trade → Deposit / Withdraw above "+
+    "(the platform covers BSC gas).</div>";
   card.querySelectorAll("[data-copy]").forEach(b=>
     b.onclick=()=>_copyTxt(b.dataset.copy,b));
   card.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{
@@ -435,6 +432,11 @@ async function renderEvmCard(){
   document.getElementById("bscasset").value="usdt";
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
+  const mx=document.getElementById("bscmax");
+  if(mx)mx.onclick=()=>{
+    const v=window.__bscUsdtBal;
+    if(v>0)document.getElementById("bscamt").value=v.toFixed(2);
+  };
 }
 async function _evmRefreshBals(){
   const el=document.getElementById("bscbal");if(!el)return;
@@ -446,6 +448,7 @@ async function _evmRefreshBals(){
         data:"0x70a08231"+_b2hex(_pad32(_addrToInt(acct.addr)))},"latest"])]);
     const bnb=Number(_hexQty(balH))/1e18;
     const usdt=Number(_hexQty(usdtH))/1e18;
+    window.__bscUsdtBal=usdt;
     const big=document.getElementById("evmbal");
     if(big)big.innerHTML=usdt.toFixed(2)+"<small>USDT</small>";
     const gas=document.getElementById("evmgas");
