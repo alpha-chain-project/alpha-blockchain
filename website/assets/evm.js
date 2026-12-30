@@ -433,16 +433,9 @@ async function renderEvmCard(){
   scard.style.display="";
   scard.innerHTML=
     "<h3>Send USDT · BSC</h3>"+
-    "<div class='note-sm' style='display:flex;align-items:center;gap:6px;"+
-    "margin-bottom:8px;min-width:0'>From — your wallet "+
-    "<span class='mono' id='bscfrom' title='"+_esc(bsc)+"' style='flex:1;"+
-    "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>"+
-    +_esc(bsc.slice(0,6))+"••••••••"+_esc(bsc.slice(-4))+"</span>"+
-    "<button class='btn btn-ghost' id='bscfromcopy' type='button' "+
-    "style='flex-shrink:0;padding:2px 8px;font-size:11px'>⧉</button></div>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
     "<label class='note-sm'>To — recipient 0x address</label>"+
-    "<input id='bscto' class='field' placeholder='0x…' spellcheck='false'>"+
+    "<input id='bscto' class='field mono' spellcheck='false'>"+
     "<label class='note-sm'>Amount (USDT)</label>"+
     "<input id='bscamt' class='field' type='number' min='0' step='any' placeholder='0.00'>"+
     "<div class='qchips'>"+
@@ -456,8 +449,10 @@ async function renderEvmCard(){
     "<div class='note-sm' style='margin-top:10px'>Paid from your BSC "+
     "wallet — gas is sponsored by the platform, no BNB needed.</div>";
   document.getElementById("bscasset").value="usdt";
-  const fc=document.getElementById("bscfromcopy");
-  if(fc)fc.onclick=()=>_copyTxt(bsc,fc);
+  // prefill the recipient box with your own BSC address — editable, same
+  // as the Send ALPHA "Recipient address" field
+  const toInp=document.getElementById("bscto");
+  if(toInp&&!toInp.value.trim())toInp.value=bsc;
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
   scard.querySelectorAll(".qchip").forEach(b=>b.onclick=()=>{
