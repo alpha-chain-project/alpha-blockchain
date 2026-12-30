@@ -400,8 +400,9 @@ async function renderEvmCard(){
     "<span class='gas' id='evmgas'></span></div>"+
     "<div class='walletnote' style='margin-bottom:10px'>BEP-20 · BNB Smart Chain — "+
     "same seed restores in MetaMask / Trust Wallet.</div>"+
-    "<label class='note-sm'>Your BSC address — receive USDT here</label>"+
+    "<details class='walletfold'><summary>My BSC address — receive USDT here</summary>"+
     _evmRow("USDT","BEP-20 · BSC network","qr-usdt",bsc)+
+    "</details>"+
     "<div style='border-top:1px solid var(--line);padding-top:12px;margin-top:12px'>"+
     "<h3 style='margin:0 0 4px'>Send USDT on BSC</h3>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
@@ -409,7 +410,10 @@ async function renderEvmCard(){
     "<input id='bscto' class='field' placeholder='0x…' spellcheck='false'>"+
     "<label class='note-sm'>Amount (USDT)</label>"+
     "<input id='bscamt' class='field' type='number' min='0' step='any' placeholder='0.00'>"+
-    "<div class='qchips'><button class='qchip' id='bscmax' type='button'>MAX</button></div>"+
+    "<div class='qchips'>"+
+    "<button class='qchip' data-pct='25' type='button'>25%</button>"+
+    "<button class='qchip' data-pct='50' type='button'>50%</button>"+
+    "<button class='qchip' data-pct='100' type='button'>MAX</button></div>"+
     "<div id='bscbal' class='walletnote'>checking balances…</div>"+
     "<button class='btn btn-primary' id='bscsendbtn' type='button' "+
     "style='width:100%;margin-top:10px'>Send</button>"+
@@ -432,11 +436,10 @@ async function renderEvmCard(){
   document.getElementById("bscasset").value="usdt";
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
-  const mx=document.getElementById("bscmax");
-  if(mx)mx.onclick=()=>{
-    const v=window.__bscUsdtBal;
+  card.querySelectorAll("#evmcard .qchip").forEach(b=>b.onclick=()=>{
+    const v=(window.__bscUsdtBal||0)*(Number(b.dataset.pct)||100)/100;
     if(v>0)document.getElementById("bscamt").value=v.toFixed(2);
-  };
+  });
 }
 async function _evmRefreshBals(){
   const el=document.getElementById("bscbal");if(!el)return;
@@ -461,6 +464,27 @@ async function _evmRefreshBals(){
   }
 }
 setInterval(()=>{try{_evmRefreshBals();}catch(e){}},15000);
+/* ask the platform to sponsor BNB gas for a direct USDT send — the user
+   never needs to hold BNB. Waits for the top-up to land, then returns. */
+async function ensureBnbGas(addr,st){
+  const have=async()=>{
+    const b=await bscRpc("eth_getBalance",[addr,"latest"]);
+    return Number(_hexQty(b))/1e18;
+  };
+  try{ if(await have()>0.00005) return; }catch(e){}
+  if(st)st.textContent="requesting gas sponsorship…";
+  try{
+    await fetch("/api/trade/gas-request",{method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({bsc_address:addr})});
+  }catch(e){}
+  for(let i=0;i<30;i++){
+    await new Promise(r=>setTimeout(r,4000));
+    try{ if(await have()>0.00005) return; }catch(e){}
+    if(st)st.textContent="waiting for gas top-up ("+((i+1)*4)+"s)…";
+  }
+  throw new Error("gas top-up is taking longer than usual — try again in a minute");
+}
 async function evmSendClick(){
   const st=document.getElementById("bscstatus"),btn=document.getElementById("bscsendbtn");
   const asset=document.getElementById("bscasset").value,
@@ -471,7 +495,14 @@ async function evmSendClick(){
     if(!/^0x[0-9a-fA-F]{40}$/.test(to))throw new Error("enter a valid 0x address");
     if(!(Number(amt)>0))throw new Error("enter an amount");
     st.textContent="signing locally…";
-    const txh=asset==="usdt"?await evmSendUsdt(to,amt):await evmSendBnb(to,amt);
+    let signer=null;
+    if(asset==="usdt"){
+      signer=await evmTradeSigner();
+      if(!signer)throw new Error("wallet key unavailable — open the Wallet page once on this device");
+      await ensureBnbGas(signer.addr,st);
+      st.textContent="sending USDT…";
+    }
+    const txh=asset==="usdt"?await evmSendUsdt(to,amt,signer):await evmSendBnb(to,amt);
     st.innerHTML="sent — <a href='https://bscscan.com/tx/"+txh+"' target='_blank' rel='noopener'>view on BscScan</a>";
     _evmRefreshBals();
   }catch(e){st.textContent="error: "+e.message;}

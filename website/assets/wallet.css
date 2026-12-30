@@ -41,7 +41,8 @@
 
 /* action row — wraps cleanly on narrow screens */
 .wacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
-.wacts .btn{flex:0 1 auto}
+.wacts .btn{flex:0 1 auto;white-space:nowrap}
+@media(min-width:640px){.wacts{flex-wrap:nowrap}}
 @media(max-width:520px){
   .wacts .btn{flex:1 1 30%;min-width:96px;justify-content:center}
 }

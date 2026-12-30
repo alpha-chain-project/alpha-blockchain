@@ -1213,7 +1213,7 @@ async function hdSend(o){
     }
     const na=chunks.some(c=>c.change>0)?await hdNewAddr():null;
     const chgSpk=na?Uint8Array.from([0x00,0x14,...hash160(na.pub)]):null;
-    const memo=o.memo!==undefined?o.memo:(document.getElementById("memo").value||"").trim();
+    const memo=o.memo!==undefined?o.memo:((document.getElementById("memo")||{}).value||"").trim();
     const txids=[];
     for(let ci=0;ci<chunks.length;ci++){
       const c=chunks[ci];
@@ -1303,7 +1303,7 @@ async function send(o){
     const DUST=546;
     let change=sum-sats-fee;
     if(change>0&&change<DUST){fee+=change;change=0;}
-    const memo=o.memo!==undefined?o.memo:(document.getElementById("memo").value||"").trim();
+    const memo=o.memo!==undefined?o.memo:((document.getElementById("memo")||{}).value||"").trim();
     const outs=[{value:sats,spk:toSpk}];
     if(change>0)outs.push({value:change,spk:spkSeg});  // segwit change = cheaper future spends
     if(memo)outs.push({value:0,spk:spkOpReturn(memo.startsWith("0x")?hexToBytes(memo.slice(2)):new TextEncoder().encode(memo))});
