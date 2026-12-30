@@ -910,9 +910,18 @@ let _refreshInFlight=false;
 function startWalletWatch(){
   if(_walletWatchOn)return;
   _walletWatchOn=true;
-  setInterval(()=>{if(!document.hidden)refresh({quiet:true});},30000);
+  setInterval(()=>{if(!document.hidden)refresh({quiet:true});},15000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh({quiet:true});});
   if(loadPending().length)watchPending();
+}
+function _txTimeHtml(t){
+  let ts=Number(t&&(t.time||t.ts))||0;
+  if(ts>1e12)ts/=1000;                    // tolerate ms epochs
+  if(!ts)return'<span class="tx-time"></span>';
+  const d=new Date(ts*1000);
+  const s=d.toLocaleDateString("en-GB",{day:"2-digit",month:"short"})+" "+
+          d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  return'<span class="tx-time" title="'+d.toLocaleString()+'">'+s+"</span>";
 }
 function renderActivity(txs0,pending){
   const txs=document.getElementById("txs");
@@ -922,7 +931,7 @@ function renderActivity(txs0,pending){
   const pendingIds=new Set((pending||[]).map(p=>p.txid));
   const rows=[];
   for(const p of pending||[]){
-    rows.push(`<div class="txrow"><a href="explorer.html">${(p.txid||"").slice(0,20)}…</a> <span class="tx-pending">pending · waiting for next block</span>${p.amount?` · ${Number(p.amount).toFixed(4)} α`:""}</div>`);
+    rows.push(`<div class="txrow">${_txTimeHtml(p)}<a href="explorer.html">${(p.txid||"").slice(0,20)}…</a> <span class="tx-pending">pending · waiting for next block</span>${p.amount?` · ${Number(p.amount).toFixed(4)} α`:""}</div>`);
   }
   const merged=[...(txs0||[]),
     ...sent.filter(s=>!seen.has(s.txid)&&!pendingIds.has(s.txid)).map(s=>({txid:s.txid,height:s.height,time:s.time,sent:true,amount:-s.amount}))];
@@ -931,7 +940,7 @@ function renderActivity(txs0,pending){
   const recvRows=merged.filter(t=>!t.sent).slice(0,12);
   const shown=[...sentRows,...recvRows].sort((a,b)=>(b.height||0)-(a.height||0));
   for(const t of shown){
-    rows.push(`<div class="txrow"><a href="explorer.html">${(t.txid||"").slice(0,20)}…</a>${t.sent?' <span class="tx-sent">sent</span>':' <span class="tx-recv">+'+Number(t.amount||0).toFixed(4)+' α</span>'}</div>`);
+    rows.push(`<div class="txrow">${_txTimeHtml(t)}<a href="explorer.html">${(t.txid||"").slice(0,20)}…</a>${t.sent?' <span class="tx-sent">sent</span>':' <span class="tx-recv">+'+Number(t.amount||0).toFixed(4)+' α</span>'}</div>`);
   }
   const html=rows.length?rows.join(""):'<div class="txrow" style="color:var(--dim)">no activity yet</div>';
   if(html!==_lastActivityHtml){txs.innerHTML=html;_lastActivityHtml=html;}

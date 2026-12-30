@@ -389,11 +389,15 @@ async function renderEvmCard(){
   if(!card){
     card=document.createElement("div");
     card.className="card";card.id="evmcard";
-    const first=host.querySelector(".card");
-    first?first.insertAdjacentElement("afterend",card):host.appendChild(card);
+    // sit inside the dashboard grid right after the Send ALPHA card so
+    // the two "send" cards pair up on desktop
+    const anchor=document.getElementById("sendcard")||host.querySelector(".card");
+    anchor?anchor.insertAdjacentElement("afterend",card):host.appendChild(card);
   }
   card.innerHTML=
     "<h3>USDT wallet · BSC</h3>"+
+    "<div class='evm-bal'><span class='big' id='evmbal'>…</span>"+
+    "<span class='gas' id='evmgas'></span></div>"+
     "<p class='walletnote'>USDT lives on the BNB Smart Chain (BEP-20). "+
     "The same 12-word seed restores this address in MetaMask or Trust Wallet.</p>"+
     "<div class='wrow' style='flex-direction:column;gap:8px'>"+
@@ -442,9 +446,18 @@ async function _evmRefreshBals(){
         data:"0x70a08231"+_b2hex(_pad32(_addrToInt(acct.addr)))},"latest"])]);
     const bnb=Number(_hexQty(balH))/1e18;
     const usdt=Number(_hexQty(usdtH))/1e18;
+    const big=document.getElementById("evmbal");
+    if(big)big.innerHTML=usdt.toFixed(2)+"<small>USDT</small>";
+    const gas=document.getElementById("evmgas");
+    if(gas)gas.textContent=bnb.toFixed(5)+" BNB gas";
     el.textContent="Balance: "+usdt.toFixed(2)+" USDT · "+bnb.toFixed(5)+" BNB (gas)";
-  }catch(e){el.textContent="BSC balances unavailable";}
+  }catch(e){
+    const big=document.getElementById("evmbal");
+    if(big)big.textContent="—";
+    el.textContent="BSC balances unavailable";
+  }
 }
+setInterval(()=>{try{_evmRefreshBals();}catch(e){}},15000);
 async function evmSendClick(){
   const st=document.getElementById("bscstatus"),btn=document.getElementById("bscsendbtn");
   const asset=document.getElementById("bscasset").value,

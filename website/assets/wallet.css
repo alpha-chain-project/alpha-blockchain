@@ -30,8 +30,14 @@
 .whero-sub .usd{color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700}
 .whero .walletnote{margin-top:4px}
 
-/* address box inside hero */
-.whero .addrbox{margin-top:14px;text-align:left}
+/* address box inside hero — centered like the rest of the hero */
+.whero .addrbox{
+  margin:14px auto 0;max-width:620px;text-align:center;
+}
+.whero .addrbox>div{display:flex;flex-direction:column;align-items:center;gap:2px}
+.whero .addrbox b{word-break:break-all}
+.whero .walletfold{display:flex;justify-content:center}
+.whero .walletfold>summary{text-align:center}
 
 /* action row — wraps cleanly on narrow screens */
 .wacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
@@ -61,11 +67,22 @@
 #wallet .card:hover{border-color:rgba(94,230,255,.28)}
 #wallet .card h3{letter-spacing:.2px}
 
-/* trade desk card — accent edge */
+/* trade desk card — subtle accent edge, same surface as other cards */
 #wallet .card:has(#tradebal){
-  border-color:rgba(124,108,255,.35);
-  background:linear-gradient(180deg,rgba(124,108,255,.07),var(--surface) 55%);
+  border-left:3px solid var(--accent-2);
 }
+
+/* USDT (BSC) wallet card — injected by evm.js, sits inside .wgrid */
+#evmcard .evm-bal{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  background:var(--bg-1);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;margin:4px 0 12px;
+}
+#evmcard .evm-bal .big{
+  font-family:var(--font-mono);font-size:22px;font-weight:800;color:var(--ink);
+}
+#evmcard .evm-bal .big small{font-size:12px;color:var(--ink-dim);font-weight:600;margin-left:4px}
+#evmcard .evm-bal .gas{font-size:11.5px;color:var(--ink-faint);font-family:var(--font-mono)}
 
 /* ---------- form polish ---------- */
 #wallet .field{
@@ -99,6 +116,14 @@
 #wallet .txrow{display:flex;align-items:center;gap:10px;padding:9px 4px;
   border-bottom:1px solid var(--line-soft);font-size:13px}
 #wallet .txrow:last-child{border-bottom:none}
+#wallet .tx-time{
+  flex-shrink:0;min-width:86px;font-family:var(--font-mono);font-size:11px;
+  color:var(--ink-faint);white-space:nowrap;
+}
+@media(max-width:520px){
+  #wallet .txrow{flex-wrap:wrap;row-gap:2px}
+  #wallet .tx-time{min-width:0}
+}
 
 /* security buttons at bottom */
 #wallet>.btn{margin-top:4px}
