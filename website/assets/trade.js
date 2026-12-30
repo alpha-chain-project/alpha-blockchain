@@ -179,13 +179,13 @@ function renderFees() {
 }
 
 /* ---------------- balances ---------------- */
-let lastAlphaBal = 0;
+let lastAlphaBal = null;      // null = not fetched yet — shows "—" not "0"
 let usdtBalAcct = "";         // account __usdtBal belongs to
 let bscUsdtBal = 0;           // real BEP-20 USDT in the wallet's BSC address
 let gasSponsorMin = 0.01;     // from market snapshot — min deposit for gas sponsorship
 async function refreshAlphaBal() {
   const acct = $("alpha").value.trim();
-  if (!acct || !wallet) { lastAlphaBal = 0; paintBal(); return; }
+  if (!acct || !wallet) { lastAlphaBal = null; paintBal(); return; }
   try {
     const a = await fetch("/api/address/" + encodeURIComponent(acct), { cache: "no-store" }).then(r => r.json());
     lastAlphaBal = Number(a.balance) || 0;
@@ -217,13 +217,16 @@ function paintBal() {
   if (bb) bb.textContent = (wallet && wallet.bsc)
     ? fmtUsdt(bscUsdtBal) + " USDT" : "—";
   if (ub) ub.textContent = show ? fmtUsdt(usdt) + " USDT" : "—";
-  if (ab) ab.textContent = show ? fmtAlpha(lastAlphaBal) + " ALPHA" : "—";
+  if (ab) ab.textContent = (show && lastAlphaBal != null)
+    ? fmtAlpha(lastAlphaBal) + " ALPHA" : "—";
   const av = $("swapavail");
   if (av) av.textContent = show
     ? (side === "buy"
         ? "Available: " + fmtUsdt(bscUsdtBal) + " USDT in BSC wallet" +
           (usdt > 0 ? " · " + fmtUsdt(usdt) + " USDT platform balance" : "")
-        : "Available: " + fmtAlpha(lastAlphaBal) + " ALPHA in wallet")
+        : (lastAlphaBal != null
+            ? "Available: " + fmtAlpha(lastAlphaBal) + " ALPHA in wallet"
+            : "Available: — ALPHA in wallet"))
     : "";
 }
 
@@ -291,7 +294,7 @@ function setWallet(w) {
     if (ws) ws.innerHTML = `<a class="note-sm" href="wallet.html" style="color:var(--accent,#5ee6ff)">🔓 Connect wallet →</a>`;
     if (hint) { hint.textContent = "🔒 Connect your Alpha wallet to trade — orders need a wallet on this device. Buy spends USDT from your BSC wallet; sell pays USDT back to it."; hint.classList.remove("hidden"); }
     if (btn) btn.disabled = true;
-    window.__usdtBal = 0; usdtBalAcct = ""; lastAlphaBal = 0;
+    window.__usdtBal = 0; usdtBalAcct = ""; lastAlphaBal = null;
     bscUsdtBal = 0;
     const a = $("alpha"); if (a) a.value = "";
     paintBal();
@@ -335,7 +338,7 @@ function validate() {
     // be funded automatically from the wallet's BSC USDT (gas sponsored)
   } else if (!(amt > 0)) {
     throw new Error("Enter an ALPHA amount.");
-  } else if (acct0() && amt > lastAlphaBal + 1e-9) {
+  } else if (lastAlphaBal != null && acct0() && amt > lastAlphaBal + 1e-9) {
     throw new Error("Not enough ALPHA in your wallet — you have " +
       fmtAlpha(lastAlphaBal) + " ALPHA.");
   }
