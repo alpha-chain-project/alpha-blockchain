@@ -61,7 +61,7 @@
     <div id="mine-status" style="margin-top:12px;font-size:15px;color:var(--accent-1)">Idle. Paste an address and tap Start.</div>
   </div>
 </div>
-<p class="sub" style="margin-top:14px">On a phone browser, 1 thread is enough. Pool shares stay on so a small hashrate still counts. Android can also install the app below. A full desktop miner is further down this page.</p>
+<p class="sub" style="margin-top:14px">On a phone browser, 1 thread is enough. Pool shares stay on so a small hashrate still counts. Android can also install the app below. A full desktop miner is further down this page. On a desktop with Chrome or Edge, the browser miner also hashes on the graphics card through WebGPU once the GPU digest is verified — the status line shows <b>+ GPU</b>.</p>
 
 <h2 id="android-app" style="margin-top:28px">Android app</h2>
 <p class="sub">The app holds a wallet and mines in the background for 24 hours after one tap. When those 24 hours end, open the app and tap again. iPhone stays on <a href="#browser-miner">browser mining</a> — this file is Android only. The screen can turn off while the Alpha notification is showing. Swiping the app away stops it.</p>
@@ -75,7 +75,7 @@
 <p style="margin:14px 0 0"><a class="btn btn-primary" href="/downloads/alpha-android-v1.4.12.apk">Download Alpha for Android</a></p>
 <h2 style="margin-top:28px">Mining guide</h2>
 <p class="sub">PoW-v2 proof-of-work (SHA256d + SHA3-256 for v2 blocks). Rewards are defined by consensus — your software
-can never claim more than the protocol allows. The desktop miner hashes on the CPU processes you choose and on the GPU when the graphics card produces the same digest as the node.</p>
+can never claim more than the protocol allows. The desktop miner hashes on the CPU processes you choose and on the GPU when the graphics card produces the same digest as the node. The browser miner does the same check: it hashes on the GPU through WebGPU only after the GPU digest matches the CPU reference, and it stays CPU-only on phones and browsers without WebGPU.</p>
 
 <div class="card" style="margin:18px 0;border-color:rgba(94,230,255,.35)">
 <h3 style="margin-top:0">What do you want to do?</h3>
@@ -244,7 +244,7 @@ currently offline while mainnet is the focus; it will return for testing.</p>
 
 <h3 style="margin-top:26px" id="method-d">Method D — Browser mining</h3>
 <div class="card">
-  <p class="sub" style="margin-top:0">The miner is at the <a href="#browser-miner">top of this page</a> — heading <b>Browser mining</b>. Same form works in a phone browser and on a computer. One thread on a phone; 2–4 on a laptop. Leave the tab in front. Pool shares are on so small hashrate still counts.</p>
+  <p class="sub" style="margin-top:0">The miner is at the <a href="#browser-miner">top of this page</a> — heading <b>Browser mining</b>. Same form works in a phone browser and on a computer. One thread on a phone; 2–4 on a laptop. Leave the tab in front. Pool shares are on so small hashrate still counts. Desktop browsers with a WebGPU-capable GPU (Chrome, Edge) add GPU hashing automatically — no settings needed.</p>
   <div class="steps">
     <div class="step"><b>1</b><span>Paste the ALPHA address that should receive shares.</span></div>
     <div class="step"><b>2</b><span>Phone: 1 thread. Laptop: 2 or 4. All cores will heat the device.</span></div>
@@ -270,7 +270,7 @@ currently offline while mainnet is the focus; it will return for testing.</p>
       <li>Share submissions are rate-limited; getwork is rate-limited per address</li>
     </ul></div>
 </div>
-<div class="note"><b>Choosing threads:</b> the browser miner defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). The desktop miner defaults to every logical processor and also hashes on the GPU when OpenCL is available.
+<div class="note"><b>Choosing threads:</b> the browser miner defaults to 2 threads (1 is enough on a phone; pick 4–8 on a desktop). The browser miner also uses the GPU through WebGPU when the browser supports it — it verifies the GPU digest against the CPU first and falls back to CPU-only on any mismatch. The desktop miner defaults to every logical processor and also hashes on the GPU when OpenCL is available.
 More CPU processes use more of the machine. On a full desktop, 8 processes can keep the processors near full load.
 The hashrate shown by the desktop miner is counted from hashes it actually performed.
 SHA-256d (v1 blocks) / SHA3-256(SHA256d) (v2 blocks), same class as early

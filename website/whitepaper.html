@@ -200,7 +200,7 @@
 <h2 id="s10">10. Mining</h2>
 <p>Mining is permissionless. A miner needs a payout address and a way to obtain work. The node checks the proof. Software cannot award itself a larger subsidy than consensus allows.</p>
 <ul>
-  <li><b>Browser mining.</b> The page hashes PoW-v2 in the tab and can submit pool shares. Leaving the tab pauses the work.</li>
+  <li><b>Browser mining.</b> The page hashes PoW-v2 in the tab and can submit pool shares. Leaving the tab pauses the work. On browsers with WebGPU the tab also hashes on the GPU after the GPU digest is verified against the CPU reference.</li>
   <li><b>Android mining.</b> One tap starts a 24-hour session. The screen may turn off while the notification stays up. Swiping the app away stops the session.</li>
   <li><b>Desktop miner.</b> CPU threads are chosen by the operator. When OpenCL is available and the GPU digest matches the node, the miner also hashes on the graphics card. <code>--no-gpu</code> turns that off.</li>
   <li><b>Solo, getwork and stratum.</b> Solo pays the finder of the block. Pool shares pay for contributed work after the pool finds a block. Public stratum is password-protected and rate-limited.</li>
