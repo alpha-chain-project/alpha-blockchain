@@ -456,9 +456,14 @@ async function confirm() {
         if (window.HD && !window.HD.hybrid && window.alphaShowUpgrade)
           await window.alphaShowUpgrade();
         st.textContent = `Sending ${order.pay_amount} ALPHA to the treasury…`;
-        await send({ to: order.pay_to, amt: Number(order.pay_amount),
-                     confirm: false, headless: true });
-        st.textContent = "✓ ALPHA sent — waiting for block confirmation…";
+        const txids = await send({ to: order.pay_to, amt: Number(order.pay_amount),
+                     confirm: true, headless: true });
+        if (!txids) {
+          st.textContent = "Send cancelled — the order stays open; send " +
+            "manually from Wallet or cancel the order.";
+        } else {
+          st.textContent = "✓ ALPHA sent — waiting for block confirmation…";
+        }
       } catch (e) {
         st.innerHTML = `Auto-send failed: ${e.message} — send ` +
           `${order.pay_amount} ALPHA manually from Wallet → Send ALPHA ` +

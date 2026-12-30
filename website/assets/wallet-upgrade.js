@@ -366,6 +366,13 @@ window.send = async function (o) {
   try {
     const sats = Math.round(amt * 1e8);
     if (!amt || amt <= 0) throw new Error("enter amount");
+    // explicit per-send review (trade desk auto-sell passes confirm:true);
+    // _confirmed also stops the inner hdSend/send paths double-asking
+    if (o.confirm === true && !o._confirmed) {
+      const ok = confirm("Confirm send\n\nTo:      " + to + "\nAmount:  " + amt + " ALPHA\n\nBroadcast this transaction?");
+      if (!ok) { if (st) st.textContent = "Cancelled."; return null; }
+      o._confirmed = true;
+    }
     if (st) st.textContent = "Checking balances…";
     const old = await walletApi("/api/balances?addrs=" + encodeURIComponent(HD.addrs.join(",")));
     let oldBal = 0;
