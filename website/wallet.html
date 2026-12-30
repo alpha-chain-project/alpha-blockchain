@@ -9,7 +9,7 @@
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
 <link rel="stylesheet" href="assets/site.css?v=16">
-<link rel="stylesheet" href="assets/wallet.css?v=7">
+<link rel="stylesheet" href="assets/wallet.css?v=8">
 <meta property="og:url" content="https://alphacoin.network/wallet.html">
 <meta property="og:type" content="website">
 <meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
@@ -193,21 +193,11 @@
     </div>
 
     <div class="wgrid">
-    <div class="card wspan">
+    <div class="card" id="usdtcard">
       <div class="wrow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <h3 style="margin:0">⇄ Trade ALPHA / USDT</h3>
+        <h3 style="margin:0">⇄ Buy / Sell ALPHA — USDT</h3>
         <span id="tradebal" class="walletnote" style="margin:0">…</span>
       </div>
-      <p class="walletnote" style="margin-top:8px">Buy: USDT from your BSC wallet → ALPHA to your wallet. Sell: ALPHA → USDT paid straight to your BSC wallet. Any amount from 0.01 USDT — gas covered by the platform, no BNB needed.</p>
-      <div class="wacts" style="justify-content:flex-start">
-        <a class="btn btn-primary" href="trade.html">⇄ Open trade desk — Buy / Sell</a>
-        <button class="btn btn-ghost" id="quickwithdraw" type="button">⇩ Withdraw platform balance</button>
-      </div>
-      <div class="note-sm" style="margin-top:8px">Platform balance = USDT deposited from an exchange (or a sell payout that couldn't send directly). Cash out anytime via Withdraw — it opens the section below.</div>
-    </div>
-
-    <div class="card" id="usdtcard">
-      <h3>⇄ Buy / Sell ALPHA — USDT</h3>
       <div id="wtstate" class="walletnote" style="margin-bottom:8px">Buy ALPHA with USDT, or sell ALPHA for USDT — fully automatic, gas sponsored. No BNB needed; the platform covers gas.</div>
       <div class="dwtabs" id="wttabs">
         <button class="dep on" data-wt="buy" type="button">▼ Buy ALPHA — deposit USDT</button>
@@ -332,6 +322,7 @@
         <button class="btn btn-ghost" id="wtcancelbtn" type="button" style="width:100%;margin-top:8px">Back</button>
       </div>
       <div id="wtresult" class="hidden" style="margin-top:12px"></div>
+      <div class="note-sm" style="margin-top:12px">Limit orders, price charts and one-tap swaps straight from your BSC wallet live on the <a href="trade.html" style="color:var(--accent-1)">full trade desk →</a></div>
     </div>
 
     <div class="card" id="sendcard">
@@ -437,14 +428,6 @@ fetch('/api/stats').then(r=>r.json()).then(s=>{
     }catch(e){el.textContent="Platform balance: unavailable";}
   }
   setInterval(paint,8000);paint();
-  // quick withdraw shortcut — jump to the USDT card's Platform cash-out tab
-  const qw=document.getElementById('quickwithdraw');
-  if(qw)qw.onclick=()=>{
-    const tab=document.querySelector('#wttabs [data-wt="platform"]');
-    if(tab)tab.click();
-    const c=document.getElementById('usdtcard');
-    if(c)c.scrollIntoView({behavior:'smooth',block:'start'});
-  };
 })();
 // Send ALPHA percent chips — percent of the mature spendable balance
 // (MAX leaves a small buffer so the network fee is covered)

@@ -69,10 +69,11 @@
 #wallet .card:hover{border-color:rgba(94,230,255,.28)}
 #wallet .card h3{letter-spacing:.2px}
 
-/* trade desk card — subtle accent edge, same surface as other cards */
-#wallet .card:has(#tradebal){
+/* trade card — subtle accent edge, same surface as other cards */
+#wallet #usdtcard{
   border-left:3px solid var(--accent-2);
 }
+#wallet #usdtcard .dep-hero{max-width:780px}
 
 /* BSC/USDT card (injected by evm.js) — green edge pairs with the trade card */
 #wallet #evmcard{border-left:3px solid var(--finality,#34e0a1)}
@@ -119,8 +120,8 @@
 .dwtabs button.sell.on{background:linear-gradient(135deg,rgba(255,180,84,.18),rgba(255,180,84,.05));color:var(--warn,#ffb454)}
 .dwtabs button.wd.on{background:linear-gradient(135deg,rgba(255,180,84,.18),rgba(255,180,84,.05));color:var(--warn,#ffb454)}
 
-/* steps inside deposit flow */
-.dsteps{display:flex;flex-direction:column;gap:10px}
+/* steps inside deposit flow — cap width so full-span card stays tidy */
+.dsteps{display:flex;flex-direction:column;gap:10px;max-width:780px}
 
 /* activity list — tighter, scrollable */
 #wallet .activityscroll{max-height:340px;overflow-y:auto;scrollbar-width:thin}
