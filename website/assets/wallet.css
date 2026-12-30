@@ -106,8 +106,9 @@
 #wallet input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
 /* deposit/withdraw tabs — segmented control */
-.dwtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;
+.dwtabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px;
   background:var(--bg-0);border:1px solid var(--line);border-radius:12px;padding:4px}
+@media(max-width:560px){.dwtabs{grid-template-columns:1fr}}
 .dwtabs button{
   border:none;background:transparent;color:var(--ink-dim);
   padding:10px 8px;border-radius:9px;font-weight:700;font-size:13px;
@@ -115,6 +116,7 @@
 }
 .dwtabs button.on{color:var(--ink)}
 .dwtabs button.dep.on{background:linear-gradient(135deg,rgba(52,224,161,.18),rgba(52,224,161,.05));color:var(--finality,#34e0a1)}
+.dwtabs button.sell.on{background:linear-gradient(135deg,rgba(255,180,84,.18),rgba(255,180,84,.05));color:var(--warn,#ffb454)}
 .dwtabs button.wd.on{background:linear-gradient(135deg,rgba(255,180,84,.18),rgba(255,180,84,.05));color:var(--warn,#ffb454)}
 
 /* steps inside deposit flow */

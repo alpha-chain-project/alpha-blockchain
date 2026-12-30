@@ -207,17 +207,18 @@
     </div>
 
     <div class="card" id="usdtcard">
-      <h3>USDT Deposit / Withdraw</h3>
-      <div id="wtstate" class="walletnote" style="margin-bottom:8px">Move USDT between exchanges and your BSC wallet — buy ALPHA or cash out. No BNB needed; the platform covers gas.</div>
+      <h3>⇄ Buy / Sell ALPHA — USDT</h3>
+      <div id="wtstate" class="walletnote" style="margin-bottom:8px">Buy ALPHA with USDT, or sell ALPHA for USDT — fully automatic, gas sponsored. No BNB needed; the platform covers gas.</div>
       <div class="dwtabs" id="wttabs">
-        <button class="dep on" data-wt="deposit" type="button">▼ Deposit USDT — add funds</button>
-        <button class="wd" data-wt="withdraw" type="button">▲ Withdraw USDT — cash out</button>
+        <button class="dep on" data-wt="buy" type="button">▼ Buy ALPHA — deposit USDT</button>
+        <button class="sell" data-wt="sell" type="button">▲ Sell ALPHA — get USDT</button>
+        <button class="wd" data-wt="platform" type="button">⇩ Platform USDT — cash out</button>
       </div>
-      <div id="wt-deposit">
+      <div id="wt-buy">
         <div class="dep-hero">
           <span class="dep-net">BSC · BEP-20</span>
-          <b>Deposit USDT from any exchange → platform balance</b>
-          <p>Send USDT (BEP-20) on the BSC network to the treasury address below — Binance, Coinbase, MetaMask, Trust Wallet, any BSC wallet. Once confirmed it credits your <b>platform balance</b>, ready to buy ALPHA on the trade desk or withdraw back to any BSC address.</p>
+          <b>Buy ALPHA — send USDT from any exchange</b>
+          <p>Send USDT (BEP-20) on the BSC network to the treasury address below — Binance, Coinbase, MetaMask, Trust Wallet, any BSC wallet. Once confirmed, the platform <b>buys ALPHA automatically</b> at the live price and sends it to your wallet. Nothing else to do.</p>
         </div>
         <div class="dsteps">
           <div class="dstep">
@@ -243,23 +244,58 @@
                 <button type="button" class="qchip" data-target="wtdepamt" data-v="100">100</button>
               </div>
               <div class="note-sm" style="margin:4px 0 0">Enter any amount — at review the system reserves an <b>exact unique amount</b> for you (e.g. 100 → 101.4837, includes a 1 USDT buffer). Send precisely that amount; the unique tail identifies your deposit automatically, from any wallet or exchange.</div>
+              <div class="note-sm" id="wtbuyquote" style="margin:6px 0 0;color:var(--finality,#34e0a1)"></div>
             </div>
           </div>
           <div class="dstep">
             <span class="dnum">3</span>
             <div class="dstep-b">
               <b>Review → Confirm</b>
-              <div class="note-sm" style="margin:4px 0 0">The review screen shows your <b>exact unique amount</b> to send — confirm, then transfer precisely that amount (BEP-20) to the treasury address above.</div>
+              <div class="note-sm" style="margin:4px 0 0">The review screen shows your <b>exact unique amount</b> to send and the <b>≈ ALPHA you will receive</b> — confirm, then transfer precisely that amount (BEP-20) to the treasury address above.</div>
               <div class="warnbox">⚠ <b>BSC network (BEP-20) only.</b> USDT sent via TRC-20 (Tron), ERC-20 (Ethereum) or any other network is <b>permanently lost</b> — it cannot be recovered.</div>
             </div>
           </div>
         </div>
       </div>
-      <div id="wt-withdraw" class="hidden">
+      <div id="wt-sell" class="hidden">
+        <div class="dep-hero" style="margin-bottom:12px">
+          <span class="dep-net" style="background:rgba(255,180,84,.12);border-color:rgba(255,180,84,.4);color:var(--warn,#ffb454)">SELL ALPHA</span>
+          <b>Sell ALPHA → USDT paid straight to your BSC wallet</b>
+          <p>Your ALPHA is sent to the treasury automatically after you confirm — USDT (BEP-20) is paid to the BSC address below once it confirms on the Alpha chain. Gas is covered by the platform; no BNB needed.</p>
+        </div>
+        <div class="dsteps">
+          <div class="dstep">
+            <span class="dnum">1</span>
+            <div class="dstep-b">
+              <b>BSC address that should receive USDT</b>
+              <div class="fieldrow">
+                <input id="wtbscsell" class="field" placeholder="0x… — Binance, MetaMask, Trust Wallet" spellcheck="false">
+                <button class="btn btn-ghost btn-sm wtpaste" type="button" data-paste="wtbscsell">Paste</button>
+              </div>
+              <div class="note-sm" style="margin:4px 0 0">Your connected BSC wallet is pre-filled — change it only to sell elsewhere.</div>
+            </div>
+          </div>
+          <div class="dstep">
+            <span class="dnum">2</span>
+            <div class="dstep-b">
+              <b>ALPHA amount <span class="minibadge">ANY</span></b>
+              <div class="note-sm" id="wtsellbal" style="margin:4px 0 0">Your ALPHA (spendable): —</div>
+              <input id="wtseltamt" class="field" type="number" min="0" step="any" placeholder="Amount (ALPHA)">
+              <div class="qchips">
+                <button type="button" class="qchip" data-target="wtseltamt" data-pct="25">25%</button>
+                <button type="button" class="qchip" data-target="wtseltamt" data-pct="50">50%</button>
+                <button type="button" class="qchip" data-target="wtseltamt" data-pct="100">MAX</button>
+              </div>
+              <div class="note-sm" id="wtsellquote" style="margin:6px 0 0;color:var(--finality,#34e0a1)"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="wt-platform" class="hidden">
         <div class="dep-hero" style="margin-bottom:12px">
           <span class="dep-net" style="background:rgba(255,180,84,.12);border-color:rgba(255,180,84,.4);color:var(--warn,#ffb454)">CASH OUT</span>
           <b>Withdraw platform balance → any BSC address</b>
-          <p>USDT held on the platform (exchange deposits, or sell payouts that couldn't send directly) can be cashed out to any BSC address — Binance deposit address, MetaMask, Trust Wallet. The platform covers gas; no BNB needed.</p>
+          <p>USDT held on the platform (unspent deposits, or sell payouts that couldn't send directly) can be cashed out to any BSC address — Binance deposit address, MetaMask, Trust Wallet. The platform covers gas; no BNB needed.</p>
         </div>
         <div class="dsteps">
           <div class="dstep">
@@ -366,7 +402,7 @@
 <script src="assets/wallet-core.js?v=34"></script>
 <script src="assets/evm.js?v=18"></script>
 <script src="assets/wallet-scan.js"></script>
-<script src="assets/wallettrade.js?v=10"></script>
+<script src="assets/wallettrade.js?v=11"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
 <script type="module" src="assets/wallet-upgrade.js?v=18"></script>
 <script>nav('wallet');footer();
@@ -401,10 +437,10 @@ fetch('/api/stats').then(r=>r.json()).then(s=>{
     }catch(e){el.textContent="Platform balance: unavailable";}
   }
   setInterval(paint,8000);paint();
-  // quick withdraw shortcut — jump to the USDT card's Withdraw tab
+  // quick withdraw shortcut — jump to the USDT card's Platform cash-out tab
   const qw=document.getElementById('quickwithdraw');
   if(qw)qw.onclick=()=>{
-    const tab=document.querySelector('#wttabs [data-wt="withdraw"]');
+    const tab=document.querySelector('#wttabs [data-wt="platform"]');
     if(tab)tab.click();
     const c=document.getElementById('usdtcard');
     if(c)c.scrollIntoView({behavior:'smooth',block:'start'});
