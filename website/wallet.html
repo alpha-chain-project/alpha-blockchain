@@ -320,15 +320,18 @@
 
     <div class="card">
       <h3>🗳 Delegate stake</h3>
-      <div class="walletnote" style="margin-bottom:10px">Bond ALPHA to a validator — it boosts their voting power while you keep withdrawal rights and earn ~80% of their rewards. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
-      <input id="damt" class="field" placeholder="Amount to delegate (ALPHA, min 100)" type="number" step="any" min="100">
-      <input id="dval" class="field" placeholder="Validator address (alpha1…) — pick from list" spellcheck="false" list="dvallist">
-      <input id="dblocks" class="field" placeholder="Unlock after blocks (default 1000)" type="number" min="1" value="1000">
-      <button class="btn btn-primary" onclick="delegateStake()" style="width:100%">Delegate</button>
-      <button class="btn btn-ghost" onclick="withdrawStake()" style="width:100%;margin-top:8px">My stake — check / withdraw</button>
-      <button class="btn btn-ghost" onclick="claimStake()" style="width:100%;margin-top:8px">Claim staking rewards</button>
-      <div class="note-sm" style="margin-top:8px">Stake unlocks after the chosen block count (~33 h for 1000 blocks). Withdrawal pays back to this wallet automatically once matured.</div>
-      <div id="dstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
+      <details class="walletfold">
+        <summary>Earn ~80% of a validator's rewards — click to manage stake</summary>
+        <div class="walletnote" style="margin:8px 0 10px">Bond ALPHA to a validator's address — it boosts their voting power while you keep withdrawal rights. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
+        <input id="damt" class="field" placeholder="Amount to delegate (ALPHA, min 100)" type="number" step="any" min="100">
+        <input id="dval" class="field" placeholder="Validator address (alpha1…) — pick from list" spellcheck="false" list="dvallist">
+        <input id="dblocks" class="field" placeholder="Unlock after blocks (default 1000)" type="number" min="1" value="1000">
+        <button class="btn btn-primary" onclick="delegateStake()" style="width:100%">Delegate</button>
+        <button class="btn btn-ghost" onclick="withdrawStake()" style="width:100%;margin-top:8px">My stake — check / withdraw</button>
+        <button class="btn btn-ghost" onclick="claimStake()" style="width:100%;margin-top:8px">Claim staking rewards</button>
+        <div class="note-sm" style="margin-top:8px">Stake unlocks after the chosen block count (~33 h for 1000 blocks). Withdrawal pays back to this wallet automatically once matured.</div>
+        <div id="dstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
+      </details>
     </div>
 
     <div class="card hidden" id="tokcard">
@@ -361,7 +364,7 @@
 <script src="assets/site.js?v=16"></script>
 <script src="assets/bip39.js"></script>
 <script src="assets/wallet-core.js?v=31"></script>
-<script src="assets/evm.js?v=14"></script>
+<script src="assets/evm.js?v=15"></script>
 <script src="assets/wallet-scan.js"></script>
 <script src="assets/wallettrade.js?v=9"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>

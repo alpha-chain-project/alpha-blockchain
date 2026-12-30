@@ -433,11 +433,13 @@ async function renderEvmCard(){
   scard.style.display="";
   scard.innerHTML=
     "<h3>Send USDT · BSC</h3>"+
-    "<div class='walletnote' style='margin-bottom:8px'>From — your BSC "+
-    "wallet: <span class='mono' id='bscfrom' title='"+_esc(bsc)+"'>"+
-    +_esc(bsc.slice(0,6))+"••••••••"+_esc(bsc.slice(-4))+"</span> "+
+    "<div class='note-sm' style='display:flex;align-items:center;gap:6px;"+
+    "margin-bottom:8px;min-width:0'>From — your wallet "+
+    "<span class='mono' id='bscfrom' title='"+_esc(bsc)+"' style='flex:1;"+
+    "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>"+
+    +_esc(bsc.slice(0,6))+"••••••••"+_esc(bsc.slice(-4))+"</span>"+
     "<button class='btn btn-ghost' id='bscfromcopy' type='button' "+
-    "style='padding:2px 8px;font-size:11px'>⧉</button></div>"+
+    "style='flex-shrink:0;padding:2px 8px;font-size:11px'>⧉</button></div>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
     "<label class='note-sm'>To — recipient 0x address</label>"+
     "<input id='bscto' class='field' placeholder='0x…' spellcheck='false'>"+
