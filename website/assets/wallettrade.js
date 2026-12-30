@@ -3,7 +3,7 @@
    Withdraw: USDT leaves the trade balance → sent on BSC to your address. */
 (function () {
   const $ = id => document.getElementById(id);
-  const MIN = 10;
+  let minDep = 0.01, minWd = 0.01;   // from trade/market — no practical minimum
   let wt = "deposit";
   let wallet = null;          // {bsc, alpha} from the on-device wallet
   let acct = "";              // alpha address actually used for orders
@@ -43,6 +43,8 @@
       const t = $("wttreasury"), c = $("wtusdtcontract");
       if (t && m.bsc_treasury && !t.value) t.value = m.bsc_treasury;
       if (c && m.usdt_contract) c.textContent = m.usdt_contract;
+      if (m.min_deposit_usdt) minDep = Number(m.min_deposit_usdt) || 0.01;
+      if (m.min_withdraw_usdt) minWd = Number(m.min_withdraw_usdt) || 0.01;
     } catch (e) {}
   }
   async function refreshBal() {
@@ -102,7 +104,7 @@
     if (!acct) throw new Error("Open your wallet first — deposit/withdraw needs your ALPHA address.");
     if (wt === "deposit") {
       const amt = Number($("wtdepamt").value);
-      if (!(amt >= MIN)) throw new Error("Minimum deposit is 10 USDT.");
+      if (!(amt >= minDep)) throw new Error("Minimum deposit is " + fmt(minDep) + " USDT.");
       return { path: "trade/deposit",
                body: { alpha_address: acct, bsc_address: "", usdt: String(amt) },
                confirm: "" };   // filled by review() once the unique amount is known
@@ -110,7 +112,7 @@
     const bsc = $("wtwdbsc").value.trim();
     const amt = Number($("wtwdamt").value);
     if (!BSC_RE.test(bsc)) throw new Error("Enter a valid BSC address (0x + 40 hex).");
-    if (!(amt >= MIN)) throw new Error("Minimum withdrawal is 10 USDT.");
+    if (!(amt >= minWd)) throw new Error("Minimum withdrawal is " + fmt(minWd) + " USDT.");
     if (amt > usdtBal + 1e-9)
       throw new Error("Not enough USDT in your trade balance — you have " + fmt(usdtBal) + " USDT.");
     return { path: "trade/withdraw",
@@ -142,7 +144,9 @@
       }
       await jget("trade/quote?side=" + wt + "&amount=" + encodeURIComponent(quoteAmt));
       pending = v;
-      $("wtconfirmtxt").textContent = v.confirm + " Minimum is 10 USDT.";
+      $("wtconfirmtxt").textContent = v.confirm +
+        (wt === "deposit" ? " Minimum is " + fmt(minDep) + " USDT."
+                          : " Minimum is " + fmt(minWd) + " USDT.");
       $("wtconfirm").classList.remove("hidden");
     } catch (e) { setMsg(e.message, true); }
   }

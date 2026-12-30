@@ -1,6 +1,6 @@
 /* ALPHA/USDT trade desk — Buy/Sell only. USDT deposits & withdrawals
    live in the Wallet page. Requires the on-device Alpha wallet. */
-const MIN_SWAP = 10;
+let MIN_SWAP = 0.01;           // from market snapshot — effectively no minimum
 const TICK_MS = 1200;          // live bundle poll — stays under rate limit
 let side = "buy";
 let ordertype = "market";      // market | limit
@@ -182,7 +182,7 @@ function renderFees() {
 let lastAlphaBal = 0;
 let usdtBalAcct = "";         // account __usdtBal belongs to
 let bscUsdtBal = 0;           // real BEP-20 USDT in the wallet's BSC address
-let gasSponsorMin = 10;       // from market snapshot — min deposit for gas sponsorship
+let gasSponsorMin = 0.01;     // from market snapshot — min deposit for gas sponsorship
 async function refreshAlphaBal() {
   const acct = $("alpha").value.trim();
   if (!acct || !wallet) { lastAlphaBal = 0; paintBal(); return; }
@@ -236,7 +236,9 @@ async function loadTick() {
     (acct ? "&account=" + encodeURIComponent(acct) : ""));
   market = j.market;
   if (j.market && j.market.gas_sponsor_min_usdt)
-    gasSponsorMin = Number(j.market.gas_sponsor_min_usdt) || 10;
+    gasSponsorMin = Number(j.market.gas_sponsor_min_usdt) || 0.01;
+  if (j.market && j.market.min_swap_usdt)
+    MIN_SWAP = Number(j.market.min_swap_usdt) || 0.01;
   window.__lastPrice = Number(market.price) || 0;
   const pxEl = $("px");
   const newPx = Number(market.price) || 0;
@@ -328,7 +330,7 @@ function validate() {
   if (!alpha) throw new Error("Enter your ALPHA address. Keys stay in your wallet.");
   const amt = Number($("swapamt").value);
   if (side === "buy") {
-    if (!(amt >= MIN_SWAP)) throw new Error("Minimum swap is 10 USDT.");
+    if (!(amt >= MIN_SWAP)) throw new Error("Minimum swap is " + fmtUsdt(MIN_SWAP) + " USDT.");
     // balance sufficiency is decided in preview() — a market buy can also
     // be funded automatically from the wallet's BSC USDT (gas sponsored)
   } else if (!(amt > 0)) {
@@ -451,10 +453,12 @@ async function confirm() {
    The user never needs BNB: the platform watches the open deposit order
    and tops up a little BNB to their address so the USDT send has gas. */
 async function waitBnbGas(addr) {
-  let want = 0.0095;   // ~gl*maxFee at BSC's 0.05 gwei floor + margin
+  // a USDT send costs ~9e-6 BNB at BSC's 0.05 gwei floor — a tiny top-up
+  // covers it 100x over; just wait until the wallet has a little gas
+  let want = 0.00003;
   try {
     const gp = BigInt(await bscRpc("eth_gasPrice", []));
-    const est = Number(gp > 50000000n ? gp : 50000000n) * 90000 * 2 / 1e18;
+    const est = Number(gp > 50000000n ? gp : 50000000n) * 90000 * 3 / 1e18;
     if (est > want) want = est;
   } catch (e) {}
   const t0 = Date.now();
@@ -586,8 +590,7 @@ document.querySelectorAll("#sidebtns button").forEach(b => b.onclick = () => {
   if (ll && ordertype === "limit") ll.textContent = side === "buy"
     ? "Buy limit price (USD per ALPHA) — fills when price drops to or below this"
     : "Sell limit price (USD per ALPHA) — fills when price rises to or above this";
-  $("swapamt").min = side === "buy" ? "1" : "0";
-  $("swapamt").value = side === "buy" ? "1" : "10";
+  $("swapamt").value = side === "buy" ? "10" : "100";
   paintBal();
   quoteNow();
 });
@@ -812,16 +815,22 @@ $("navlive") && ($("navlive").onclick = () => {
 });
 $("alpha").addEventListener("change", () => { refreshAlphaBal(); quoteNow(); });
 
-/* quick-amount chips for the swap amount */
+/* percent chips — fill the amount with a share of what's spendable:
+   buy  → the larger single funding source (trade balance or BSC wallet,
+          since a buy can't split across both)
+   sell → the ALPHA balance in the connected wallet */
+function spendBase() {
+  return side === "buy"
+    ? Math.max(0, curUsdtBal(), walletUsableUsdt())
+    : Math.max(0, lastAlphaBal);
+}
 document.querySelectorAll("#swapchips .qchip").forEach(b => b.onclick = () => {
-  const inp = $(b.dataset.target);
+  const inp = $("swapamt");
   if (!inp) return;
-  const v = b.dataset.v;
-  inp.value = v === "maxusdt"
-    ? (side === "buy"
-        ? Math.max(0, curUsdtBal(), walletUsableUsdt()).toFixed(2)
-        : Math.max(0, lastAlphaBal).toFixed(8).replace(/0+$/, "").replace(/\.$/, ""))
-    : v;
+  const v = spendBase() * (Number(b.dataset.pct) || 100) / 100;
+  inp.value = side === "buy"
+    ? (Math.floor(v * 100) / 100).toFixed(2)
+    : (Math.floor(v * 1e8) / 1e8).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
   inp.dispatchEvent(new Event("input"));
 });
 

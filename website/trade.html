@@ -168,12 +168,11 @@ body.fs-lock{overflow:hidden}
       </div>
       <div id="sidehint" class="note-sm" style="margin-top:0">Spend USDT from your trade balance — ALPHA is sent to your wallet address.</div>
       <label class="note-sm" id="swaplbl">You pay (USDT)</label>
-      <input id="swapamt" class="field" type="number" min="1" step="0.01" value="1">
+      <input id="swapamt" class="field" type="number" min="0" step="any" value="10">
       <div class="qchips" id="swapchips">
-        <button type="button" class="qchip" data-target="swapamt" data-v="10">10</button>
-        <button type="button" class="qchip" data-target="swapamt" data-v="25">25</button>
-        <button type="button" class="qchip" data-target="swapamt" data-v="50">50</button>
-        <button type="button" class="qchip" data-target="swapamt" data-v="maxusdt">MAX</button>
+        <button type="button" class="qchip" data-pct="25">25%</button>
+        <button type="button" class="qchip" data-pct="50">50%</button>
+        <button type="button" class="qchip" data-pct="100">100%</button>
       </div>
       <div class="note-sm" id="swapavail"></div>
       <div class="note-sm" id="swapquote">You receive —</div>
@@ -193,6 +192,6 @@ body.fs-lock{overflow:hidden}
 </div>
 </div></section></main>
 <script src="assets/site.js?v=16"></script>
-<script src="assets/trade.js?v=21"></script>
+<script src="assets/trade.js?v=24"></script>
 <script>nav('trade');footer();</script>
 </body></html>

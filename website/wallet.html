@@ -195,7 +195,7 @@
     <div class="card">
       <h3>Trade ALPHA / USDT</h3>
       <div id="tradebal" class="walletnote" style="margin-bottom:8px">Trade desk balance: …</div>
-      <p class="walletnote">Swap from 10 USDT. Deposit or withdraw USDT from 10 USDT. ALPHA keys stay in this wallet.</p>
+      <p class="walletnote">Swap, deposit or withdraw any amount — from 0.01 USDT up. ALPHA keys stay in this wallet.</p>
       <a class="btn btn-primary" href="trade.html" style="width:100%;justify-content:center">⇄ Open trade desk — Buy / Sell ALPHA</a>
     </div>
 
@@ -227,8 +227,8 @@
           <div class="dstep">
             <span class="dnum">2</span>
             <div class="dstep-b">
-              <b>USDT amount <span class="minibadge">MIN 10</span></b>
-              <input id="wtdepamt" class="field" type="number" min="10" step="0.01" value="10">
+              <b>USDT amount <span class="minibadge">ANY</span></b>
+              <input id="wtdepamt" class="field" type="number" min="0.01" step="any" value="10">
               <div class="qchips">
                 <button type="button" class="qchip" data-target="wtdepamt" data-v="10">10</button>
                 <button type="button" class="qchip" data-target="wtdepamt" data-v="25">25</button>
@@ -264,9 +264,9 @@
           <div class="dstep">
             <span class="dnum">2</span>
             <div class="dstep-b">
-              <b>USDT amount <span class="minibadge">MIN 10</span></b>
+              <b>USDT amount <span class="minibadge">ANY</span></b>
               <div class="note-sm" id="wtwdbal" style="margin:4px 0 0">Trade balance: —</div>
-              <input id="wtwdamt" class="field" type="number" min="10" step="0.01" value="10">
+              <input id="wtwdamt" class="field" type="number" min="0.01" step="any" value="10">
               <div class="qchips">
                 <button type="button" class="qchip" data-target="wtwdamt" data-v="10">10</button>
                 <button type="button" class="qchip" data-target="wtwdamt" data-v="25">25</button>
@@ -354,7 +354,7 @@
 <script src="assets/wallet-core.js?v=28"></script>
 <script src="assets/evm.js?v=8"></script>
 <script src="assets/wallet-scan.js"></script>
-<script src="assets/wallettrade.js?v=7"></script>
+<script src="assets/wallettrade.js?v=8"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
 <script type="module" src="assets/wallet-upgrade.js?v=16"></script>
 <script>nav('wallet');footer();
