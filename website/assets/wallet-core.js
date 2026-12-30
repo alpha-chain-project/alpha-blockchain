@@ -910,7 +910,7 @@ let _refreshInFlight=false;
 function startWalletWatch(){
   if(_walletWatchOn)return;
   _walletWatchOn=true;
-  setInterval(()=>{if(!document.hidden)refresh({quiet:true});},15000);
+  setInterval(()=>{if(!document.hidden)refresh({quiet:true});},10000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh({quiet:true});});
   if(loadPending().length)watchPending();
 }

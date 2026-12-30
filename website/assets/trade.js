@@ -483,7 +483,7 @@ async function waitTransferPaid(id) {
       if (["expired", "review", "cancelled"].includes(o.status))
         throw new Error("deposit " + o.status + (o.error ? " — " + o.error : ""));
     }
-    await new Promise(r => setTimeout(r, 5000));
+    await new Promise(r => setTimeout(r, 3000));
   }
   throw new Error("deposit is still confirming on BSC — check back in a few minutes; the buy runs once it lands");
 }
@@ -549,10 +549,20 @@ function watch(id) {
       if (["paid", "expired", "review"].includes(order.status)) {
         clearInterval(poll);
         poll = null;
+        if (order.status === "paid") {
+          // tell the user exactly where the proceeds went, then refresh
+          // both wallet balances right away — no waiting for the timers
+          el.innerHTML = (order.side === "sell"
+            ? "✓ Filled — USDT payout is being sent to your BSC wallet. "
+            : "✓ Filled — ALPHA is being sent to your wallet. ") +
+            explorer(order);
+          refreshAlphaBal();
+          refreshBscUsdt();
+        }
         loadTick().catch(() => {});
       }
     } catch (e) {}
-  }, 8000);
+  }, 3000);
 }
 
 /* ---------------- wiring ---------------- */
@@ -868,7 +878,7 @@ $("limitpx") && $("limitpx").addEventListener("input", quoteNow);
   setInterval(async () => {
     try { fees = await tradeGet("trade/fees"); renderFees(); } catch (e) {}
   }, 30000);
-  setInterval(refreshAlphaBal, 30000);
+  setInterval(refreshAlphaBal, 12000);
   refreshBscUsdt();
-  setInterval(refreshBscUsdt, 20000);
+  setInterval(refreshBscUsdt, 12000);
 })();
