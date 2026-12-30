@@ -411,9 +411,9 @@ async function renderEvmCard(){
     "Chain — this is your own USDT on BSC. The trade desk spends it "+
     "directly for buys, and sells pay straight back here. Same seed "+
     "restores in MetaMask / Trust Wallet.</div>"+
-    "<details class='walletfold'><summary>My BSC address — receive USDT here</summary>"+
-    _evmRow("USDT","BEP-20 · BSC network","qr-usdt",bsc)+
-    "</details>"+
+    "<div class='note-sm' style='margin:0 0 6px'>Deposit USDT here from "+
+    "any exchange — or receive from any BSC wallet:</div>"+
+    _evmRow("Your BSC address","BEP-20 · BSC network","qr-usdt",bsc)+
     "<div class='note-sm' style='margin-top:10px'>⚡ Gas is sponsored by "+
     "the platform — no BNB needed, ever. The BNB shown is only your "+
     "wallet's spare balance.</div>";
@@ -421,8 +421,10 @@ async function renderEvmCard(){
     b.onclick=()=>_copyTxt(b.dataset.copy,b));
   card.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{
     const el=document.getElementById(b.dataset.qr);
+    const cp=b.parentElement.querySelector("[data-copy]");
+    const val=cp?cp.dataset.copy:"";
     if(typeof drawQRInto==="function"){
-      if(el.style.display==="none"){drawQRInto(el,b.dataset.copy);el.style.display="block";}
+      if(el.style.display==="none"){drawQRInto(el,val);el.style.display="block";}
       else el.style.display="none";
     }
   });
@@ -431,6 +433,11 @@ async function renderEvmCard(){
   scard.style.display="";
   scard.innerHTML=
     "<h3>Send USDT · BSC</h3>"+
+    "<div class='walletnote' style='margin-bottom:8px'>From — your BSC "+
+    "wallet: <span class='mono' id='bscfrom' title='"+_esc(bsc)+"'>"+
+    +_esc(bsc.slice(0,6))+"••••••••"+_esc(bsc.slice(-4))+"</span> "+
+    "<button class='btn btn-ghost' id='bscfromcopy' type='button' "+
+    "style='padding:2px 8px;font-size:11px'>⧉</button></div>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
     "<label class='note-sm'>To — recipient 0x address</label>"+
     "<input id='bscto' class='field' placeholder='0x…' spellcheck='false'>"+
@@ -447,6 +454,8 @@ async function renderEvmCard(){
     "<div class='note-sm' style='margin-top:10px'>Paid from your BSC "+
     "wallet — gas is sponsored by the platform, no BNB needed.</div>";
   document.getElementById("bscasset").value="usdt";
+  const fc=document.getElementById("bscfromcopy");
+  if(fc)fc.onclick=()=>_copyTxt(bsc,fc);
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
   scard.querySelectorAll(".qchip").forEach(b=>b.onclick=()=>{

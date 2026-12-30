@@ -9,7 +9,7 @@
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
 <link rel="stylesheet" href="assets/site.css?v=16">
-<link rel="stylesheet" href="assets/wallet.css?v=5">
+<link rel="stylesheet" href="assets/wallet.css?v=6">
 <meta property="og:url" content="https://alphacoin.network/wallet.html">
 <meta property="og:type" content="website">
 <meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
@@ -302,30 +302,33 @@
       <h3>Send ALPHA</h3>
       <div style="display:flex;gap:8px"><input id="toaddr" class="field" placeholder="Recipient address" spellcheck="false" style="flex:1"><button class="btn btn-ghost" onclick="scanQR('toaddr')" style="white-space:nowrap">📷 Scan</button></div>
       <input id="amount" class="field" placeholder="Amount (ALPHA)" type="number" step="any" min="0">
+      <div class="qchips" id="alphasendchips">
+        <button type="button" class="qchip" data-pct="25">25%</button>
+        <button type="button" class="qchip" data-pct="50">50%</button>
+        <button type="button" class="qchip" data-pct="100">MAX</button>
+      </div>
       <div id="sendhint" class="walletnote">Spendable amount appears after the wallet opens.</div>
       <button class="btn btn-primary" id="sendbtn" onclick="send()" style="width:100%">Send</button>
       <div id="sendstatus" class="walletnote" style="margin-top:10px;font-size:13px;color:var(--dim);min-height:1.4em"></div>
     </div>
 
     <div class="card" id="lockedcard">
-      <h3>Locked coins</h3>
-      <div style="font-size:12px;color:var(--dim);margin-bottom:8px">6-month locking period. Each batch unlocks at its own height. Nearby unlocks are shown together by day.</div>
+      <h3>🔒 Locked coins</h3>
+      <div class="walletnote" style="margin-bottom:10px">6-month locking period — each batch unlocks at its own block height. Nearby unlocks are grouped by day.</div>
       <div id="lockedcoins"><div class="txrow" style="color:var(--dim)">No locked coins</div></div>
     </div>
 
     <div class="card">
-      <details class="walletfold">
-      <summary><b>Delegate stake</b> · earn ~80% of a validator's rewards</summary>
-      <div style="font-size:12px;color:var(--dim);margin:8px 0">Bond ALPHA to a validator's address. Your stake boosts their voting power; you keep withdrawal rights and earn your share. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
+      <h3>🗳 Delegate stake</h3>
+      <div class="walletnote" style="margin-bottom:10px">Bond ALPHA to a validator — it boosts their voting power while you keep withdrawal rights and earn ~80% of their rewards. Min 100 ALPHA · <a href="validators.html#delegate" style="color:var(--accent)">how it works →</a></div>
       <input id="damt" class="field" placeholder="Amount to delegate (ALPHA, min 100)" type="number" step="any" min="100">
       <input id="dval" class="field" placeholder="Validator address (alpha1…) — pick from list" spellcheck="false" list="dvallist">
       <input id="dblocks" class="field" placeholder="Unlock after blocks (default 1000)" type="number" min="1" value="1000">
       <button class="btn btn-primary" onclick="delegateStake()" style="width:100%">Delegate</button>
       <button class="btn btn-ghost" onclick="withdrawStake()" style="width:100%;margin-top:8px">My stake — check / withdraw</button>
       <button class="btn btn-ghost" onclick="claimStake()" style="width:100%;margin-top:8px">Claim staking rewards</button>
-      <div style="font-size:11px;color:var(--dim);margin-top:6px">Stake unlocks after the chosen block count (~33 h for 1000 blocks). Withdrawal pays back to this wallet automatically once matured.</div>
+      <div class="note-sm" style="margin-top:8px">Stake unlocks after the chosen block count (~33 h for 1000 blocks). Withdrawal pays back to this wallet automatically once matured.</div>
       <div id="dstatus" style="margin-top:10px;font-size:13px;color:var(--dim)"></div>
-      </details>
     </div>
 
     <div class="card hidden" id="tokcard">
@@ -335,6 +338,7 @@
 
     <div class="card wspan">
       <h3>Activity</h3>
+      <div class="txhead"><span>Transaction</span><span class="ta-r">Amount</span><span class="ta-r">Time</span></div>
       <div id="txs" class="activityscroll"><div class="txrow" style="color:var(--dim)">loading…</div></div>
     </div>
     </div>
@@ -356,8 +360,8 @@
 </div>
 <script src="assets/site.js?v=16"></script>
 <script src="assets/bip39.js"></script>
-<script src="assets/wallet-core.js?v=30"></script>
-<script src="assets/evm.js?v=13"></script>
+<script src="assets/wallet-core.js?v=31"></script>
+<script src="assets/evm.js?v=14"></script>
 <script src="assets/wallet-scan.js"></script>
 <script src="assets/wallettrade.js?v=9"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
@@ -403,6 +407,15 @@ fetch('/api/stats').then(r=>r.json()).then(s=>{
     if(c)c.scrollIntoView({behavior:'smooth',block:'start'});
   };
 })();
+// Send ALPHA percent chips — percent of the mature spendable balance
+// (MAX leaves a small buffer so the network fee is covered)
+document.querySelectorAll("#alphasendchips .qchip").forEach(b=>b.onclick=()=>{
+  const inp=document.getElementById("amount");if(!inp)return;
+  let m=null;try{m=(typeof _lastMature!=="undefined")?_lastMature:null;}catch(e){}
+  if(!(m>0)){inp.value="";return;}
+  const p=Number(b.dataset.pct)/100;
+  inp.value=String(Math.floor(m*(p>=1?0.999:p)*1e8)/1e8);
+});
 async function claimFaucet(){
   const a=document.getElementById('faucetaddr').value.trim(),
         m=document.getElementById('faucetmsg'),

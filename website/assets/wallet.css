@@ -129,9 +129,45 @@
   flex-shrink:0;min-width:86px;font-family:var(--font-mono);font-size:11px;
   color:var(--ink-faint);white-space:nowrap;
 }
-@media(max-width:520px){
-  #wallet .txrow{flex-wrap:wrap;row-gap:2px}
-  #wallet .tx-time{min-width:0}
+
+/* activity table — type+hash left, amount middle, time right */
+#wallet .txhead{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;
+  gap:10px;align-items:center;padding:2px 4px 8px;
+  font-size:10px;letter-spacing:1.2px;text-transform:uppercase;
+  color:var(--ink-faint);font-weight:700;
+}
+#wallet .txhead .ta-r{text-align:right}
+#wallet #txs .txrow{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;
+  gap:10px;align-items:center;
+}
+#wallet #txs .txrow .tx-time{min-width:0;text-align:right}
+#wallet .tx-kind{
+  flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.6px;
+  text-transform:uppercase;padding:3px 8px;border-radius:999px;
+  border:1px solid var(--line);color:var(--ink-dim);white-space:nowrap;
+}
+#wallet .tx-kind.recv{color:var(--finality,#34e0a1);border-color:rgba(52,224,161,.35);background:rgba(52,224,161,.07)}
+#wallet .tx-kind.sent{color:var(--ink-dim)}
+#wallet .tx-kind.pend{color:var(--warn,#ffb454);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.08)}
+#wallet #txs .tx-link{
+  font-family:var(--font-mono);font-size:12px;color:var(--accent-1);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+}
+#wallet #txs .tx-amt{
+  font-family:var(--font-mono);font-size:12.5px;font-weight:700;
+  white-space:nowrap;text-align:right;
+}
+#wallet #txs .tx-amt.tx-recv{color:var(--finality,#34e0a1)}
+#wallet #txs .tx-amt.tx-sent{color:var(--ink-dim)}
+@media(max-width:560px){
+  #wallet .txhead{display:none}
+  #wallet #txs .txrow{grid-template-columns:auto minmax(0,1fr) auto;
+    row-gap:4px}
+  #wallet #txs .txrow .tx-time{grid-column:2/-1;text-align:left;min-width:0}
+  /* non-activity rows (locked coins etc.) still wrap on tiny screens */
+  #lockedcoins .txrow,#mytokens .txrow{flex-wrap:wrap;row-gap:2px}
 }
 
 /* security buttons at bottom */

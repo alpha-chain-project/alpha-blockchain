@@ -930,8 +930,10 @@ function renderActivity(txs0,pending){
   const seen=new Set((txs0||[]).map(t=>t.txid));
   const pendingIds=new Set((pending||[]).map(p=>p.txid));
   const rows=[];
+  const kindBadge=(k,cls)=>'<span class="tx-kind '+cls+'">'+k+'</span>';
   for(const p of pending||[]){
-    rows.push(`<div class="txrow">${_txTimeHtml(p)}<a href="explorer.html">${(p.txid||"").slice(0,20)}…</a> <span class="tx-pending">pending · waiting for next block</span>${p.amount?` · ${Number(p.amount).toFixed(4)} α`:""}</div>`);
+    rows.push(`<div class="txrow">${kindBadge("Pending","pend")}<a class="tx-link" href="explorer.html">${(p.txid||"").slice(0,18)}…</a>`+
+      `<span class="tx-amt">${p.amount?Number(p.amount).toFixed(4)+" α":"—"}</span>${_txTimeHtml(p)}</div>`);
   }
   const merged=[...(txs0||[]),
     ...sent.filter(s=>!seen.has(s.txid)&&!pendingIds.has(s.txid)).map(s=>({txid:s.txid,height:s.height,time:s.time,sent:true,amount:-s.amount}))];
@@ -940,7 +942,10 @@ function renderActivity(txs0,pending){
   const recvRows=merged.filter(t=>!t.sent).slice(0,12);
   const shown=[...sentRows,...recvRows].sort((a,b)=>(b.height||0)-(a.height||0));
   for(const t of shown){
-    rows.push(`<div class="txrow">${_txTimeHtml(t)}<a href="explorer.html">${(t.txid||"").slice(0,20)}…</a>${t.sent?' <span class="tx-sent">sent</span>':' <span class="tx-recv">+'+Number(t.amount||0).toFixed(4)+' α</span>'}</div>`);
+    const amt=(t.sent?"-":"+")+Math.abs(Number(t.amount||0)).toFixed(4)+" α";
+    rows.push(`<div class="txrow">${kindBadge(t.sent?"Sent":"Received",t.sent?"sent":"recv")}`+
+      `<a class="tx-link" href="explorer.html#tx/${t.txid}">${(t.txid||"").slice(0,18)}…</a>`+
+      `<span class="tx-amt ${t.sent?"tx-sent":"tx-recv"}">${amt}</span>${_txTimeHtml(t)}</div>`);
   }
   const html=rows.length?rows.join(""):'<div class="txrow" style="color:var(--dim)">no activity yet</div>';
   if(html!==_lastActivityHtml){txs.innerHTML=html;_lastActivityHtml=html;}
