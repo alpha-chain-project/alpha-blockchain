@@ -104,7 +104,6 @@ body.fs-lock{overflow:hidden}
 <div class="statrow">
   <div><span>Last price</span><b id="px">$0.10</b></div>
   <div><span>USDT in BSC wallet</span><b id="bscusdt">—</b></div>
-  <div id="usdtbalwrap"><span>USDT trade balance</span><b id="usdtbal">—</b></div>
   <div><span>ALPHA wallet balance</span><b id="alphabal">—</b></div>
 </div>
 <div class="trade-grid">
@@ -166,7 +165,7 @@ body.fs-lock{overflow:hidden}
         <input id="limitpx" class="field" type="number" min="0" step="0.000001" placeholder="0.10">
         <div class="note-sm" id="limithint">Buy limit fills when price drops to your limit · Sell limit fills when price rises to it.</div>
       </div>
-      <div id="sidehint" class="note-sm" style="margin-top:0">Spend USDT from your trade balance — ALPHA is sent to your wallet address.</div>
+      <div id="sidehint" class="note-sm" style="margin-top:0">USDT leaves your BSC wallet — ALPHA is sent to your wallet address.</div>
       <label class="note-sm" id="swaplbl">You pay (USDT)</label>
       <input id="swapamt" class="field" type="number" min="0" step="any" value="10">
       <div class="qchips" id="swapchips">
@@ -192,6 +191,6 @@ body.fs-lock{overflow:hidden}
 </div>
 </div></section></main>
 <script src="assets/site.js?v=16"></script>
-<script src="assets/trade.js?v=25"></script>
+<script src="assets/trade.js?v=26"></script>
 <script>nav('trade');footer();</script>
 </body></html>

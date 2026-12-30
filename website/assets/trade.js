@@ -221,8 +221,8 @@ function paintBal() {
   const av = $("swapavail");
   if (av) av.textContent = show
     ? (side === "buy"
-        ? "Available: " + fmtUsdt(usdt) + " USDT trade balance · " +
-          fmtUsdt(bscUsdtBal) + " USDT in BSC wallet"
+        ? "Available: " + fmtUsdt(bscUsdtBal) + " USDT in BSC wallet" +
+          (usdt > 0 ? " · " + fmtUsdt(usdt) + " USDT platform balance" : "")
         : "Available: " + fmtAlpha(lastAlphaBal) + " ALPHA in wallet")
     : "";
 }
@@ -268,8 +268,8 @@ async function loadTick() {
 
 /* ---------------- wallet gate ---------------- */
 const SIDE_HINT = {
-  buy: "Spend USDT from your trade balance — ALPHA is sent to your wallet address. Limit buy fills when price drops to your limit.",
-  sell: "ALPHA is sent to the treasury address — USDT is credited to your trade balance. Limit sell fills when price rises to your limit.",
+  buy: "USDT leaves your BSC wallet (platform covers gas) — ALPHA is sent to your wallet address. Limit buy fills when price drops to your limit.",
+  sell: "ALPHA is sent to the treasury address — USDT is paid straight to your BSC wallet. Limit sell fills when price rises to your limit.",
 };
 function setWallet(w) {
   wallet = w || null;
@@ -289,7 +289,7 @@ function setWallet(w) {
     $("alpha").dispatchEvent(new Event("change"));
   } else {
     if (ws) ws.innerHTML = `<a class="note-sm" href="wallet.html" style="color:var(--accent,#5ee6ff)">🔓 Connect wallet →</a>`;
-    if (hint) { hint.textContent = "🔒 Connect your Alpha wallet to trade — orders need a wallet on this device. Buy needs USDT in your trade balance; sell sends ALPHA to the treasury. USDT deposits/withdrawals are in your Wallet page."; hint.classList.remove("hidden"); }
+    if (hint) { hint.textContent = "🔒 Connect your Alpha wallet to trade — orders need a wallet on this device. Buy spends USDT from your BSC wallet; sell pays USDT back to it."; hint.classList.remove("hidden"); }
     if (btn) btn.disabled = true;
     window.__usdtBal = 0; usdtBalAcct = ""; lastAlphaBal = 0;
     bscUsdtBal = 0;
@@ -377,10 +377,11 @@ async function preview() {
           const why = (wallet && wallet.bsc && bscUsdtBal + 1e-9 >= amtN)
             ? "swaps under " + fmtUsdt(gasSponsorMin) +
               " USDT can't be gas-sponsored — deposit from an exchange instead (no BNB needed)"
-            : "deposit USDT from an exchange to your trade balance (no BNB needed), or wait for a sell";
-          throw new Error("Not enough USDT — trade balance " +
-            fmtUsdt(curUsdtBal()) + " · BSC wallet " +
-            fmtUsdt(bscUsdtBal) + ". " + why);
+            : "top up your BSC wallet USDT (no BNB needed — platform covers gas), or use Wallet → Deposit";
+          throw new Error("Not enough USDT — BSC wallet " +
+            fmtUsdt(bscUsdtBal) +
+            (curUsdtBal() > 0 ? " · platform balance " + fmtUsdt(curUsdtBal()) : "") +
+            ". " + why);
         }
       }
     }
@@ -388,7 +389,8 @@ async function preview() {
       ? { alpha_address: body.alpha_address, usdt: body.amount,
           limit_price: body.limit_price }
       : { alpha_address: body.alpha_address, amount: body.amount, alpha_amount: body.amount,
-          limit_price: body.limit_price } };
+          limit_price: body.limit_price,
+          bsc_address: (wallet && wallet.bsc) || "" } };
     const isLim = ordertype === "limit";
     $("swapquote").textContent = side === "buy"
       ? (isLim
@@ -399,12 +401,13 @@ async function preview() {
         : ("You receive " + q.usdt + " USDT" + (q.fee_alpha ? " (" + q.fee_alpha + " ALPHA fee)" : "")));
     const lpTxt = isLim ? " Limit price: $" + $("limitpx").value + "." : "";
     $("confirmtxt").textContent = mode === "autoswap"
-      ? (`Auto-swap ${body.amount} USDT → ~${q.alpha} ALPHA: we will send USDT from your BSC wallet ` +
-         `to the platform (the platform covers the BSC gas — no BNB needed), credit it to your ` +
-         `trade balance, then buy ALPHA to your wallet address. Takes ~1 minute.`)
+      ? (`Auto-swap ${body.amount} USDT → ~${q.alpha} ALPHA: we will send exactly ` +
+         `${body.amount} USDT from your BSC wallet to the platform (the platform covers ` +
+         `the BSC gas — no BNB needed) and buy ALPHA straight to your wallet address. ` +
+         `Nothing is left over — takes ~1 minute.`)
       : side === "buy"
       ? (`${isLim ? "Limit buy" : "Buy"}: spend ${q.usdt} USDT → receive ~${q.alpha} ALPHA${isLim ? " when price ≤ $" + $("limitpx").value : " at ~$" + q.price}. ALPHA is sent to your wallet address. USDT is held until the order fills or expires.`)
-      : (`${isLim ? "Limit sell" : "Sell"}: send ${q.alpha} ALPHA → receive ~${q.usdt} USDT${isLim ? " when price ≥ $" + $("limitpx").value : " at ~$" + q.price}.${lpTxt} After confirm you send ALPHA to the treasury address shown.`);
+      : (`${isLim ? "Limit sell" : "Sell"}: send ${q.alpha} ALPHA → receive ~${q.usdt} USDT${isLim ? " when price ≥ $" + $("limitpx").value : " at ~$" + q.price}.${lpTxt} USDT is paid directly to your BSC wallet address once the ALPHA deposit confirms.`);
     $("confirm").classList.remove("hidden");
   } catch (e) {
     setMsg(e.message, true);
@@ -831,11 +834,12 @@ function quoteNow() {
         const walletCovers = wallet && wallet.bsc &&
           bscUsdtBal + 1e-9 >= amt && amt >= gasSponsorMin;
         if (side === "buy" && amt > tradeBal + 1e-9 && !walletCovers) {
-          warn.innerHTML = `⚠ Not enough USDT — trade balance ` +
-            `${fmtUsdt(tradeBal)} · BSC wallet ${fmtUsdt(bscUsdtBal)}. ` +
-            `<a href="wallet.html" style="color:var(--accent,#5ee6ff)">Deposit USDT in Wallet →</a>`;
+          warn.innerHTML = `⚠ Not enough USDT — BSC wallet ` +
+            `${fmtUsdt(bscUsdtBal)}` +
+            (tradeBal > 0 ? ` · platform balance ${fmtUsdt(tradeBal)}` : "") +
+            `. <a href="wallet.html" style="color:var(--accent,#5ee6ff)">Deposit USDT in Wallet →</a>`;
         } else if (side === "buy" && amt > tradeBal + 1e-9) {
-          warn.textContent = `ℹ Trade balance is short — this buy will auto-deposit ` +
+          warn.textContent = `ℹ This buy will auto-deposit ` +
             `${fmtUsdt(amt)} USDT from your BSC wallet (platform covers gas).`;
         } else if (side === "sell" && acct && amt > lastAlphaBal + 1e-9) {
           warn.textContent = `⚠ Not enough ALPHA in your wallet — you have ` +
