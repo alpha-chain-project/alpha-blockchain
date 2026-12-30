@@ -1,6 +1,6 @@
 /* Wallet page — USDT deposit/withdraw for the trade desk.
-   Deposit: send USDT (BEP-20) on BSC to the treasury → auto-credited.
-   Withdraw: USDT leaves the trade balance → sent on BSC to your address. */
+   Deposit: send USDT (BEP-20) on BSC to the treasury → platform balance.
+   Withdraw: platform balance USDT → sent on BSC to any address. */
 (function () {
   const $ = id => document.getElementById(id);
   let minDep = 0.01, minWd = 0.01;   // from trade/market — no practical minimum
@@ -49,13 +49,13 @@
   }
   async function refreshBal() {
     const el = $("wtwdbal");
-    if (!acct) { if (el) el.textContent = "Trade balance: open wallet first"; return; }
+    if (!acct) { if (el) el.textContent = "Platform balance: open wallet first"; return; }
     try {
       const b = await jget("trade/balance?account=" + encodeURIComponent(acct));
       usdtBal = Number(b.usdt) || 0;
-      if (el) el.textContent = "Trade balance: " + fmt(usdtBal) + " USDT";
+      if (el) el.textContent = "Platform balance: " + fmt(usdtBal) + " USDT";
     } catch (e) {
-      if (el) el.textContent = "Trade balance: unavailable";
+      if (el) el.textContent = "Platform balance: unavailable";
     }
   }
 
@@ -114,10 +114,10 @@
     if (!BSC_RE.test(bsc)) throw new Error("Enter a valid BSC address (0x + 40 hex).");
     if (!(amt >= minWd)) throw new Error("Minimum withdrawal is " + fmt(minWd) + " USDT.");
     if (amt > usdtBal + 1e-9)
-      throw new Error("Not enough USDT in your trade balance — you have " + fmt(usdtBal) + " USDT.");
+      throw new Error("Not enough USDT on the platform — you have " + fmt(usdtBal) + " USDT.");
     return { path: "trade/withdraw",
              body: { alpha_address: acct, bsc_address: bsc, usdt: String(amt) },
-             confirm: `Withdraw ${fmt(amt)} USDT to ${bsc} on the BSC network. USDT leaves your trade balance and is sent to that address. No BNB or gas needed from you — the platform covers BSC network fees.` };
+             confirm: `Withdraw ${fmt(amt)} USDT to ${bsc} on the BSC network. USDT leaves your platform balance and is sent to that address. No BNB or gas needed from you — the platform covers BSC network fees.` };
   }
 
   async function review() {
@@ -140,7 +140,7 @@
           `— the unique tail identifies your deposit automatically. Works from ` +
           `Binance, MetaMask, Trust Wallet or any exchange — no BNB or BSC ` +
           `address needed. No USDT balance is required — this order is how you ` +
-          `add USDT to your trade balance.`;
+          `add USDT to your platform balance.`;
       }
       await jget("trade/quote?side=" + wt + "&amount=" + encodeURIComponent(quoteAmt));
       pending = v;
@@ -239,8 +239,8 @@
   document.querySelectorAll("#usdtcard .qchip").forEach(b => b.onclick = () => {
     const inp = $(b.dataset.target);
     if (!inp) return;
-    inp.value = b.dataset.v === "max"
-      ? Math.max(0, usdtBal).toFixed(2)
+    inp.value = b.dataset.pct !== undefined
+      ? Math.max(0, usdtBal * Number(b.dataset.pct) / 100).toFixed(2)
       : b.dataset.v;
     inp.dispatchEvent(new Event("input"));
   });

@@ -9,7 +9,7 @@
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
 <link rel="stylesheet" href="assets/site.css?v=16">
-<link rel="stylesheet" href="assets/wallet.css?v=4">
+<link rel="stylesheet" href="assets/wallet.css?v=5">
 <meta property="og:url" content="https://alphacoin.network/wallet.html">
 <meta property="og:type" content="website">
 <meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
@@ -196,17 +196,17 @@
     <div class="card wspan">
       <h3>⇄ Trade ALPHA / USDT</h3>
       <div id="tradebal" class="walletnote" style="margin-bottom:8px">Trade desk balance: …</div>
-      <p class="walletnote">Buy: BSC wallet se USDT → ALPHA aapke wallet mein. Sell: ALPHA → USDT seedha aapke BSC wallet mein. Koi bhi amount chalega — 0.01 USDT se upar, gas platform deta hai.</p>
+      <p class="walletnote">Buy: USDT from your BSC wallet → ALPHA to your wallet. Sell: ALPHA → USDT paid straight to your BSC wallet. Any amount from 0.01 USDT — gas covered by the platform, no BNB needed.</p>
       <div class="wacts" style="justify-content:flex-start">
         <a class="btn btn-primary" href="trade.html" style="flex:0 1 auto">⇄ Open trade desk — Buy / Sell ALPHA</a>
         <button class="btn btn-ghost" id="quickwithdraw" type="button">⇩ Platform balance → BSC wallet</button>
       </div>
-      <div class="note-sm" style="margin-top:8px">Exchange se deposit kiya hua USDT "Platform balance → BSC wallet" se nikal sakte hain — Withdraw section khul jayega. Platform BSC gas deta hai, aapko BNB nahi chahiye.</div>
+      <div class="note-sm" style="margin-top:8px">USDT deposited from an exchange can be cashed out via "Platform balance → BSC wallet" — it opens the Withdraw section below. The platform covers BSC gas; no BNB needed.</div>
     </div>
 
     <div class="card" id="usdtcard">
       <h3>USDT Deposit / Withdraw</h3>
-      <div id="wtstate" class="walletnote" style="margin-bottom:8px">USDT moves between your BSC wallet and your trade balance.</div>
+      <div id="wtstate" class="walletnote" style="margin-bottom:8px">Move USDT between exchanges and your BSC wallet — buy ALPHA or cash out. No BNB needed; the platform covers gas.</div>
       <div class="dwtabs" id="wttabs">
         <button class="dep on" data-wt="deposit" type="button">▼ Deposit USDT — add funds</button>
         <button class="wd" data-wt="withdraw" type="button">▲ Withdraw USDT — cash out</button>
@@ -214,8 +214,8 @@
       <div id="wt-deposit">
         <div class="dep-hero">
           <span class="dep-net">BSC · BEP-20</span>
-          <b>Deposit = bahar se USDT lao → trade balance mein jaye</b>
-          <p>Binance, exchange ya kisi bhi BSC wallet se USDT treasury address par bhejo — confirm hote hi wo <b>trade balance</b> mein credit ho jayega. Phir upar "Open trade desk" se ALPHA kharid/sell kar sakte hain.</p>
+          <b>Deposit USDT from any exchange → platform balance</b>
+          <p>Send USDT (BEP-20) on the BSC network to the treasury address below — Binance, Coinbase, MetaMask, Trust Wallet, any BSC wallet. Once confirmed it credits your <b>platform balance</b>, ready to buy ALPHA on the trade desk or withdraw back to any BSC address.</p>
         </div>
         <div class="dsteps">
           <div class="dstep">
@@ -240,7 +240,7 @@
                 <button type="button" class="qchip" data-target="wtdepamt" data-v="50">50</button>
                 <button type="button" class="qchip" data-target="wtdepamt" data-v="100">100</button>
               </div>
-              <div class="note-sm" style="margin:4px 0 0">Enter any amount — at review the system reserves an <b>exact amount</b> for you (e.g. 100 → 101.4837, includes a 1 USDT buffer). You send precisely that; it identifies your deposit automatically, from any wallet or exchange.</div>
+              <div class="note-sm" style="margin:4px 0 0">Enter any amount — at review the system reserves an <b>exact unique amount</b> for you (e.g. 100 → 101.4837, includes a 1 USDT buffer). Send precisely that amount; the unique tail identifies your deposit automatically, from any wallet or exchange.</div>
             </div>
           </div>
           <div class="dstep">
@@ -248,7 +248,7 @@
             <div class="dstep-b">
               <b>Review → Confirm</b>
               <div class="note-sm" style="margin:4px 0 0">The review screen shows your <b>exact unique amount</b> to send — confirm, then transfer precisely that amount (BEP-20) to the treasury address above.</div>
-              <div class="warnbox">⚠ <b>Sirf BSC network (BEP-20)</b> par bhejein. TRC-20 (Tron), ERC-20 (Ethereum) ya kisi aur network par USDT bhej diya to funds <b>permanently lost</b> — wapas nahi aayenge.</div>
+              <div class="warnbox">⚠ <b>BSC network (BEP-20) only.</b> USDT sent via TRC-20 (Tron), ERC-20 (Ethereum) or any other network is <b>permanently lost</b> — it cannot be recovered.</div>
             </div>
           </div>
         </div>
@@ -256,8 +256,8 @@
       <div id="wt-withdraw" class="hidden">
         <div class="dep-hero" style="margin-bottom:12px">
           <span class="dep-net" style="background:rgba(255,180,84,.12);border-color:rgba(255,180,84,.4);color:var(--warn,#ffb454)">CASH OUT</span>
-          <b>Withdraw = trade balance ka USDT aapke BSC wallet mein wapas</b>
-          <p>Trade balance mein pada USDT yahan se apne BSC address (Binance deposit address, MetaMask, Trust Wallet — jo bhi ho) par nikal sakte hain. Platform gas deta hai — aapko BNB nahi chahiye.</p>
+          <b>Withdraw platform balance → any BSC address</b>
+          <p>USDT held on the platform (exchange deposits, or sell payouts that couldn't send directly) can be cashed out to any BSC address — Binance deposit address, MetaMask, Trust Wallet. The platform covers gas; no BNB needed.</p>
         </div>
         <div class="dsteps">
           <div class="dstep">
@@ -275,13 +275,12 @@
             <span class="dnum">2</span>
             <div class="dstep-b">
               <b>USDT amount <span class="minibadge">ANY</span></b>
-              <div class="note-sm" id="wtwdbal" style="margin:4px 0 0">Trade balance: —</div>
+              <div class="note-sm" id="wtwdbal" style="margin:4px 0 0">Platform balance: —</div>
               <input id="wtwdamt" class="field" type="number" min="0.01" step="any" value="10">
               <div class="qchips">
-                <button type="button" class="qchip" data-target="wtwdamt" data-v="10">10</button>
-                <button type="button" class="qchip" data-target="wtwdamt" data-v="25">25</button>
-                <button type="button" class="qchip" data-target="wtwdamt" data-v="50">50</button>
-                <button type="button" class="qchip" data-target="wtwdamt" data-v="max">MAX</button>
+                <button type="button" class="qchip" data-target="wtwdamt" data-pct="25">25%</button>
+                <button type="button" class="qchip" data-target="wtwdamt" data-pct="50">50%</button>
+                <button type="button" class="qchip" data-target="wtwdamt" data-pct="100">MAX</button>
               </div>
             </div>
           </div>
@@ -356,9 +355,9 @@
 <script src="assets/site.js?v=16"></script>
 <script src="assets/bip39.js"></script>
 <script src="assets/wallet-core.js?v=30"></script>
-<script src="assets/evm.js?v=11"></script>
+<script src="assets/evm.js?v=12"></script>
 <script src="assets/wallet-scan.js"></script>
-<script src="assets/wallettrade.js?v=8"></script>
+<script src="assets/wallettrade.js?v=9"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
 <script type="module" src="assets/wallet-upgrade.js?v=16"></script>
 <script>nav('wallet');footer();
@@ -376,21 +375,21 @@ fetch('/api/stats').then(r=>r.json()).then(s=>{
     if(!w||w.classList.contains('hidden')){lastKey="";return;}
     let acct="";
     try{acct=(typeof walletAddress==="function"&&walletAddress())||"";}catch(e){}
-    if(!acct){el.textContent="Trade desk balance: open wallet first";return;}
-    if(acct!==lastKey){el.textContent="Trade desk balance: loading…";}
+    if(!acct){el.textContent="Platform balance: open wallet first";return;}
+    if(acct!==lastKey){el.textContent="Platform balance: loading…";}
     try{
       const[b,m]=await Promise.all([
         fetch('/api/trade/balance?account='+encodeURIComponent(acct),{cache:'no-store'}).then(r=>r.json()),
         fetch('/api/trade/market',{cache:'no-store'}).then(r=>r.json())]);
       const usdt=Number(b.usdt||0),px=Number(m.price||0);
-      el.innerHTML="Trade desk balance: <b style='color:var(--finality,#34e0a1)'>"
+      el.innerHTML="Platform balance: <b style='color:var(--finality,#34e0a1)'>"
         +usdt.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
         +" USDT</b> · ALPHA "+(px?"$"+px.toFixed(4):"—");
       const usd=document.getElementById('baldusd'),bEl=document.getElementById('bal');
       if(usd&&bEl){const v=parseFloat(String(bEl.textContent||'').replace(/,/g,''));
         usd.textContent=(isFinite(v)&&v>0&&px>0)?'≈ $'+(v*px).toLocaleString('en-US',{maximumFractionDigits:2}):'';}
       lastKey=acct;
-    }catch(e){el.textContent="Trade desk balance: unavailable";}
+    }catch(e){el.textContent="Platform balance: unavailable";}
   }
   setInterval(paint,8000);paint();
   // quick withdraw shortcut — jump to the USDT card's Withdraw tab

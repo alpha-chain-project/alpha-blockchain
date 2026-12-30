@@ -74,6 +74,13 @@
   border-left:3px solid var(--accent-2);
 }
 
+/* BSC/USDT card (injected by evm.js) — green edge pairs with the trade card */
+#wallet #evmcard{border-left:3px solid var(--finality,#34e0a1)}
+
+/* grid gap already spaces cards — drop the extra bottom margin inside
+   the dashboard grid so rows don't double-space */
+#wallet .wgrid>.card{margin-bottom:0}
+
 /* USDT (BSC) wallet card — injected by evm.js, sits inside .wgrid */
 #evmcard .evm-bal{
   display:flex;align-items:baseline;justify-content:space-between;gap:10px;

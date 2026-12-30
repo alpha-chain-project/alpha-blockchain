@@ -419,9 +419,9 @@ async function renderEvmCard(){
     "style='width:100%;margin-top:10px'>Send</button>"+
     "<div id='bscstatus' class='walletnote' style='margin-top:8px'></div>"+
     "</div>"+
-    "<div class='note-sm' style='margin-top:10px'>Direct sends need a little "+
-    "BNB for gas — for gas-free moves use Trade → Deposit / Withdraw above "+
-    "(the platform covers BSC gas).</div>";
+    "<div class='note-sm' style='margin-top:10px'>⚡ Gas is sponsored by "+
+    "the platform — no BNB needed, ever. The BNB shown is only your "+
+    "wallet's spare balance.</div>";
   card.querySelectorAll("[data-copy]").forEach(b=>
     b.onclick=()=>_copyTxt(b.dataset.copy,b));
   card.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{
@@ -455,8 +455,8 @@ async function _evmRefreshBals(){
     const big=document.getElementById("evmbal");
     if(big)big.innerHTML=usdt.toFixed(2)+"<small>USDT</small>";
     const gas=document.getElementById("evmgas");
-    if(gas)gas.textContent=bnb.toFixed(5)+" BNB gas";
-    el.textContent="Balance: "+usdt.toFixed(2)+" USDT · "+bnb.toFixed(5)+" BNB (gas)";
+    if(gas)gas.textContent="gas sponsored";
+    el.textContent="Balance: "+usdt.toFixed(2)+" USDT · "+bnb.toFixed(5)+" BNB";
   }catch(e){
     const big=document.getElementById("evmbal");
     if(big)big.textContent="—";
