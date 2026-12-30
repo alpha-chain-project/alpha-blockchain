@@ -1,0 +1,119 @@
+/* Alpha Wallet — dashboard polish (scoped to the wallet page) */
+
+/* ---------- hero balance card ---------- */
+.whero{
+  position:relative;overflow:hidden;text-align:center;
+  background:
+    radial-gradient(120% 90% at 50% -10%,rgba(94,230,255,.10),transparent 55%),
+    radial-gradient(90% 80% at 85% 110%,rgba(124,108,255,.10),transparent 55%),
+    var(--surface);
+  border:1px solid var(--line);
+}
+.whero::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(94,230,255,.06),transparent 30%);
+}
+.whero>*{position:relative}
+.whero-label{
+  font-size:11px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--ink-faint);font-weight:600;
+}
+.whero .bal{
+  margin:6px 0 2px;
+  background:linear-gradient(120deg,#e8edf7 20%,var(--accent-1) 55%,var(--accent-2) 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.whero-sub{
+  display:flex;align-items:baseline;justify-content:center;gap:10px;
+  color:var(--ink-dim);font-size:13px;font-weight:600;letter-spacing:.4px;
+}
+.whero-sub .usd{color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700}
+.whero .walletnote{margin-top:4px}
+
+/* address box inside hero */
+.whero .addrbox{margin-top:14px;text-align:left}
+
+/* action row — wraps cleanly on narrow screens */
+.wacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.wacts .btn{flex:0 1 auto}
+@media(max-width:520px){
+  .wacts .btn{flex:1 1 30%;min-width:96px;justify-content:center}
+}
+
+/* ---------- dashboard grid ---------- */
+.wgrid{
+  display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px;
+}
+@media(min-width:960px){
+  .wgrid{grid-template-columns:1fr 1fr}
+  .wgrid>.wspan{grid-column:1 / -1}
+}
+/* order cards sensibly on wide screens */
+@media(min-width:960px){
+  #usdtcard{grid-column:1 / -1}
+}
+
+/* ---------- card polish ---------- */
+#wallet .card{
+  border-radius:16px;
+  transition:border-color .2s,transform .2s;
+}
+#wallet .card:hover{border-color:rgba(94,230,255,.28)}
+#wallet .card h3{letter-spacing:.2px}
+
+/* trade desk card — accent edge */
+#wallet .card:has(#tradebal){
+  border-color:rgba(124,108,255,.35);
+  background:linear-gradient(180deg,rgba(124,108,255,.07),var(--surface) 55%);
+}
+
+/* ---------- form polish ---------- */
+#wallet .field{
+  transition:border-color .15s,box-shadow .15s;
+}
+#wallet .field:focus{
+  outline:none;border-color:var(--accent-1);
+  box-shadow:0 0 0 3px rgba(94,230,255,.12);
+}
+#wallet input[type=number]::-webkit-inner-spin-button,
+#wallet input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#wallet input[type=number]{-moz-appearance:textfield;appearance:textfield}
+
+/* deposit/withdraw tabs — segmented control */
+.dwtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;
+  background:var(--bg-0);border:1px solid var(--line);border-radius:12px;padding:4px}
+.dwtabs button{
+  border:none;background:transparent;color:var(--ink-dim);
+  padding:10px 8px;border-radius:9px;font-weight:700;font-size:13px;
+  cursor:pointer;transition:.15s;
+}
+.dwtabs button.on{color:var(--ink)}
+.dwtabs button.dep.on{background:linear-gradient(135deg,rgba(52,224,161,.18),rgba(52,224,161,.05));color:var(--finality,#34e0a1)}
+.dwtabs button.wd.on{background:linear-gradient(135deg,rgba(255,180,84,.18),rgba(255,180,84,.05));color:var(--warn,#ffb454)}
+
+/* steps inside deposit flow */
+.dsteps{display:flex;flex-direction:column;gap:10px}
+
+/* activity list — tighter, scrollable */
+#wallet .activityscroll{max-height:340px;overflow-y:auto;scrollbar-width:thin}
+#wallet .txrow{display:flex;align-items:center;gap:10px;padding:9px 4px;
+  border-bottom:1px solid var(--line-soft);font-size:13px}
+#wallet .txrow:last-child{border-bottom:none}
+
+/* security buttons at bottom */
+#wallet>.btn{margin-top:4px}
+
+/* ---------- small screens ---------- */
+@media(max-width:720px){
+  .whero{padding:20px 16px}
+  .whero .bal{font-size:clamp(28px,9vw,40px)}
+  #wallet .card{padding:16px}
+  .depaddr{flex-direction:column;align-items:stretch}
+  .depaddr .btn{width:100%}
+  #wallet .fieldrow{flex-direction:column}
+  #wallet .fieldrow .btn{width:100%}
+}
+@media(max-width:420px){
+  .whero-sub{flex-direction:column;gap:2px}
+  .qchip{padding:5px 11px;font-size:11px}
+}
