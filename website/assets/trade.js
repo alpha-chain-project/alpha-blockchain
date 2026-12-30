@@ -806,10 +806,13 @@ $("alpha").addEventListener("change", () => { refreshAlphaBal(); quoteNow(); });
    buy  → the larger single funding source (trade balance or BSC wallet,
           since a buy can't split across both)
    sell → the ALPHA balance in the connected wallet */
+// selling the literal entire balance can never work — the ALPHA deposit
+// tx itself needs a small network fee on top, so MAX leaves a buffer
+const SELL_FEE_BUFFER = 0.01;
 function spendBase() {
   return side === "buy"
     ? Math.max(0, curUsdtBal(), walletUsableUsdt())
-    : Math.max(0, lastAlphaBal);
+    : Math.max(0, lastAlphaBal - SELL_FEE_BUFFER);
 }
 document.querySelectorAll("#swapchips .qchip").forEach(b => b.onclick = () => {
   const inp = $("swapamt");
@@ -854,6 +857,11 @@ function quoteNow() {
         } else if (side === "sell" && acct && amt > lastAlphaBal + 1e-9) {
           warn.textContent = `⚠ Not enough ALPHA in your wallet — you have ` +
             `${fmtAlpha(lastAlphaBal)} ALPHA. Sell only what your wallet holds.`;
+        } else if (side === "sell" && acct && amt > 0 &&
+                   amt > lastAlphaBal - SELL_FEE_BUFFER - 1e-9) {
+          warn.textContent = `⚠ Selling your entire balance can't work — the ` +
+            `ALPHA send needs a small network fee on top. Tap MAX or leave ` +
+            `~${SELL_FEE_BUFFER} ALPHA in the wallet.`;
         } else warn.textContent = "";
       }
       setMsg("");
