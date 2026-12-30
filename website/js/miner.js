@@ -128,6 +128,7 @@
   // ---- miner state ----
   var running = false, work = null, poolMode = false;
   var workers = [], hashes = 0, t0 = 0;
+  var rateH = 0, rateT = 0, lastRate = 0;   // rolling hashrate over ~0.5s windows
   var sharesOk = 0, sharesBad = 0, blocksFound = 0, pendingAlpha = 0;
   var pendingBlocks = [], shareBatch = [], drainTimer = null, workTimer = null;
   var wakeLock = null, paused = false;
@@ -411,7 +412,12 @@
   function renderStats() {
     var el = document.getElementById("mine-stats");
     if (!el) return;
-    var rate = t0 ? (hashes / ((Date.now() - t0) / 1000)) : 0;
+    var now = Date.now();
+    if (now - rateT >= 500) {
+      lastRate = (hashes > rateH) ? (hashes - rateH) / ((now - rateT) / 1000) : 0;
+      rateH = hashes; rateT = now;
+    }
+    var rate = lastRate;
     var rateTxt = rate >= 1e6 ? (rate/1e6).toFixed(2)+" MH/s" :
                   rate >= 1e3 ? (rate/1e3).toFixed(1)+" kH/s" :
                   rate.toFixed(0)+" H/s";
@@ -458,6 +464,7 @@
       pendingBlocks = []; shareBatch = [];
       gpuOk = false; gpuTested = false;
       t0 = Date.now();
+      rateH = 0; rateT = t0; lastRate = 0;
       spawnWorkers(threadCount());
       initGpu();
       drainTimer = setInterval(drain, 2500);

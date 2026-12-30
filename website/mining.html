@@ -274,13 +274,13 @@ currently offline while mainnet is the focus; it will return for testing.</p>
 More CPU processes use more of the machine. On a full desktop, 8 processes can keep the processors near full load.
 The hashrate shown by the desktop miner is counted from hashes it actually performed.
 SHA-256d (v1 blocks) / SHA3-256(SHA256d) (v2 blocks), same class as early
-Bitcoin CPU mining with an added quantum margin.</div>
+Bitcoin CPU mining with an added quantum margin. The browser hashrate is measured over the last half-second, so it shows the current speed rather than an average since Start.</div>
 <div class="note"><b>Mainnet is live</b> — PoW-v2 mining from genesis; PoS finality and
 post-quantum signatures are consensus rules on mainnet. The external
 audit program continues post-launch. Testnet coins have no value.</div>
 </div></section>
 </main>
-<script src="assets/site.js?v=17"></script><script src="js/pow.js?v=3"></script><script src="js/gpu-miner.js?v=1"></script><script src="js/miner.js?v=4"></script><script>
+<script src="assets/site.js?v=17"></script><script src="js/pow.js?v=3"></script><script src="js/gpu-miner.js?v=1"></script><script src="js/miner.js?v=5"></script><script>
 nav('mine');footer();
 AlphaMiner.bind();
 document.getElementById('mine-start').onclick = function () {
