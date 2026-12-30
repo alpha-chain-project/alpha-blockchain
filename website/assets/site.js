@@ -53,10 +53,10 @@ const ic = k => `<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="current
 /* top nav = daily actions; everything else grouped under "More" */
 const NAV = [
   ['index.html','Home','home','home'],
-  ['trade.html','Trade','trade','trade'],
   ['coin.html','ALPHA Coin','coin','coin'],
   ['explorer.html','Explorer','expl','expl'],
   ['wallet.html','Wallet','wallet','wallet'],
+  ['trade.html','Trade','trade','trade'],
   ['mining.html','Mining','mine','mine'],
   ['community.html','Community','comm','comm'],
 ];
@@ -126,6 +126,12 @@ function nav(active) {
   };
   n.querySelectorAll('.nl-links a').forEach(a =>
     a.addEventListener('click', close));
+  // "More" dropdown closes on any click outside it — <details> alone only
+  // toggles when the summary itself is clicked again
+  document.addEventListener('click', e => {
+    const d = n.querySelector('.navmore');
+    if (d && d.open && !d.contains(e.target)) d.removeAttribute('open');
+  });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') close();
   });
