@@ -403,6 +403,10 @@ async function seedFromInput(s,pass){ // accepts 12 words OR 128-hex seed
   return mnemonicToSeed(words.join(" "),pass);
 }
 let KEY=null,ADDR=null,ADDR2=null,HD=null;   // HD={seed,index,addrs[],mnemonic}
+/* wallet-core also loads on non-wallet pages (e.g. trade.html) purely so
+   orders can auto-send — when the wallet UI elements are absent we skip
+   every DOM update and run "headless" */
+const WALLET_UI=!!document.getElementById("setup");
 /* ---- BIP32 HD (m/44'/0'/0'/0/i) — one seed → unlimited segwit addresses ---- */
 const te=new TextEncoder();
 async function hmac512(key,data){
@@ -542,15 +546,18 @@ async function useHD(){
   _lastGoodBal=null;_lastTxs=[];
   KEY={priv:HD.cur.priv,pub:HD.cur.pub};
   ADDR=ADDR2=HD.addrs[HD.addrs.length-1];
-  document.getElementById("setup").classList.add("hidden");
-  const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
-  document.getElementById("wallet").classList.remove("hidden");
-  document.getElementById("myaddr").innerHTML=
-    "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
-  drawQR(ADDR2);checkMintParams();pokeIdle();updSecBadge();
-  const sb=document.getElementById("seedbtn");if(sb)sb.style.display="";
-  const secb=document.getElementById("securebtn");if(secb)secb.style.display=(HD&&!HD.pass)?"":"none";
+  if(WALLET_UI){
+    document.getElementById("setup").classList.add("hidden");
+    const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
+    document.getElementById("wallet").classList.remove("hidden");
+    document.getElementById("myaddr").innerHTML=
+      "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
+    drawQR(ADDR2);checkMintParams();pokeIdle();updSecBadge();
+    const sb=document.getElementById("seedbtn");if(sb)sb.style.display="";
+    const secb=document.getElementById("securebtn");if(secb)secb.style.display=(HD&&!HD.pass)?"":"none";
+  }
   restoreCachedBalance();
+  if(!WALLET_UI)return;
   const up=await waitForUpgrade();
   if(up)await up();
   else refresh();
@@ -598,6 +605,7 @@ function useKey(priv){
   KEY={priv,pub:privToPub(priv)};
   ADDR=addrFromPub(KEY.pub);
   ADDR2=segwitAddr(KEY.pub);
+  if(!WALLET_UI)return;
   document.getElementById("setup").classList.add("hidden");
   const opening=document.getElementById("opening");if(opening)opening.classList.add("hidden");
   document.getElementById("wallet").classList.remove("hidden");
@@ -1151,7 +1159,7 @@ function setSendBusy(on){
 /* ---- HD send: spends from any derived address, change → fresh address ---- */
 async function hdSend(o){
   o=o||{};
-  const st=o.st||document.getElementById("sendstatus");
+  const st=o.st||document.getElementById("sendstatus")||{textContent:"",innerHTML:""};
   if(_sendBusy){if(st)st.textContent="send already in progress…";return;}
   setSendBusy(true);
   if(st)st.textContent="Preparing send…";
@@ -1265,19 +1273,24 @@ async function hdSend(o){
       rememberBroadcast(txid,c.pay/1e8);
     }
     ADDR=ADDR2=HD.addrs[HD.addrs.length-1];
-    document.getElementById("myaddr").innerHTML="<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
-    drawQR(ADDR2);
-    st.innerHTML='<span style="color:var(--green)">'
-      +(txids.length>1?("Sent in "+txids.length+" transactions. "):"Sent. ")
-      +"Waiting for the next block.</span>";
-    refresh({quiet:true});
-  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+sendErrorText(e).replace(/\n/g,"<br>")+"</span>";}
+    if(WALLET_UI){
+      document.getElementById("myaddr").innerHTML="<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>HD WALLET</div><b style='color:var(--gold);font-size:15px;word-break:break-all'>"+ADDR2+"</b>";
+      drawQR(ADDR2);
+      st.innerHTML='<span style="color:var(--green)">'
+        +(txids.length>1?("Sent in "+txids.length+" transactions. "):"Sent. ")
+        +"Waiting for the next block.</span>";
+      refresh({quiet:true});
+    }else{
+      st.textContent="Sent — waiting for the next block.";
+    }
+    return txids;
+  }catch(e){if(o.headless)throw e;st.innerHTML='<span style="color:#ff7b72">'+sendErrorText(e).replace(/\n/g,"<br>")+"</span>";}
   finally{setSendBusy(false);}
 }
 async function send(o){
   if(HD)return hdSend(o);
   o=o||{};
-  const st=o.st||document.getElementById("sendstatus");
+  const st=o.st||document.getElementById("sendstatus")||{textContent:"",innerHTML:""};
   if(_sendBusy){if(st)st.textContent="send already in progress…";return;}
   setSendBusy(true);
   if(st)st.textContent="Preparing send…";
@@ -1358,9 +1371,14 @@ async function send(o){
       localStorage.setItem(sentKey(),JSON.stringify(log.slice(0,50)));
     }catch(e){}
     rememberBroadcast(txid,sats/1e8);
-    st.innerHTML='<span style="color:var(--green)">Sent. Waiting for the next block, usually 1–3 minutes.</span>';
-    refresh({quiet:true});
-  }catch(e){st.innerHTML='<span style="color:#ff7b72">'+sendErrorText(e).replace(/\n/g,"<br>")+"</span>";}
+    if(WALLET_UI){
+      st.innerHTML='<span style="color:var(--green)">Sent. Waiting for the next block, usually 1–3 minutes.</span>';
+      refresh({quiet:true});
+    }else{
+      st.textContent="Sent — waiting for the next block.";
+    }
+    return [txid];
+  }catch(e){if(o.headless)throw e;st.innerHTML='<span style="color:#ff7b72">'+sendErrorText(e).replace(/\n/g,"<br>")+"</span>";}
   finally{setSendBusy(false);}
 }
 /* ---- coin control: manual UTXO selection (Bitcoin Core "coins" tab) ---- */
@@ -1866,6 +1884,19 @@ function showSetup(){
   document.getElementById("setup").classList.remove("hidden");
 }
 (async()=>{
+  if(!WALLET_UI){
+    // headless page (trade desk etc.) — load keys silently so orders can
+    // auto-send; an encrypted wallet still asks for its passphrase once
+    try{
+      const h=await hdLoad();
+      if(h){HD=h;HD.cur=h.cur||await deriveAddr(hexToB(h.seed),h.index);await useHD();return;}
+    }catch(e){}
+    try{
+      const p=await loadKey();
+      if(p){KEY={priv:p};useKey(p);return;}
+    }catch(e){}
+    return;
+  }
   if(savedWalletOnDevice()){
     document.getElementById("setup").classList.add("hidden");
     const opening=document.getElementById("opening");if(opening)opening.classList.remove("hidden");

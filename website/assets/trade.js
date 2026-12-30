@@ -430,8 +430,10 @@ async function confirm() {
     const order = await tradePost(pending.path, pending.body);
     $("confirm").classList.add("hidden");
     $("result").classList.remove("hidden");
+    const isSell = order.side === "sell";
     const payHtml = order.pay_to
-      ? `<div class="note-sm">Send ${order.pay_amount} ${order.pay_asset} (BEP-20) to:<br>` +
+      ? `<div class="note-sm">${isSell ? "Sending" : "Send"} ${order.pay_amount} ` +
+        `${order.pay_asset} to:<br>` +
         `<span class="mono" style="word-break:break-all">${order.pay_to}</span> ` +
         `<button class="btn btn-ghost" id="copypay" type="button" style="padding:2px 8px;font-size:12px">⧉ Copy</button></div>`
       : "";
@@ -442,6 +444,27 @@ async function confirm() {
       navigator.clipboard && navigator.clipboard.writeText(order.pay_to);
       cp.textContent = "Copied ✓";
     };
+    /* sells are fully automatic: the order Confirm above was the approval,
+       so broadcast the ALPHA deposit straight from the connected wallet —
+       no second manual send. Falls back to manual instructions on error. */
+    if (isSell && typeof send === "function") {
+      const st = $("ordstat");
+      try {
+        st.textContent = "Preparing secure send…";
+        // funds usually sit on the quantum-hybrid address — derive its
+        // keys once so send() routes through the ML-DSA path
+        if (window.HD && !window.HD.hybrid && window.alphaShowUpgrade)
+          await window.alphaShowUpgrade();
+        st.textContent = `Sending ${order.pay_amount} ALPHA to the treasury…`;
+        await send({ to: order.pay_to, amt: Number(order.pay_amount),
+                     confirm: false, headless: true });
+        st.textContent = "✓ ALPHA sent — waiting for block confirmation…";
+      } catch (e) {
+        st.innerHTML = `Auto-send failed: ${e.message} — send ` +
+          `${order.pay_amount} ALPHA manually from Wallet → Send ALPHA ` +
+          `to the address above before the order expires.`;
+      }
+    }
     watch(order.id);
     loadTick().catch(() => {});
   } catch (e) {

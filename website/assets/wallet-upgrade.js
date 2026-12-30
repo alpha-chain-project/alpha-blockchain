@@ -314,10 +314,10 @@ window.alphaShowUpgrade = async function () {
       window.alphaRenderAddrs();
       drawQR(HD.hybrid.addr);
     }
-    await window.refresh();
+    if (document.getElementById("setup")) await window.refresh();
   } catch (e) {
     console.warn("hybrid wallet", e);
-    await window.refresh();
+    if (document.getElementById("setup")) await window.refresh();
   } finally {
     _upgradeBusy = false;
   }
@@ -348,7 +348,7 @@ window.send = async function (o) {
   o = o || {};
   const HD = window.HD;
   if (!HD || !HD.hybrid) return _send(o);
-  const st = o.st || document.getElementById("sendstatus");
+  const st = o.st || document.getElementById("sendstatus") || { textContent: "", innerHTML: "" };
   const to = o.to !== undefined ? o.to : document.getElementById("toaddr").value.trim();
   const amt = o.amt !== undefined ? o.amt : parseFloat(document.getElementById("amount").value);
   if (_hybridSendBusy) {
@@ -389,9 +389,13 @@ window.send = async function (o) {
     st.innerHTML = '<span style="color:var(--green)">'
       + (txids.length > 1 ? ("Sent in " + txids.length + " transactions. ") : "Sent. ")
       + "Waiting for the next block.</span>";
-    if (window.watchPending) window.watchPending();
-    refresh({ quiet: true });
+    if (!o.headless) {
+      if (window.watchPending) window.watchPending();
+      refresh({ quiet: true });
+    }
+    return txids;
   } catch (e) {
+    if (o.headless) throw e;
     st.textContent = hybridSendError(e);
   } finally {
     _hybridSendBusy = false;
