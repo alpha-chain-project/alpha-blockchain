@@ -955,6 +955,9 @@ async function updateSendHint(){
   if(!hint)return;
   const addr=(HD&&HD.hybrid&&HD.hybrid.addr)||walletAddress();
   if(!addr){hint.textContent="Spendable amount appears after the wallet opens.";return;}
+  // same watermark rule as Send USDT — own address as ghost text
+  const ta=document.getElementById("toaddr");
+  if(ta)ta.placeholder=addr.slice(0,10)+"••••"+addr.slice(-4)+" — your wallet";
   try{
     const u=await(await fetch("/api/utxos/"+addr)).json();
     const tip=u.height||0;
@@ -1154,7 +1157,9 @@ async function hdSend(o){
   if(st)st.textContent="Preparing send…";
   await paintSoon();
   try{
-    const to=o.to!==undefined?o.to:document.getElementById("toaddr").value.trim();
+    const toRaw=o.to!==undefined?o.to:document.getElementById("toaddr").value.trim();
+    const toM=String(toRaw).match(/alpha1[0-9a-z]{20,}/i);
+    const to=toM?toM[0]:toRaw;
     const amt=o.amt!==undefined?o.amt:parseFloat(document.getElementById("amount").value);
     if(!amt||amt<=0)throw new Error("enter amount");
     const sats=Math.round(amt*1e8);
@@ -1278,7 +1283,10 @@ async function send(o){
   if(st)st.textContent="Preparing send…";
   await paintSoon();
   try{
-    const to=o.to!==undefined?o.to:document.getElementById("toaddr").value.trim();
+    const toRaw=o.to!==undefined?o.to:document.getElementById("toaddr").value.trim();
+    // tolerate QR payloads — pull the alpha1… address out of URIs/text
+    const toM=String(toRaw).match(/alpha1[0-9a-z]{20,}/i);
+    const to=toM?toM[0]:toRaw;
     const amt=o.amt!==undefined?o.amt:parseFloat(document.getElementById("amount").value);
     if(!amt||amt<=0)throw new Error("enter amount");
     const sats=Math.round(amt*1e8);

@@ -431,13 +431,16 @@ async function renderEvmCard(){
   // Card 2 — the send form only, paired with Send ALPHA in the grid
   const scard=_evmCard("evmsendcard","card","#sendcard");
   scard.style.display="";
+  // same layout as the Send ALPHA card: recipient row with scan button,
+  // amount, percent chips, balance line, send, status
   scard.innerHTML=
     "<h3>Send USDT · BSC</h3>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
-    "<label class='note-sm'>To — recipient BSC address</label>"+
-    "<input id='bscto' class='field mono' spellcheck='false'>"+
-    "<label class='note-sm'>Amount (USDT)</label>"+
-    "<input id='bscamt' class='field' type='number' min='0' step='any' placeholder='0.00'>"+
+    "<div style='display:flex;gap:8px'>"+
+    "<input id='bscto' class='field mono' spellcheck='false' style='flex:1'>"+
+    "<button class='btn btn-ghost' onclick='scanQR(\"bscto\")' "+
+    "style='white-space:nowrap'>📷 Scan</button></div>"+
+    "<input id='bscamt' class='field' type='number' min='0' step='any' placeholder='Amount (USDT)'>"+
     "<div class='qchips'>"+
     "<button class='qchip' data-pct='25' type='button'>25%</button>"+
     "<button class='qchip' data-pct='50' type='button'>50%</button>"+
@@ -508,11 +511,15 @@ async function ensureBnbGas(addr,st){
 async function evmSendClick(){
   const st=document.getElementById("bscstatus"),btn=document.getElementById("bscsendbtn");
   const asset=document.getElementById("bscasset").value,
-        to=(document.getElementById("bscto").value||"").trim(),
+        toRaw=(document.getElementById("bscto").value||"").trim(),
         amt=(document.getElementById("bscamt").value||"").trim();
+  // accept scanned QR payloads too — pull the 0x address out of
+  // ethereum: URIs or plain text
+  const toM=toRaw.match(/0x[0-9a-fA-F]{40}/);
+  const to=toM?toM[0]:toRaw;
   st.textContent="";btn.disabled=true;
   try{
-    if(!/^0x[0-9a-fA-F]{40}$/.test(to))throw new Error("enter a valid 0x address");
+    if(!toM)throw new Error("enter a valid 0x address");
     if(!(Number(amt)>0))throw new Error("enter an amount");
     st.textContent="signing locally…";
     let signer=null;
