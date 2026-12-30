@@ -194,14 +194,16 @@
 
     <div class="wgrid">
     <div class="card wspan">
-      <h3>⇄ Trade ALPHA / USDT</h3>
-      <div id="tradebal" class="walletnote" style="margin-bottom:8px">Trade desk balance: …</div>
-      <p class="walletnote">Buy: USDT from your BSC wallet → ALPHA to your wallet. Sell: ALPHA → USDT paid straight to your BSC wallet. Any amount from 0.01 USDT — gas covered by the platform, no BNB needed.</p>
-      <div class="wacts" style="justify-content:flex-start">
-        <a class="btn btn-primary" href="trade.html" style="flex:0 1 auto">⇄ Open trade desk — Buy / Sell ALPHA</a>
-        <button class="btn btn-ghost" id="quickwithdraw" type="button">⇩ Platform balance → BSC wallet</button>
+      <div class="wrow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">⇄ Trade ALPHA / USDT</h3>
+        <span id="tradebal" class="walletnote" style="margin:0">…</span>
       </div>
-      <div class="note-sm" style="margin-top:8px">USDT deposited from an exchange can be cashed out via "Platform balance → BSC wallet" — it opens the Withdraw section below. The platform covers BSC gas; no BNB needed.</div>
+      <p class="walletnote" style="margin-top:8px">Buy: USDT from your BSC wallet → ALPHA to your wallet. Sell: ALPHA → USDT paid straight to your BSC wallet. Any amount from 0.01 USDT — gas covered by the platform, no BNB needed.</p>
+      <div class="wacts" style="justify-content:flex-start">
+        <a class="btn btn-primary" href="trade.html">⇄ Open trade desk — Buy / Sell</a>
+        <button class="btn btn-ghost" id="quickwithdraw" type="button">⇩ Withdraw platform balance</button>
+      </div>
+      <div class="note-sm" style="margin-top:8px">Platform balance = USDT deposited from an exchange (or a sell payout that couldn't send directly). Cash out anytime via Withdraw — it opens the section below.</div>
     </div>
 
     <div class="card" id="usdtcard">
@@ -355,7 +357,7 @@
 <script src="assets/site.js?v=16"></script>
 <script src="assets/bip39.js"></script>
 <script src="assets/wallet-core.js?v=30"></script>
-<script src="assets/evm.js?v=12"></script>
+<script src="assets/evm.js?v=13"></script>
 <script src="assets/wallet-scan.js"></script>
 <script src="assets/wallettrade.js?v=9"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>

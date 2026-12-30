@@ -376,35 +376,61 @@ function _evmRow(label,hint,qrid,val){
     "<div id='"+qrid+"' style='display:none;margin-top:8px;text-align:center'></div>"+
     "</div>";
 }
+function _evmCard(id,cls,anchorSel){
+  let card=document.getElementById(id);
+  if(card)return card;
+  card=document.createElement("div");
+  card.className=cls;card.id=id;
+  const anchor=document.querySelector(anchorSel);
+  if(anchor)anchor.insertAdjacentElement("afterend",card);
+  else{const h=document.getElementById("wallet");if(h)h.appendChild(card);}
+  return card;
+}
 async function renderEvmCard(){
   const host=document.getElementById("wallet");
   if(!host||host.classList.contains("hidden"))return;
   const acct=await _evmAccount();
-  if(!acct)return;
+  if(!acct){_evmFor=null;
+    ["evmcard","evmsendcard"].forEach(i=>{const c=document.getElementById(i);
+      if(c)c.style.display="none";});
+    return;}
   _evmPublishIdentity();
   const bsc=acct.addr;
   if(bsc===_evmFor)return;
   _evmFor=bsc;
-  let card=document.getElementById("evmcard");
-  if(!card){
-    card=document.createElement("div");
-    card.className="card";card.id="evmcard";
-    // sit inside the dashboard grid right after the Send ALPHA card so
-    // the two "send" cards pair up on desktop
-    const anchor=document.getElementById("sendcard")||host.querySelector(".card");
-    anchor?anchor.insertAdjacentElement("afterend",card):host.appendChild(card);
-  }
+  // Card 1 — your own BSC wallet (balance + receive address). Full width,
+  // parked right after the Deposit/Withdraw card so all platform-USDT UI
+  // stays together.
+  const card=_evmCard("evmcard","card wspan","#usdtcard");
+  card.style.display="";
   card.innerHTML=
     "<h3>USDT wallet · BSC</h3>"+
     "<div class='evm-bal'><span class='big' id='evmbal'>…</span>"+
     "<span class='gas' id='evmgas'></span></div>"+
-    "<div class='walletnote' style='margin-bottom:10px'>BEP-20 · BNB Smart Chain — "+
-    "same seed restores in MetaMask / Trust Wallet.</div>"+
+    "<div class='walletnote' style='margin-bottom:10px'>BEP-20 · BNB Smart "+
+    "Chain — this is your own USDT on BSC. The trade desk spends it "+
+    "directly for buys, and sells pay straight back here. Same seed "+
+    "restores in MetaMask / Trust Wallet.</div>"+
     "<details class='walletfold'><summary>My BSC address — receive USDT here</summary>"+
     _evmRow("USDT","BEP-20 · BSC network","qr-usdt",bsc)+
     "</details>"+
-    "<div style='border-top:1px solid var(--line);padding-top:12px;margin-top:12px'>"+
-    "<h3 style='margin:0 0 4px'>Send USDT on BSC</h3>"+
+    "<div class='note-sm' style='margin-top:10px'>⚡ Gas is sponsored by "+
+    "the platform — no BNB needed, ever. The BNB shown is only your "+
+    "wallet's spare balance.</div>";
+  card.querySelectorAll("[data-copy]").forEach(b=>
+    b.onclick=()=>_copyTxt(b.dataset.copy,b));
+  card.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{
+    const el=document.getElementById(b.dataset.qr);
+    if(typeof drawQRInto==="function"){
+      if(el.style.display==="none"){drawQRInto(el,b.dataset.copy);el.style.display="block";}
+      else el.style.display="none";
+    }
+  });
+  // Card 2 — the send form only, paired with Send ALPHA in the grid
+  const scard=_evmCard("evmsendcard","card","#sendcard");
+  scard.style.display="";
+  scard.innerHTML=
+    "<h3>Send USDT · BSC</h3>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
     "<label class='note-sm'>To — recipient 0x address</label>"+
     "<input id='bscto' class='field' placeholder='0x…' spellcheck='false'>"+
@@ -418,25 +444,12 @@ async function renderEvmCard(){
     "<button class='btn btn-primary' id='bscsendbtn' type='button' "+
     "style='width:100%;margin-top:10px'>Send</button>"+
     "<div id='bscstatus' class='walletnote' style='margin-top:8px'></div>"+
-    "</div>"+
-    "<div class='note-sm' style='margin-top:10px'>⚡ Gas is sponsored by "+
-    "the platform — no BNB needed, ever. The BNB shown is only your "+
-    "wallet's spare balance.</div>";
-  card.querySelectorAll("[data-copy]").forEach(b=>
-    b.onclick=()=>_copyTxt(b.dataset.copy,b));
-  card.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{
-    const el=document.getElementById(b.dataset.qr);
-    const cp=b.parentElement.querySelector("[data-copy]");
-    const val=cp?cp.dataset.copy:"";
-    if(typeof drawQRInto==="function"){
-      if(el.style.display==="none"){drawQRInto(el,val);el.style.display="block";}
-      else el.style.display="none";
-    }
-  });
+    "<div class='note-sm' style='margin-top:10px'>Paid from your BSC "+
+    "wallet — gas is sponsored by the platform, no BNB needed.</div>";
   document.getElementById("bscasset").value="usdt";
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
-  card.querySelectorAll("#evmcard .qchip").forEach(b=>b.onclick=()=>{
+  scard.querySelectorAll(".qchip").forEach(b=>b.onclick=()=>{
     const v=(window.__bscUsdtBal||0)*(Number(b.dataset.pct)||100)/100;
     if(v>0)document.getElementById("bscamt").value=v.toFixed(2);
   });
