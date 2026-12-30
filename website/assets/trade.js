@@ -545,8 +545,28 @@ function watch(id) {
       const order = await tradeGet("trade/order/" + id);
       const el = $("ordstat");
       if (!el) return;
-      el.innerHTML = `Status: ${order.status}` + explorer(order) + (order.error ? " · " + order.error : "");
-      if (["paid", "expired", "review"].includes(order.status)) {
+      const canCancel = order.status === "open" && !order.txhash;
+      el.innerHTML = `Status: ${order.status}` + explorer(order) +
+        (order.error ? " · " + order.error : "") +
+        (canCancel ? ` <button class="btn btn-ghost" id="ordcancel" ` +
+          `type="button" style="padding:2px 10px;font-size:12px">` +
+          `✕ Cancel order</button>` : "");
+      const cb = $("ordcancel");
+      if (cb) cb.onclick = async () => {
+        cb.disabled = true;
+        try {
+          await tradePost("trade/cancel",
+            { id: order.id, alpha_address: order.alpha_address });
+          el.innerHTML = "Order cancelled — nothing was sent, no funds " +
+            "were moved.";
+          clearInterval(poll); poll = null;
+          refreshAlphaBal(); refreshBscUsdt();
+        } catch (e) {
+          cb.disabled = false;
+          el.innerHTML += ` <span class="note-sm">(${e.message})</span>`;
+        }
+      };
+      if (["paid", "expired", "review", "cancelled"].includes(order.status)) {
         clearInterval(poll);
         poll = null;
         if (order.status === "paid") {
