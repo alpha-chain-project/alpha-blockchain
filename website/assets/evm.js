@@ -460,7 +460,10 @@ async function renderEvmCard(){
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
   scard.querySelectorAll(".qchip").forEach(b=>b.onclick=()=>{
-    const v=(window.__bscUsdtBal||0)*(Number(b.dataset.pct)||100)/100;
+    // floor to cents — toFixed() rounds UP (10.9265 → "10.93") and a
+    // rounded-up MAX exceeds the real balance → on-chain revert
+    const v=Math.floor((window.__bscUsdtBal||0)*
+      (Number(b.dataset.pct)||100)/100*100)/100;
     if(v>0)document.getElementById("bscamt").value=v.toFixed(2);
   });
 }
@@ -527,6 +530,16 @@ async function evmSendClick(){
       signer=await evmTradeSigner();
       if(!signer)throw new Error("wallet key unavailable — open the Wallet page once on this device");
       await ensureBnbGas(signer.addr,st);
+      st.textContent="checking balance…";
+      // pre-flight: never broadcast a transfer the contract will revert —
+      // a failed tx still burns the sponsored BNB gas
+      const balH=await bscRpc("eth_call",[{to:USDT_BSC,
+        data:"0x70a08231"+_b2hex(_pad32(_addrToInt(signer.addr)))},"latest"]);
+      const balWei=_hexQty(balH),amtWei=_parseTokenAmount(amt);
+      if(amtWei>balWei)
+        throw new Error("amount exceeds your USDT balance ("+
+          (Number(balWei)/1e18).toFixed(4)+" USDT) — a failed send still "+
+          "costs gas, so it was not broadcast");
       st.textContent="sending USDT…";
     }
     const txh=asset==="usdt"?await evmSendUsdt(to,amt,signer):await evmSendBnb(to,amt);

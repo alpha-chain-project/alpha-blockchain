@@ -307,7 +307,7 @@ async function detectWallet() {
   const load = s => new Promise(res => { const j = document.createElement("script");
     j.src = s; j.onload = res; j.onerror = res; document.head.appendChild(j); });
   try {
-    await load("assets/evm.js?v=8");
+    await load("assets/evm.js?v=9");
     if (typeof evmAddrFromStoredWallet !== "function") { setWallet(null); return; }
     const w = await evmAddrFromStoredWallet();
     setWallet(w);
@@ -537,7 +537,9 @@ async function autoSwap() {
     // auto-swap deposits carry the EXACT buy amount — the sender's BSC
     // address identifies the order, so nothing is left over in the trade
     // balance afterwards
-    const buyAmt = Number(amt.toFixed(2));
+    // floor to cents — toFixed() can round UP past the real BSC balance
+    // (10.9265 → "10.93") and the USDT transfer would revert on-chain
+    const buyAmt = Math.floor(amt * 100) / 100;
     if (bscUsdtBal + 1e-9 < buyAmt)
       throw new Error("BSC wallet has " + fmtUsdt(bscUsdtBal) +
         " USDT but this buy needs " + fmtUsdt(buyAmt) +
@@ -554,7 +556,7 @@ async function autoSwap() {
     await waitTransferPaid(dep.id);
     step("⑥ Deposit confirmed — buying ALPHA…");
     const order = await tradePost("trade/buy", {
-      alpha_address: acct, usdt: amt.toFixed(2) });
+      alpha_address: acct, usdt: buyAmt.toFixed(2) });
     res.innerHTML = `<div class="okbox">Swap done — order ${order.id} is ${order.status}.</div>` +
       `<div class="note-sm">USDT left your BSC wallet for the platform; ALPHA is sent to ` +
       `<span class="mono">${acct.slice(0, 14)}…</span> once the buy settles.</div>` +
