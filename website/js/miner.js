@@ -70,6 +70,61 @@
     return stateToBytes(st);
   }
 
+  function hexToBytes(hex) {
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++)
+      out[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return out;
+  }
+
+  function sha256_32(input) {
+    var blk = new Uint8Array(64);
+    blk.set(input, 0);
+    blk[32] = 0x80;
+    blk[62] = 0x01;
+    var st = H0.slice();
+    compress(st, blk, 0);
+    return stateToBytes(st);
+  }
+
+  // CPU reference digest lanes — used to verify the GPU shader
+  // produces bit-identical results before trusting its hits.
+  function cpuDigestLanes(w, n) {
+    var hdr = hexToBytes(w.data);
+    var version = (hdr[0] | (hdr[1] << 8) | (hdr[2] << 16) | (hdr[3] << 24)) >>> 0;
+    var useV2 = version >= 0x40000000;
+    var mid = H0.slice();
+    compress(mid, hdr, 0);
+    var b2 = new Uint8Array(64);
+    b2.set(hdr.subarray(64, 76), 0);
+    b2[16] = 0x80;
+    b2[62] = 0x02; b2[63] = 0x80;
+    n = n >>> 0;
+    b2[12] = n & 255; b2[13] = (n >>> 8) & 255;
+    b2[14] = (n >>> 16) & 255; b2[15] = (n >>> 24) & 255;
+    var st = mid.slice();
+    compress(st, b2, 0);
+    var h2 = sha256_32(stateToBytes(st));
+    if (useV2 && window.AlphaPow) h2 = AlphaPow.sha3_256(h2);
+    var lanes = new Array(8);
+    for (var j = 0; j < 8; j++) {
+      lanes[j] = ((h2[31 - 4 * j] << 24) | (h2[30 - 4 * j] << 16) |
+                  (h2[29 - 4 * j] << 8) | h2[28 - 4 * j]) >>> 0;
+    }
+    return { lanes: lanes, useV2: useV2 };
+  }
+
+  function targetLanes(hex) {
+    if (!hex) return null;
+    var b = hexToBytes(hex);
+    var lanes = new Array(8);
+    for (var j = 0; j < 8; j++) {
+      lanes[j] = ((b[4 * j] << 24) | (b[4 * j + 1] << 16) |
+                  (b[4 * j + 2] << 8) | b[4 * j + 3]) >>> 0;
+    }
+    return lanes;
+  }
+
   // ---- miner state ----
   var running = false, work = null, poolMode = false;
   var workers = [], hashes = 0, t0 = 0;
@@ -77,6 +132,8 @@
   var pendingBlocks = [], shareBatch = [], drainTimer = null, workTimer = null;
   var wakeLock = null, paused = false;
   var ADDR_KEY = "alpha-mine-addr";
+  var gpu = null, gpuOk = false, gpuTested = false, gpuWorkCtx = null;
+  var gpuTestTimer = null;
 
   function isPhone() {
     return window.matchMedia("(max-width: 720px), (pointer: coarse)").matches;
@@ -177,7 +234,8 @@
       setStatus((paused ? "Paused (tab hidden) — " : "Mining — ") +
                 "height " + w.height + " · " + algo +
                 (pooled ? " · pool" : " · solo") +
-                " · " + workers.length + " thread(s)" + note);
+                " · " + workers.length + " thread(s)" +
+                (gpuOk ? " + GPU" : "") + note);
       broadcastWork(true);
       scheduleWork(25000);
       if (poolMode) refreshPool();
@@ -203,6 +261,100 @@
                        tid: i, stride: workers.length, chunk: chunk });
     });
     if (andGo) workers.forEach(function (wk) { wk.postMessage({ cmd: "go" }); });
+    if (gpu && gpuWorkCtx !== work) gpuPushWork();
+  }
+
+  // ---- WebGPU backend (optional; CPU workers always run too) ----
+  function initGpu() {
+    if (gpu || !window.GpuMiner || !navigator.gpu) return;
+    GpuMiner.create({
+      onHashes: function (n) { hashes += n; renderStats(); },
+      onError: function () {
+        if (gpu) { gpu.destroy(); gpu = null; gpuWorkCtx = null; gpuOk = false; }
+      },
+      onHit: function (nonce, kind) {
+        if (!gpuOk) return;
+        if (kind === 1) {
+          if (pendingBlocks.length < 2000) pendingBlocks.push(nonce >>> 0);
+        } else if (kind === 2) {
+          if (shareBatch.length < 4000) shareBatch.push(nonce >>> 0);
+        }
+      }
+    }).then(function (g) {
+      if (!g || !running) { if (g) g.destroy(); return; }
+      gpu = g;
+      gpuWorkCtx = null;
+      if (work) gpuPushWork();
+    }).catch(function () {});
+  }
+
+  function gpuPushWork() {
+    if (!gpu || !work) return;
+    var hdr = hexToBytes(work.data);
+    var version = (hdr[0] | (hdr[1] << 8) | (hdr[2] << 16) | (hdr[3] << 24)) >>> 0;
+    var mid = H0.slice();
+    compress(mid, hdr, 0);
+    var b2 = new Uint8Array(64);
+    b2.set(hdr.subarray(64, 76), 0);
+    b2[16] = 0x80; b2[62] = 0x02; b2[63] = 0x80;
+    var block2w = new Array(16);
+    for (var i = 0; i < 16; i++) {
+      block2w[i] = ((b2[i * 4] << 24) | (b2[i * 4 + 1] << 16) |
+                    (b2[i * 4 + 2] << 8) | b2[i * 4 + 3]) >>> 0;
+    }
+    gpu.setWork({
+      midstate: mid.map(function (v) { return v >>> 0; }),
+      block2: block2w,
+      targetLanes: targetLanes(work.target),
+      poolLanes: work.pool_target ? targetLanes(work.pool_target) : null,
+      useV2: version >= 0x40000000,
+      debugNonce: 0
+    });
+    gpuWorkCtx = work;
+    gpu.start();
+    gpuTested = false;
+    if (gpuTestTimer) { clearInterval(gpuTestTimer); gpuTestTimer = null; }
+    // verify GPU digest == CPU digest for the debug nonce; retry a few
+    // times since a slow GPU may not have reached it on the first read
+    var tries = 0;
+    gpuTestTimer = setInterval(function () {
+      if (!gpu || gpuTested || gpu.broken) {
+        clearInterval(gpuTestTimer);
+        if (gpu && gpu.broken) { gpu.destroy(); gpu = null; gpuWorkCtx = null; }
+        return;
+      }
+      if (++tries > 8) {
+        clearInterval(gpuTestTimer);
+        gpuTested = true;
+        gpu.stop(); gpu.destroy(); gpu = null; gpuWorkCtx = null;
+        setStatus("GPU miner timed out — CPU only.");
+        renderStats();
+        return;
+      }
+      gpu.readDigest(function (got) {
+        // shader writes {nonce, 8 digest lanes, 0x00C0FFEE} for the
+        // first nonce of each round — wait for the marker, then check
+        // the lanes against the CPU reference for that same nonce
+        if ((got[9] >>> 0) !== 0x00C0FFEE) return;
+        clearInterval(gpuTestTimer);
+        gpuTested = true;
+        var want = cpuDigestLanes(work, got[0] >>> 0).lanes;
+        var ok = true;
+        for (var i = 0; i < 8; i++)
+          if ((got[1 + i] >>> 0) !== (want[i] >>> 0)) { ok = false; break; }
+        if (ok) {
+          gpuOk = true;
+          setStatus("GPU miner verified — CPU + GPU mining together.");
+        } else {
+          gpu.stop();
+          gpu.destroy();
+          gpu = null;
+          gpuWorkCtx = null;
+          setStatus("GPU miner failed verification — CPU only.");
+        }
+        renderStats();
+      });
+    }, 2500);
   }
 
   function onWorkerMsg(m) {
@@ -304,8 +456,10 @@
       paused = false;
       hashes = 0; sharesOk = 0; sharesBad = 0; blocksFound = 0; pendingAlpha = 0;
       pendingBlocks = []; shareBatch = [];
+      gpuOk = false; gpuTested = false;
       t0 = Date.now();
       spawnWorkers(threadCount());
+      initGpu();
       drainTimer = setInterval(drain, 2500);
       holdWake();
       setStatus("Fetching work…");
@@ -317,6 +471,8 @@
       if (drainTimer) { clearInterval(drainTimer); drainTimer = null; }
       if (workTimer) { clearTimeout(workTimer); workTimer = null; }
       if (work) flushPending(work.workid);
+      if (gpu) { gpu.stop(); gpu.destroy(); gpu = null; gpuWorkCtx = null; gpuOk = false; }
+      if (gpuTestTimer) { clearInterval(gpuTestTimer); gpuTestTimer = null; }
       killWorkers();
       dropWake();
       work = null;
@@ -341,10 +497,12 @@
         if (document.hidden) {
           paused = true;
           workers.forEach(function (wk) { wk.postMessage({ cmd: "stop" }); });
+          if (gpu) gpu.stop();
           setStatus("Paused — keep this tab open and on screen to mine.");
         } else {
           paused = false;
           holdWake();
+          if (gpu) gpu.start();
           if (work) {
             broadcastWork(true);
             setStatus("Mining resumed.");
