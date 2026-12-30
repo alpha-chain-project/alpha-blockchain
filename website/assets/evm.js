@@ -434,7 +434,7 @@ async function renderEvmCard(){
   scard.innerHTML=
     "<h3>Send USDT · BSC</h3>"+
     "<input id='bscasset' type='hidden' value='usdt'>"+
-    "<label class='note-sm'>To — recipient 0x address</label>"+
+    "<label class='note-sm'>To — recipient BSC address</label>"+
     "<input id='bscto' class='field mono' spellcheck='false'>"+
     "<label class='note-sm'>Amount (USDT)</label>"+
     "<input id='bscamt' class='field' type='number' min='0' step='any' placeholder='0.00'>"+
@@ -449,10 +449,11 @@ async function renderEvmCard(){
     "<div class='note-sm' style='margin-top:10px'>Paid from your BSC "+
     "wallet — gas is sponsored by the platform, no BNB needed.</div>";
   document.getElementById("bscasset").value="usdt";
-  // prefill the recipient box with your own BSC address — editable, same
-  // as the Send ALPHA "Recipient address" field
+  // own BSC address as the input watermark (placeholder) — the box stays
+  // empty for typing, the ghost text shows whose wallet this is
   const toInp=document.getElementById("bscto");
-  if(toInp&&!toInp.value.trim())toInp.value=bsc;
+  if(toInp)toInp.placeholder=
+    bsc.slice(0,6)+"••••••••"+bsc.slice(-4)+" — your wallet";
   _evmRefreshBals();
   document.getElementById("bscsendbtn").onclick=evmSendClick;
   scard.querySelectorAll(".qchip").forEach(b=>b.onclick=()=>{
