@@ -88,15 +88,17 @@ body.fs-lock{overflow:hidden}
   .charthint{margin:4px 0;font-size:11px}
   /* activity table — fit the phone width instead of scrolling sideways:
      drop the Address column and tighten padding */
-  #actcard .tablecard{overflow-x:visible}
-  #actcard table{min-width:0;display:table}
-  #actcard th,#actcard td{padding:5px 4px;font-size:11.5px;white-space:nowrap}
+  #actcard .tablecard{overflow-x:visible;padding:0}
+  #actcard table{min-width:0;display:table;width:100%;border-collapse:collapse}
+  #actcard th,#actcard td{padding:6px 4px;font-size:11.5px;white-space:nowrap}
   #actcard th:nth-child(3),#actcard td:nth-child(3){display:none}
   .chartctl{width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
-    scrollbar-width:none;padding-bottom:2px}
+    scrollbar-width:none;padding-bottom:2px;gap:4px}
   .chartctl::-webkit-scrollbar{display:none}
-  .ctf{flex-shrink:0}
+  .ctf{flex-shrink:0;padding:3px}
   .ctf button{padding:5px 9px;font-size:11px}
+  .chartnav{gap:4px;margin-top:6px}
+  .cnavbtn{width:30px;height:30px;font-size:14px}
   #fsbtn{flex-shrink:0}
   .depaddr{flex-direction:column;align-items:stretch;padding:10px}
   .depaddr .btn{width:100%}
