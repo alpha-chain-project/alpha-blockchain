@@ -640,6 +640,7 @@ const pendingKey=()=>"alpha_pending_"+(walletAddress()||ADDR2||ADDR||"w");
 let _refreshSeq=0;
 let _lastGoodBal=null;
 let _lastActivityHtml="";
+let _lastTradeAct=[];   // last trade/activity feed for this account
 let _lastTxs=[];
 let _walletWatchOn=false;
 let _pendingWatch=null;
@@ -777,7 +778,7 @@ function watchPending(){
       setWalletNote(left.length+" transaction"+(left.length>1?"s":"")+" pending"
         +(pendingAmt?" · "+pendingAmt.toFixed(4)+" ALPHA":"")
         +" · usually confirms in 1–3 minutes");
-      renderActivity(_lastTxs,left);
+      renderActivity(_lastTxs,left,_lastTradeAct);
     }
     if(left.length<before)await refresh({quiet:true,skipPending:true});
     if(!left.length){
@@ -809,7 +810,30 @@ function _txTimeHtml(t){
           d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   return'<span class="tx-time" title="'+d.toLocaleString()+'">'+s+"</span>";
 }
-function renderActivity(txs0,pending){
+function _txKindBadge(k,cls){return '<span class="tx-kind '+cls+'">'+k+'</span>';}
+function _tradeActRow(t){
+  const LBL={buy:"Buy ALPHA",sell:"Sell ALPHA",deposit:"USDT Deposit",withdraw:"USDT Withdraw"};
+  const badge=_txKindBadge(LBL[t.kind]||t.kind||"Trade",
+    (t.kind==="buy"||t.kind==="deposit")?"recv":"sent");
+  const st=t.status?" · "+t.status:"";
+  let amt,info;
+  if(t.kind==="buy"){
+    amt="+"+Number(t.alpha||0).toFixed(4)+" α";
+    info=Number(t.usdt||0).toFixed(2)+" USDT → ALPHA"+st;
+  }else if(t.kind==="sell"){
+    amt="+"+Number(t.usdt||0).toFixed(2)+" USDT";
+    info=Number(t.alpha||0).toFixed(4)+" α → USDT"+st;
+  }else if(t.kind==="deposit"){
+    amt="+"+Number(t.usdt||0).toFixed(2)+" USDT";
+    info="BSC → platform"+st;
+  }else{
+    amt="-"+Number(t.usdt||0).toFixed(2)+" USDT";
+    info="platform → BSC"+st;
+  }
+  return `<div class="txrow">${badge}<span class="tx-link" style="color:var(--dim)">${info}</span>`+
+    `<span class="tx-amt">${amt}</span>${_txTimeHtml({time:t.ts})}</div>`;
+}
+function renderActivity(txs0,pending,tradeAct){
   const txs=document.getElementById("txs");
   if(!txs)return;
   let sent=[];try{sent=JSON.parse(localStorage.getItem(sentKey())||"[]");}catch(e){}
@@ -824,15 +848,19 @@ function renderActivity(txs0,pending){
   const merged=[...(txs0||[]),
     ...sent.filter(s=>!seen.has(s.txid)&&!pendingIds.has(s.txid)).map(s=>({txid:s.txid,height:s.height,time:s.time,sent:true,amount:-s.amount}))];
   merged.sort((a,b)=>(b.height||0)-(a.height||0));
-  const sentRows=merged.filter(t=>t.sent).slice(0,8);
-  const recvRows=merged.filter(t=>!t.sent).slice(0,12);
-  const shown=[...sentRows,...recvRows].sort((a,b)=>(b.height||0)-(a.height||0));
-  for(const t of shown){
+  // unified feed — platform trade events (USDT deposits, buys, sells,
+  // withdrawals) interleaved with ALPHA chain sends/receives by time
+  const entries=[];
+  for(const t of tradeAct||[])entries.push({ts:Number(t.ts)||0,html:_tradeActRow(t)});
+  for(const t of merged.slice(0,30)){
     const amt=(t.sent?"-":"+")+Math.abs(Number(t.amount||0)).toFixed(4)+" α";
-    rows.push(`<div class="txrow">${kindBadge(t.sent?"Sent":"Received",t.sent?"sent":"recv")}`+
+    entries.push({ts:Number(t.time||t.ts||0),html:
+      `<div class="txrow">${kindBadge(t.sent?"Sent":"Received",t.sent?"sent":"recv")}`+
       `<a class="tx-link" href="explorer.html#tx/${t.txid}">${(t.txid||"").slice(0,18)}…</a>`+
-      `<span class="tx-amt ${t.sent?"tx-sent":"tx-recv"}">${amt}</span>${_txTimeHtml(t)}</div>`);
+      `<span class="tx-amt ${t.sent?"tx-sent":"tx-recv"}">${amt}</span>${_txTimeHtml(t)}</div>`});
   }
+  entries.sort((a,b)=>b.ts-a.ts);
+  entries.slice(0,20).forEach(e=>rows.push(e.html));
   const html=rows.length?rows.join(""):'<div class="txrow" style="color:var(--dim)">no activity yet</div>';
   if(html!==_lastActivityHtml){txs.innerHTML=html;_lastActivityHtml=html;}
 }
@@ -889,6 +917,13 @@ async function refresh(opts){
     return bmap;
   })();
   const histP=Promise.all(histAddrs.map(ad=>fetch("/api/address/"+ad).then(r=>r.json()).catch(()=>null)));
+  const tradeP=(async()=>{
+    const a=walletAddress();if(!a)return null;
+    try{
+      const d=await(await fetch("/api/trade/activity?account="+encodeURIComponent(a)+"&limit=40",{cache:"no-store"})).json();
+      return (d&&d.activity)||[];
+    }catch(e){return _lastTradeAct;}
+  })();
   try{
     const bmap=await balP;
     for(const ad of addrs){
@@ -935,7 +970,9 @@ async function refresh(opts){
       .map(t=>{const bv=t.display_balance??t.balance??t.amount??0;
         return `<div class="txrow"><a href="tokens.html" style="color:var(--accent)">${esc((t.name||t.token_id||"").slice(0,24))}</a> <span style="color:var(--green)">bal ${typeof bv==="number"?bv.toFixed(4):bv}</span></div>`;}).join("");
   }else if(tc)tc.classList.add("hidden");
-  renderActivity(txs0,pending);
+  const tradeAct=await tradeP;
+  if(tradeAct)_lastTradeAct=tradeAct;
+  renderActivity(txs0,pending,_lastTradeAct);
   const pendingAmt=(pending||[]).reduce((s,p)=>s+(Number(p.amount)||0),0);
   if(pending.length)
     setWalletNote(pending.length+" transaction"+(pending.length>1?"s":"")+" pending"

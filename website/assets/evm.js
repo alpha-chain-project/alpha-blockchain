@@ -401,7 +401,7 @@ async function renderEvmCard(){
   // Card 1 — your own BSC wallet (balance + receive address). Full width,
   // parked right after the Deposit/Withdraw card so all platform-USDT UI
   // stays together.
-  const card=_evmCard("evmcard","card wspan","#usdtcard");
+  const card=_evmCard("evmcard","card wspan","#wallet .whero");
   card.style.display="";
   card.innerHTML=
     "<h3>USDT wallet · BSC</h3>"+
