@@ -555,8 +555,17 @@ async function autoSwap() {
     step(`⑤ Deposit sent — confirming on BSC… <a href="https://bscscan.com/tx/${txh}" target="_blank" rel="noopener">view tx</a>`);
     await waitTransferPaid(dep.id);
     step("⑥ Deposit confirmed — buying ALPHA…");
-    const order = await tradePost("trade/buy", {
-      alpha_address: acct, usdt: buyAmt.toFixed(2) });
+    // the settler auto-buys for_swap deposits server-side — if it already
+    // created the buy, reuse that order instead of double-buying
+    let order = null;
+    try {
+      const depO = await tradeGet("trade/order/" + dep.id);
+      if (depO && depO.buy_id)
+        order = await tradeGet("trade/order/" + depO.buy_id);
+    } catch (e) {}
+    if (!order)
+      order = await tradePost("trade/buy", {
+        alpha_address: acct, usdt: buyAmt.toFixed(2) });
     res.innerHTML = `<div class="okbox">Swap done — order ${order.id} is ${order.status}.</div>` +
       `<div class="note-sm">USDT left your BSC wallet for the platform; ALPHA is sent to ` +
       `<span class="mono">${acct.slice(0, 14)}…</span> once the buy settles.</div>` +

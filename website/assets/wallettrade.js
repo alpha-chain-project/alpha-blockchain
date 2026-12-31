@@ -155,7 +155,8 @@
       if (!(amt >= minDep)) throw new Error("Minimum is " + fmt(minDep) + " USDT.");
       return { kind: "buy",
                path: "trade/deposit",
-               body: { alpha_address: acct, bsc_address: "", usdt: String(amt) },
+               body: { alpha_address: acct, bsc_address: "", usdt: String(amt),
+                       for_swap: true },
                confirm: "" };   // filled by review() once the unique amount is known
     }
     if (wt === "sell") {
@@ -328,6 +329,14 @@
            stays withdrawable on the platform tab) */
         if (kind === "buy" && o.status === "paid" && !chainBuyTried) {
           chainBuyTried = true;
+          // the settler auto-buys for_swap deposits server-side — reuse
+          // that order if it already exists instead of double-buying
+          if (o.buy_id) {
+            el.innerHTML = `Deposit confirmed — ALPHA buy order ${o.buy_id} placed. ` +
+              `<span class="note-sm">Waiting for settlement…</span>`;
+            watch(o.buy_id, "order");
+            return;
+          }
           const buyAmt = floor2(o.usdt);
           el.innerHTML = `Deposit received — buying ALPHA with ${fmt(buyAmt)} USDT…`;
           try {
