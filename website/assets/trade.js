@@ -169,59 +169,6 @@ function renderActivity(items) {
   $("activity").innerHTML = rows.join("");
 }
 
-/* ---------------- my orders ---------------- */
-const SIDE_CLS = { buy: "bid", sell: "ask" };
-function _ordTime(ts) {
-  const d = new Date((ts || 0) * 1000);
-  return d.toLocaleDateString("en-GB") + " " +
-    d.toLocaleTimeString("en-GB", { hour12: false });
-}
-let _myOrdersAt = 0;
-async function loadMyOrders(force) {
-  const tb = $("myorders"), hint = $("myordershint");
-  if (!tb) return;
-  // the tick polls every ~1.2s — orders don't need that rate and the API
-  // rate-limits; refresh at most every 8s (or on demand)
-  if (!force && Date.now() - _myOrdersAt < 8000) return;
-  _myOrdersAt = Date.now();
-  const acct = acct0() || (wallet ? wallet.alpha : "");
-  if (!acct) {
-    tb.innerHTML = '<tr><td colspan="6" class="note-sm">Connect your wallet to see your orders.</td></tr>';
-    if (hint) hint.textContent = "Connect your wallet to see your buy and sell orders — every order is listed here automatically.";
-    return;
-  }
-  try {
-    const d = await tradeGet("trade/orders?account=" + encodeURIComponent(acct) + "&limit=100");
-    const orders = d.orders || [];
-    const head = '<tr><th>Time</th><th>Side</th><th>Pay</th><th>Get</th><th>Price</th><th>Status</th></tr>';
-    if (!orders.length) {
-      tb.innerHTML = head + '<tr><td colspan="6" class="note-sm">No orders yet — buys and sells will appear here automatically.</td></tr>';
-      if (hint) hint.textContent = "Your buy and sell orders for " + acct.slice(0, 14) + "…";
-      return;
-    }
-    const body = orders.map(o => {
-      const isBuy = o.side === "buy";
-      const pay = isBuy ? fmtUsdt(o.pay_amount || o.usdt) + " USDT"
-                        : fmtAlpha(o.pay_amount || o.alpha) + " ALPHA";
-      const get = isBuy ? fmtAlpha(o.alpha) + " ALPHA"
-                        : fmtUsdt(o.usdt) + " USDT";
-      const px = o.price ? "$" + Number(o.price).toFixed(4) : "—";
-      const st = (o.status || "") + (o.error ? " · " + o.error : "");
-      const tx = o.payout_txid
-        ? ` <a class="note-sm" href="explorer.html#tx/${o.payout_txid}" style="color:var(--accent,#5ee6ff)">tx</a>` : "";
-      return `<tr><td>${_ordTime(o.created)}</td>` +
-        `<td class="${SIDE_CLS[o.side] || ""}">${isBuy ? "BUY" : "SELL"}</td>` +
-        `<td>${pay}</td><td>${get}</td><td>${px}</td>` +
-        `<td class="note-sm">${st}${tx}</td></tr>`;
-    }).join("");
-    tb.innerHTML = head + body;
-    if (hint) hint.textContent = orders.length + " order" + (orders.length === 1 ? "" : "s") +
-      " · newest first — buys and sells settle automatically.";
-  } catch (e) {
-    tb.innerHTML = '<tr><td colspan="6" class="note-sm">Could not load orders — retrying…</td></tr>';
-  }
-}
-
 function renderFees() {
   const box = $("feebox");
   if (!box) return;
@@ -320,9 +267,6 @@ async function loadTick() {
   const u = $("chartupd");
   if (u) u.textContent = "Updated " + new Date().toLocaleTimeString();
   renderActivity(j.activity || j.trades);
-  loadMyOrders().catch(() => {});
-  // order statuses move faster than the 8s list refresh — keep the
-  // in-flight order's own poll untouched (watch()), this is display only
 }
 
 /* ---------------- wallet gate ---------------- */
@@ -345,7 +289,6 @@ function setWallet(w) {
     if (btn) btn.disabled = false;
     refreshAlphaBal();
     refreshBscUsdt();
-    loadMyOrders(true).catch(() => {});
     $("alpha").dispatchEvent(new Event("change"));
   } else {
     if (ws) ws.innerHTML = `<a class="note-sm" href="wallet.html" style="color:var(--accent,#5ee6ff)">🔓 Connect wallet →</a>`;
