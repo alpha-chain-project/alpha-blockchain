@@ -246,6 +246,8 @@ async function loadTick() {
   const pxEl = $("px");
   const newPx = Number(market.price) || 0;
   pxEl.textContent = fmtPrice(market.price);
+  const pxb = $("pxbadge");
+  if (pxb) pxb.textContent = fmtPrice(market.price);
   if (window.__prevPx && newPx !== window.__prevPx) {
     pxEl.style.color = newPx > window.__prevPx
       ? "var(--finality,#34e0a1)" : "var(--danger,#ff5d6c)";
