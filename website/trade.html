@@ -84,6 +84,7 @@ body.fs-lock{overflow:hidden}
 .dstep-b>b{font-size:13px;color:var(--ink)}
 .okbox{color:var(--finality)}.errbox{color:var(--danger)}
 .note-sm{font-size:12px;color:var(--ink-dim);margin:8px 0;overflow-wrap:anywhere}
+.hintpx{float:right;color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700;font-size:12px}
 @media(max-width:640px){
   .statrow{grid-template-columns:repeat(2,1fr);gap:8px}
   #chart{height:240px}
@@ -144,8 +145,8 @@ body.fs-lock{overflow:hidden}
           <button id="fsbtn" class="mini" title="Fullscreen">⛶</button>
         </div>
       </div>
-      <p class="note-sm charthint">Live candles — updates every second. <span id="chartupd"></span> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset</p>
-      <p class="note-sm charthint-mobile" style="display:none">Live · <span id="chartupd-mobile"></span></p>
+      <p class="note-sm charthint">Live candles — <span id="chartupd"></span> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset <span class="hintpx"></span></p>
+      <p class="note-sm charthint-mobile" style="display:none">Live · <span id="chartupd-mobile"></span><span class="hintpx"></span></p>
       <canvas id="chart" width="720" height="280"></canvas>
       <div class="chartnav">
         <button type="button" id="navolder" class="cnavbtn" title="Older candles">‹</button>
@@ -213,6 +214,6 @@ body.fs-lock{overflow:hidden}
 <script src="assets/wallet-core.js?v=36"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
 <script type="module" src="assets/wallet-upgrade.js?v=18"></script>
-<script src="assets/trade.js?v=40"></script>
+<script src="assets/trade.js?v=41"></script>
 <script>nav('trade');footer();</script>
 </body></html>

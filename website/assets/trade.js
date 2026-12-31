@@ -285,6 +285,9 @@ async function loadTick() {
   if (u) u.textContent = "Updated " + new Date().toLocaleTimeString();
   const um = $("chartupd-mobile");
   if (um) um.textContent = new Date().toLocaleTimeString();
+  document.querySelectorAll(".hintpx").forEach(e => {
+    e.textContent = fmtPrice(market.price);
+  });
   renderActivity(j.activity || j.trades);
 }
 
