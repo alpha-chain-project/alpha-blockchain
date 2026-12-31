@@ -176,9 +176,14 @@ function _ordTime(ts) {
   return d.toLocaleDateString("en-GB") + " " +
     d.toLocaleTimeString("en-GB", { hour12: false });
 }
-async function loadMyOrders() {
+let _myOrdersAt = 0;
+async function loadMyOrders(force) {
   const tb = $("myorders"), hint = $("myordershint");
   if (!tb) return;
+  // the tick polls every ~1.2s — orders don't need that rate and the API
+  // rate-limits; refresh at most every 8s (or on demand)
+  if (!force && Date.now() - _myOrdersAt < 8000) return;
+  _myOrdersAt = Date.now();
   const acct = acct0() || (wallet ? wallet.alpha : "");
   if (!acct) {
     tb.innerHTML = '<tr><td colspan="6" class="note-sm">Connect your wallet to see your orders.</td></tr>';
@@ -316,6 +321,8 @@ async function loadTick() {
   if (u) u.textContent = "Updated " + new Date().toLocaleTimeString();
   renderActivity(j.activity || j.trades);
   loadMyOrders().catch(() => {});
+  // order statuses move faster than the 8s list refresh — keep the
+  // in-flight order's own poll untouched (watch()), this is display only
 }
 
 /* ---------------- wallet gate ---------------- */
@@ -338,6 +345,7 @@ function setWallet(w) {
     if (btn) btn.disabled = false;
     refreshAlphaBal();
     refreshBscUsdt();
+    loadMyOrders(true).catch(() => {});
     $("alpha").dispatchEvent(new Event("change"));
   } else {
     if (ws) ws.innerHTML = `<a class="note-sm" href="wallet.html" style="color:var(--accent,#5ee6ff)">🔓 Connect wallet →</a>`;
