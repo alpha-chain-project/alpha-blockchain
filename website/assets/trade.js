@@ -142,6 +142,23 @@ function drawChart(allCandles) {
     ctx.font = "11px monospace";
     ctx.fillText(fmtPrice(live), pad + 4, y(live) - 4);
   }
+  // live price badge — top-right corner of the chart, always visible
+  if (live > 0) {
+    const label = fmtPrice(live);
+    ctx.font = "bold 13px monospace";
+    const tw = ctx.measureText(label).width + 20;
+    const bx = w - pad - tw, by = 6;
+    ctx.fillStyle = "rgba(11,14,20,.85)";
+    ctx.strokeStyle = "rgba(52,224,161,.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, tw, 24, 7);
+    else ctx.rect(bx, by, tw, 24);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#34e0a1";
+    ctx.fillText(label, bx + 10, by + 17);
+    ctx.lineWidth = 1;
+  }
   paintNav();
 }
 
@@ -246,8 +263,6 @@ async function loadTick() {
   const pxEl = $("px");
   const newPx = Number(market.price) || 0;
   pxEl.textContent = fmtPrice(market.price);
-  const pxb = $("pxbadge");
-  if (pxb) pxb.textContent = fmtPrice(market.price);
   if (window.__prevPx && newPx !== window.__prevPx) {
     pxEl.style.color = newPx > window.__prevPx
       ? "var(--finality,#34e0a1)" : "var(--danger,#ff5d6c)";
