@@ -25,6 +25,8 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <style>
 .trade-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.9fr);gap:16px;align-items:start}
+#ordercard{grid-column:2;grid-row:1/span 2}
+#actcard{grid-column:1}
 @media(max-width:980px){.trade-grid{grid-template-columns:1fr}}
 .statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 18px}
 .statrow div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
@@ -112,7 +114,6 @@ body.fs-lock{overflow:hidden}
   <div class="tablecard"><table class="book" id="myorders"><tr><th>Time</th><th>Side</th><th>Pay</th><th>Get</th><th>Price</th><th>Status</th></tr></table></div>
 </div>
 <div class="trade-grid">
-  <div>
     <div class="card" id="chartcard">
       <div class="chartbar">
         <h3 style="margin:0"><span class="live-dot"></span>Live chart</h3>
@@ -143,13 +144,7 @@ body.fs-lock{overflow:hidden}
         <button type="button" id="zoomout" class="cnavbtn" title="Zoom out">−</button>
       </div>
     </div>
-    <div class="card" style="margin-top:16px">
-      <h3>Recent activity</h3>
-      <p class="note-sm">Latest buys, sells, deposits and withdrawals on the desk.</p>
-      <div class="tablecard"><table class="book" id="activity"><tr><th>Time</th><th>Type</th><th>Address</th><th>Amount</th><th>Status</th></tr></table></div>
-    </div>
-  </div>
-  <div class="card">
+  <div class="card" id="ordercard">
     <div class="wrow" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
       <label class="note-sm" style="margin:0">ALPHA address</label>
       <span id="wstate"></span>
@@ -192,6 +187,11 @@ body.fs-lock{overflow:hidden}
       <button class="btn btn-ghost" id="cancelbtn" type="button" style="width:100%;margin-top:8px">Back</button>
     </div>
     <div id="result" class="hidden" style="margin-top:12px"></div>
+  </div>
+  <div class="card" id="actcard">
+    <h3>Recent activity</h3>
+    <p class="note-sm">Latest buys, sells, deposits and withdrawals on the desk.</p>
+    <div class="tablecard"><table class="book" id="activity"><tr><th>Time</th><th>Type</th><th>Address</th><th>Amount</th><th>Status</th></tr></table></div>
   </div>
 </div>
 </div></section></main>
