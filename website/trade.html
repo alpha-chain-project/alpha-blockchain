@@ -84,6 +84,8 @@ body.fs-lock{overflow:hidden}
   .card{padding:14px}
   .chartbar{gap:6px}
   .chartbar h3{font-size:15px;white-space:nowrap}
+  .hint-long{display:none}
+  .charthint{margin:4px 0;font-size:11px}
   .chartctl{width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
     scrollbar-width:none;padding-bottom:2px}
   .chartctl::-webkit-scrollbar{display:none}
@@ -128,7 +130,7 @@ body.fs-lock{overflow:hidden}
           <button id="fsbtn" class="mini" title="Fullscreen">⛶</button>
         </div>
       </div>
-      <p class="note-sm">Live candles — updates every second. <span id="chartupd"></span> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset</p>
+      <p class="note-sm charthint">Live candles — <span class="hint-long">updates every second. </span><span id="chartupd"></span><span class="hint-long"> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset</span></p>
       <canvas id="chart" width="720" height="280"></canvas>
       <div class="chartnav">
         <button type="button" id="navolder" class="cnavbtn" title="Older candles">‹</button>
