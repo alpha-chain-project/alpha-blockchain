@@ -266,6 +266,8 @@ async function loadTick() {
   drawChart(j.candles);
   const u = $("chartupd");
   if (u) u.textContent = "Updated " + new Date().toLocaleTimeString();
+  const um = $("chartupd-mobile");
+  if (um) um.textContent = new Date().toLocaleTimeString();
   renderActivity(j.activity || j.trades);
 }
 
