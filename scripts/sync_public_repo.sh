@@ -38,6 +38,19 @@ EXCLUDES=(
   --exclude='hs_err_pid*.log' --exclude='replay_pid*.log'
   --exclude='support.db' --exclude='faucet_state.json'
   --exclude='.tmp_wallets' --exclude='community_*.json'
+  # private-ops files that live inside whitelisted dirs — never publish
+  --exclude='tools/_*' --exclude='tools/x_autopost.py'
+  --exclude='tools/discord_autopost.py' --exclude='tools/telegram_autopost.py'
+  --exclude='tools/github_autopost.py' --exclude='tools/community_daily.py'
+  --exclude='tools/install_daily_posts_cron.py' --exclude='tools/deploy_bep20.py'
+  --exclude='tools/AlphaToken.sol' --exclude='tools/mnemonic_to_bsc_key.py'
+  --exclude='tools/alpha-tg-bot.service'
+  --exclude='mobile/android-backup-pre-qr'
+  --exclude='website/admin.html'
+  --exclude='tests/test_trade.py' --exclude='tests/test_tg_bot.py'
+  --exclude='tests/test_community_autopost.py'
+  # top-level private dirs (not whitelisted anyway — belt & suspenders)
+  --exclude='agent/' --exclude='market/' --exclude='buy/' --exclude='alpha-relay/'
 )
 
 [ -d "$SRC" ] || { echo "source $SRC missing"; exit 1; }
