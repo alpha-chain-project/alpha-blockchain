@@ -1,39 +1,40 @@
 # Alpha Blockchain
 
-Alpha is a public mainnet. It uses proof-of-work plus proof-of-stake.
-The coin is ALPHA. The maximum supply is exactly 21,000,000 ALPHA.
-The block target is 120 seconds. Work uses SHA256d and then SHA3-256.
-Validator votes must use a hybrid secp256k1 and ML-DSA signature.
+Alpha Blockchain is a public mainnet. It uses proof-of-work plus proof-of-stake, with hybrid classical and post-quantum signatures. The coin is ALPHA, with a maximum supply of exactly 21,000,000 ALPHA. The block target is 120 seconds. Work uses SHA256d and then SHA3-256. Validator votes use hybrid secp256k1 and ML-DSA signatures.
 
-Site: https://alphacoin.network/
-Network status is read from the node. It is not typed by hand.
+[Website](https://alphacoin.network/) · [Network status](https://alphacoin.network/explorer.html)
 
-## Start
+## Start here
 
-- Wallet (keys stay in the browser): https://alphacoin.network/wallet.html
-- Trade ALPHA/USDT: https://alphacoin.network/trade.html
-- Explorer: https://alphacoin.network/explorer.html
-- Download a node, miner, or validator and double-click: https://alphacoin.network/downloads.html
-- Mining, including the browser miner: https://alphacoin.network/mining.html
-- Validator steps: https://alphacoin.network/validators.html
-- Coin facts: https://alphacoin.network/coin.html
-- Supply schedule: https://alphacoin.network/tokenomics.html
-- Technology: https://alphacoin.network/technology.html
-- Architecture: https://alphacoin.network/architecture.html
-- API: https://alphacoin.network/api.html
-- Security: https://alphacoin.network/security.html
-- Roadmap: https://alphacoin.network/roadmap.html
-- Whitepaper: https://alphacoin.network/whitepaper.html
-- News: https://alphacoin.network/news.html
-- About: https://alphacoin.network/about.html
-- Community: https://alphacoin.network/community.html
-- Contact: https://alphacoin.network/contact.html
+- [Alpha Wallet](https://alphacoin.network/wallet.html): self-custody browser/Android wallet; keys stay on the device.
+- [Trade ALPHA/USDT](https://alphacoin.network/trade.html): buy and sell ALPHA with USDT on BSC.
+- [Browser miner](https://alphacoin.network/mine.html): mine ALPHA in a phone or desktop browser tab.
+- [Mining guide](https://alphacoin.network/mining.html): browser, solo, pool, stratum, Android and desktop mining.
+- [Explorer](https://alphacoin.network/explorer.html): blocks, transactions, addresses and live network stats.
+- [Downloads](https://alphacoin.network/downloads.html): node, miner, validator and agent bundles.
+- [Validators](https://alphacoin.network/validators.html): PoS finality, bonding, attestations and rewards.
+
+## Learn
+
+- [Technology](https://alphacoin.network/technology.html): consensus, signatures, wallet and mining design.
+- [Architecture](https://alphacoin.network/architecture.html): node, wallet, explorer and market components.
+- [ALPHA Coin](https://alphacoin.network/coin.html): what ALPHA is and how it is used.
+- [Tokenomics](https://alphacoin.network/tokenomics.html): supply schedule and emission rules.
+- [Whitepaper](https://alphacoin.network/whitepaper.html): protocol specification and design rationale.
+- [Roadmap](https://alphacoin.network/roadmap.html): shipped, active and planned work.
+- [Security](https://alphacoin.network/security.html): threat model, signatures, custody and audits.
+- [Developers](https://alphacoin.network/developers.html): build on the node, API and mining tools.
+- [API](https://alphacoin.network/api.html): public JSON endpoints used by the website.
+- [News](https://alphacoin.network/news.html): network and community updates.
+- [About](https://alphacoin.network/about.html): project overview.
+- [Community](https://alphacoin.network/community.html): Discord, Telegram, GitHub and X.
+- [Contact](https://alphacoin.network/contact.html): support and inquiries.
 
 ## Facts a reader should not invent
 
 - Mainnet is live. An external security audit is still open.
-- The browser wallet is not the validator key. The validator key is in the node folder data-mainnet/wallet.json.
+- The browser wallet is not the validator key. The validator key is in the node folder `data-mainnet/wallet.json`.
 - A validator bonds 100 ALPHA. Coins in another wallet must be sent to the node address first.
 - The DEX engine is on mainnet. No market has been opened yet.
 - From height 210240 the coinbase pays 95% of the subsidy and 80% of fees to the miner, and 5% of the subsidy and 20% of fees to the validator pool. Earlier blocks paid the miner 100% and stay valid.
-- Public JSON for the site is under https://alphacoin.network/api/ . Node RPC is private on port 8332.
+- Public JSON for the site is under `https://alphacoin.network/api/`. Node RPC is private on port 8332.

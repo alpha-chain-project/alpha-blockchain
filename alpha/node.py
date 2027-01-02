@@ -124,6 +124,8 @@ class Node:
         self.stopped = False
         self.server = None
         self._syncing = False
+        self._seen_height = -1
+        self._stuck_since = time.time()
         if listen:
             self.server = net.PeerServer(self, "0.0.0.0", self.port)
             self.server.start()
@@ -394,14 +396,24 @@ class Node:
         seed redial. Silence means no message and no pong.
         """
         now = time.time() if now is None else now
+        peers = self.peer_snapshot()
+        # While catching up, a peer that goes quiet mid-batch is usually
+        # still alive (busy serving or on a slow link). Dropping it at 75s
+        # restarted the download over and over — that is what parked nodes
+        # at one height for tens of minutes.
+        height = self.chain.height
+        behind = any(p.handshake_done
+                     and int(getattr(p, "best_height", 0) or 0) > height + 6
+                     for p in peers)
+        silence = self.PEER_SILENCE_SECS * (3 if behind else 1)
         dropped = 0
-        for p in self.peer_snapshot():
+        for p in peers:
             if not p.alive or not p.handshake_done:
                 continue
             last = max(getattr(p, "last_recv", 0) or 0,
                        getattr(p, "last_pong", 0) or 0,
                        getattr(p, "connected_at", 0) or 0)
-            if now - last > self.PEER_SILENCE_SECS:
+            if now - last > silence:
                 print(f"peer silent for {int(now - last)}s — dropping "
                       f"so the node can reconnect", flush=True)
                 p.close()
@@ -424,9 +436,47 @@ class Node:
                     if p.alive and p.handshake_done:
                         p.send("ping", os.urandom(8))
                 self.ensure_seed_connections()
+                self._repair_sync_if_stalled()
             except Exception:
                 pass
             time.sleep(5 if self.handshaken_count() == 0 else 15)
+
+    SYNC_STALL_SECS = 120
+
+    def _repair_sync_if_stalled(self) -> None:
+        """Re-kick headers sync when block download stalls mid-catch-up.
+
+        A peer that drops mid-batch leaves a gap: the headers are known
+        but the remaining getdata was never re-issued, so the node sat at
+        one height while peers looked healthy. When the tip has not moved
+        for SYNC_STALL_SECS while a peer is ahead, ask that peer for
+        headers again — the headers handler re-issues getdata for every
+        block still missing from the index.
+        """
+        height = self.chain.height
+        if height != self._seen_height:
+            self._seen_height = height
+            self._stuck_since = time.time()
+            return
+        best_peer = None
+        best_h = height
+        for p in self.peer_snapshot():
+            if not (p.alive and p.handshake_done):
+                continue
+            h = int(getattr(p, "best_height", 0) or 0)
+            if h > best_h:
+                best_h, best_peer = h, p
+        if best_peer is None or best_h <= height + 6:
+            return
+        if time.time() - self._stuck_since < self.SYNC_STALL_SECS:
+            return
+        print(f"sync stalled at {height} (peer {best_h}) — "
+              f"re-requesting headers", flush=True)
+        self._stuck_since = time.time()
+        try:
+            self.request_headers(best_peer)
+        except Exception:
+            pass
 
     def sweep_stale_handshakes(self, timeout: float = 60.0) -> None:
         """Drop sockets that never finished version/verack.

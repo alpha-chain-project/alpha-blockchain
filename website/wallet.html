@@ -8,8 +8,8 @@
 <meta name="robots" content="index, follow">
 <meta property="og:title" content="Alpha Wallet">
 <meta property="og:description" content="Self-custody ALPHA wallet — keys stay in your browser.">
-<link rel="stylesheet" href="assets/site.css?v=16">
-<link rel="stylesheet" href="assets/wallet.css?v=8">
+<link rel="stylesheet" href="assets/site.css?v=17">
+<link rel="stylesheet" href="assets/wallet.css?v=9">
 <meta property="og:url" content="https://alphacoin.network/wallet.html">
 <meta property="og:type" content="website">
 <meta name="twitter:title" content="Alpha Wallet — self-custody ALPHA wallet">
@@ -254,7 +254,8 @@
       <button class="btn btn-ghost" onclick="closeQR()" style="padding:4px 12px">✕</button>
     </div>
     <div id="qrreader" style="width:100%"></div>
-    <div style="font-size:12px;color:var(--dim);margin-top:8px;text-align:center">Point camera at QR — or use the library's "Scan an Image File" button to upload a QR image</div>
+    <div id="qrstatus" style="margin-top:8px;font-size:12px;color:var(--dim);text-align:center;min-height:16px"></div>
+    <div style="font-size:12px;color:var(--dim);margin-top:4px;text-align:center">Point the rear camera at QR — or use the library's "Scan an Image File" button to upload a QR image</div>
   </div>
 </div>
 <script src="assets/site.js?v=17"></script>
@@ -262,9 +263,9 @@
 <script src="assets/vendor/qrcode.js"></script>
 <script src="assets/wallet-core.js?v=36"></script>
 <script src="assets/evm.js?v=20"></script>
-<script src="assets/wallet-scan.js"></script>
+<script src="assets/wallet-scan.js?v=2"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
-<script type="module" src="assets/wallet-upgrade.js?v=18"></script>
+<script type="module" src="assets/wallet-upgrade.js?v=19"></script>
 <script>nav('wallet');footer();
 if(!crypto||!crypto.subtle)document.getElementById('insecurewarn').classList.remove('hidden');
 fetch('/api/stats').then(r=>r.json()).then(s=>{

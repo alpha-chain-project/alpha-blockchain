@@ -142,6 +142,23 @@ def pool_share(params, subsidy: int, fees: int,
             + fees * getattr(params, "pos_fee_share_bps", 0) // 10000)
 
 
+def light_share(params, subsidy: int,
+                height: int | None = None) -> int:
+    """Light-client pool share of a block SUBSIDY (sats).
+
+    Same single-source-of-truth pattern as pool_share(): used by both
+    miner.create_coinbase and Blockchain._connect_block. Shares only the
+    subsidy (never fees) and stays 0 before light_pool_activation_height
+    so a live chain can activate it without invalidating old blocks.
+    """
+    if getattr(params, "light_pool_spk", None) is None:
+        return 0
+    act = int(getattr(params, "light_pool_activation_height", 0) or 0)
+    if act and (height is None or height < act):
+        return 0
+    return subsidy * getattr(params, "light_pool_share_bps", 0) // 10000
+
+
 def encode_register(pubkey: bytes) -> bytes:
     return MAGIC + bytes([VERSION, OP_REGISTER]) + pubkey
 

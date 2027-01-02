@@ -63,3 +63,4 @@ website/downloads/*.apk
 secrets.json
 relay.secret
 mobile/google-services.json
+pool-data/

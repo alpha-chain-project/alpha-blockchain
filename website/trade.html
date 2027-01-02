@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Swap ALPHA with USDT on the platform. ALPHA stays in your wallet; USDT settles on BSC.">
 <meta name="twitter:image" content="https://alphacoin.network/assets/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Trade ALPHA/USDT — Alpha Blockchain","url":"https://alphacoin.network/trade.html","description":"Swap ALPHA against USDT on BSC. Deposit and withdraw USDT. ALPHA stays in your own wallet.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Alpha Blockchain","url":"https://alphacoin.network/"}}</script>
-<link rel="stylesheet" href="assets/site.css?v=16">
+<link rel="stylesheet" href="assets/site.css?v=17">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <style>
 .trade-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.9fr);gap:16px;align-items:start}
@@ -30,13 +30,11 @@
 @media(max-width:980px){
   .trade-grid{grid-template-columns:1fr}
   #ordercard,#actcard{grid-column:auto;grid-row:auto}
-  /* Last price is drawn on the chart canvas — statrow keeps 2 boxes */
-  .statrow{grid-template-columns:repeat(2,1fr)}
-  .statrow>div:first-child{display:none}
   .charthint{display:none!important}
   .charthint-mobile{display:block!important}
 }
 .statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 18px}
+.statrow>div:first-child{display:none}
 .statrow div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
 .statrow b{display:block;font-family:var(--font-mono);font-size:clamp(15px,2.4vw,18px);overflow-wrap:anywhere}
 .statrow span{font-size:11px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em}
@@ -84,7 +82,7 @@ body.fs-lock{overflow:hidden}
 .dstep-b>b{font-size:13px;color:var(--ink)}
 .okbox{color:var(--finality)}.errbox{color:var(--danger)}
 .note-sm{font-size:12px;color:var(--ink-dim);margin:8px 0;overflow-wrap:anywhere}
-.hintpx{float:right;color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700;font-size:12px}
+.hintpx{float:right;margin-left:8px;color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700;font-size:12px;border:1px solid rgba(52,224,161,.45);border-radius:999px;padding:3px 10px;background:rgba(52,224,161,.08);line-height:1.4}
 @media(max-width:640px){
   .statrow{grid-template-columns:repeat(2,1fr);gap:8px}
   #chart{height:240px}
@@ -145,8 +143,8 @@ body.fs-lock{overflow:hidden}
           <button id="fsbtn" class="mini" title="Fullscreen">⛶</button>
         </div>
       </div>
-      <p class="note-sm charthint">Live candles — <span id="chartupd"></span> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset <span class="hintpx"></span></p>
-      <p class="note-sm charthint-mobile" style="display:none">Live · <span id="chartupd-mobile"></span><span class="hintpx"></span></p>
+      <p class="note-sm charthint">Live candles — <span id="chartupd"></span> · Drag to pan · pinch/scroll to zoom · ‹ › browse history · double-click / double-tap to reset <span class="hintpx">$0.10</span></p>
+      <p class="note-sm charthint-mobile" style="display:none">Live · <span id="chartupd-mobile"></span><span class="hintpx">$0.10</span></p>
       <canvas id="chart" width="720" height="280"></canvas>
       <div class="chartnav">
         <button type="button" id="navolder" class="cnavbtn" title="Older candles">‹</button>
@@ -214,6 +212,6 @@ body.fs-lock{overflow:hidden}
 <script src="assets/wallet-core.js?v=36"></script>
 <script type="importmap">{"imports":{"@noble/hashes/":"./assets/vendor/hashes/","@noble/post-quantum/":"./assets/vendor/post-quantum/"}}</script>
 <script type="module" src="assets/wallet-upgrade.js?v=18"></script>
-<script src="assets/trade.js?v=41"></script>
+<script src="assets/trade.js?v=46"></script>
 <script>nav('trade');footer();</script>
 </body></html>

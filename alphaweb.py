@@ -76,6 +76,12 @@ _RL_RULES = {
     # delegator reward claim — client sends a payload it signed itself;
     # node funds from pool UTXOs (same trust model as pos_claim.py)
     "posclaimd": (10, 60),
+    # light-client pool — heartbeat/challenge endpoints; cheap local
+    # state updates, but register is once-per-device so keep it tight
+    "lightregister": (10, 60),
+    "lightbeat": (60, 60),
+    "lightanswer": (30, 60),
+    "lightstatus": (30, 60),
 }
 # catch-all for routes without a specific rule — every /api/* call proxies
 # an RPC to the node, so nothing may be unlimited (anti-DoS)
@@ -748,6 +754,8 @@ def make_handler(api: API):
                     out = api.call("stakeinfo")
                 elif route == "faucet":
                     out = faucet_claim(api, qs.get("address", [""])[0])
+                elif route.startswith("light"):
+                    out = _light_route(api, route, qs, body or {})
                 else:
                     self._json({"error": "not found"}, 404)
                     return
@@ -781,13 +789,26 @@ def make_handler(api: API):
                 ".json": "application/json",
                 ".ico": "image/x-icon",
                 ".woff2": "font/woff2",
+                ".txt": "text/plain; charset=utf-8",
+                ".xml": "application/xml",
+                ".webmanifest": "application/manifest+json",
+                ".md": "text/markdown; charset=utf-8",
             }.get(os.path.splitext(target)[1], "application/octet-stream")
             with open(target, "rb") as f:
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", ctype)
-            if ctype.startswith("text/html") or ctype == "application/javascript":
+            if ctype.startswith("text/html"):
                 self.send_header("Cache-Control", "no-cache, must-revalidate")
+            else:
+                self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+            self.send_header("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), interest-cohort=()")
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://bsc-dataseed.binance.org https://bsc-dataseed1.defibit.io https://bsc.publicnode.com; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -798,11 +819,68 @@ def make_handler(api: API):
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+            self.send_header("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), interest-cohort=()")
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
 
     return Handler
+
+
+def _light_route(api, route: str, qs: dict, body: dict) -> dict:
+    """Light-client pool endpoints — see alpha/lightpool.py."""
+    from alpha import constants, lightpool
+
+    def _params_ok(addr: str) -> bool:
+        from alpha import script as _script
+        for p in constants.NETWORKS.values():
+            try:
+                _script.script_for_address(addr, p)
+                return True
+            except Exception:
+                continue
+        return False
+
+    # lightpool._valid_address uses one params set; wrap to accept any
+    # network's address encoding (alpha1 bech32 is network-agnostic).
+    if route == "lightregister":
+        did = (body.get("device_id") or qs.get("device_id", [""])[0]).strip()
+        addr = (body.get("address") or qs.get("address", [""])[0]).strip()
+        if not _params_ok(addr):
+            return {"error": "invalid payout address"}
+        # bypass lightpool's single-params check by validating here
+        orig = lightpool._valid_address
+        lightpool._valid_address = lambda a, p: _params_ok(a)
+        try:
+            return lightpool.register(did, addr, None)
+        finally:
+            lightpool._valid_address = orig
+    if route == "lightbeat":
+        did = (body.get("device_id") or qs.get("device_id", [""])[0]).strip()
+
+        def block_hash_at(h: int):
+            return api.call("getblockhash", h)
+
+        try:
+            tip = api.call("getblockcount")
+        except Exception:
+            tip = 0
+        return lightpool.heartbeat(did, None, tip, block_hash_at)
+    if route == "lightanswer":
+        did = (body.get("device_id") or qs.get("device_id", [""])[0]).strip()
+        cid = (body.get("challenge_id")
+               or qs.get("challenge_id", [""])[0]).strip()
+        bh = (body.get("hash") or qs.get("hash", [""])[0]).strip()
+        return lightpool.answer(did, cid, bh)
+    if route == "lightstatus":
+        did = (body.get("device_id") or qs.get("device_id", [""])[0]).strip()
+        return lightpool.status(did, None)
+    return {"error": "not found"}
 
 
 def main():

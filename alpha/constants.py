@@ -139,6 +139,15 @@ class ChainParams:
                                     # bond weight, this share goes to
                                     # delegators pro-rata (rest = operator
                                     # commission). 0 = delegators earn 0.
+    # -- Light-client reward pool (mobile app heartbeat rewards) -------------
+    light_pool_spk: bytes | None = None
+        # scriptPubKey that MUST receive the light-client share of every
+        # coinbase subsidy. None = disabled.
+    light_pool_activation_height: int = 0
+        # First height at which the coinbase must pay light_pool_spk.
+        # Set above the current tip so older blocks stay valid.
+    light_pool_share_bps: int = 100    # 1% of block SUBSIDY -> light pool
+                                    # (fees are not shared)
     # Six-month miner-coin lock (alpha/minerlock.py). 0 keeps the rule off
     # so existing chains and tests stay unchanged until an activation
     # height is set. end height 0 means the lock stays on until removed.
@@ -259,6 +268,15 @@ MAINNET = ChainParams(
     validator_pool_spk=bytes.fromhex(
         "76a914e301653720c1bf5668f4105a2a6aba6708fde42688ac"),
     pos_pool_activation_height=210240,
+    # Light-client reward pool (mobile app). P2WPKH of the dedicated pool
+    # wallet alpha1qd5j3ahu282czery4c4dxtzumn794v6dm8q29qu — 1% of subsidy
+    # (~0.1 ALPHA/block, ~72/day) split equally among eligible devices by
+    # alpha/poolpayout.py. Activation is a few hours past the deploy tip
+    # so every mining node is upgraded before the rule activates — an
+    # old-code block after activation would be rejected by new nodes.
+    light_pool_spk=bytes.fromhex(
+        "00146d251edf8a3ab02c8c95c55a658b9b9f8b5669bb"),
+    light_pool_activation_height=218300,
     miner_lock_activation_height=212950,
 )
 

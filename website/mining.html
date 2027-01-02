@@ -10,7 +10,7 @@
 <meta property="og:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands.">
 <meta name="twitter:title" content="Mining Guide — Alpha Blockchain">
 <meta name="twitter:description" content="Complete Alpha mining guide: solo, pool (getwork), stratum and browser mining with exact commands."><meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/site.css?v=12">
+<link rel="stylesheet" href="assets/site.css?v=17">
 <meta property="og:url" content="https://alphacoin.network/mining.html">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Mining Guide — Alpha Blockchain", "url": "https://alphacoin.network/mining.html", "description": "Complete Alpha mining guide: install, run a node, solo mine, pool mine (getwork), stratum mining and browser mining — with exact commands and file links.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Alpha Blockchain", "url": "https://alphacoin.network/"}}</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -195,7 +195,7 @@ The command-line methods below do the exact same thing — pick whichever you li
 
 <h3 style="margin-top:26px" id="method-a">Method A — Solo mining (recommended to start)</h3>
 <p><a href="https://github.com/alpha-chain-project/alpha-blockchain/blob/master/mine_alpha.py">mine_alpha.py</a>
-grinds nonces through your node's RPC and pays <b>100% of subsidy + fees</b> to your address:</p>
+grinds nonces through your node's RPC and pays the miner share of <b>subsidy + fees</b> to your address (100% before block 210240; 95% of subsidy + 80% of fees after, with the rest going to the validator pool):</p>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># regtest (your local node on :18499)
 python mine_alpha.py --rpcport 18499 --datadir data-regtest --address alphart1…
 
@@ -223,7 +223,7 @@ or any standard stratum-compatible miner pointed at the port:</p>
 <pre class="mono" style="background:var(--bg-1);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px"># 1) on the node host:
 python alphad.py --chain regtest --stratum --strataport 18435 ...
 
-# 2) our client — SOLO mode on YOUR regtest node (block wins pay you 100%):
+# 2) our client — SOLO mode on YOUR regtest node (block wins pay the miner share):
 python stratum_miner.py --host 127.0.0.1 --port 18435 --address alphart1… --threads 8
 
 #    POOL mode on public testnet stratum (paused — shares earn pro-rata):

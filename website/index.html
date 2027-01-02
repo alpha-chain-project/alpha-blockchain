@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Alpha Blockchain">
 <meta property="og:description" content="Security-first hybrid PoW + PoS blockchain. Exactly 21,000,000 ALPHA.">
-<link rel="stylesheet" href="assets/site.css?v=12">
+<link rel="stylesheet" href="assets/site.css?v=17">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"Alpha Blockchain",
  "url":"https://alphacoin.network","logo":"https://alphacoin.network/assets/icon-512.png"}
@@ -46,7 +46,7 @@ body.fs-lock{overflow:hidden}
 .lcnav .cnavbtn:hover{border-color:var(--accent,#5ee6ff);color:var(--accent,#5ee6ff)}
 .lcnav .cnavbtn:disabled{opacity:.35;cursor:default}
 .lcnav .cnavlive{width:auto;border-radius:999px;padding:0 12px;font-size:10px;font-weight:800;letter-spacing:.5px;font-family:var(--font-mono,monospace)}
-.lcnav .hint{flex:1;min-width:0;text-align:right;font-size:10px;color:var(--ink-faint,#5a6478);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcnav .hint{flex:1;min-width:0;text-align:right;font-size:10px;color:var(--ink-dim,#8b96ab);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:860px){#livechart-canvas{height:200px!important}}
 </style>
 </head>
@@ -54,7 +54,7 @@ body.fs-lock{overflow:hidden}
 <nav></nav>
 <main>
 <div class="hero wrap">
-  <img class="mark" src="assets/logo-mark.svg" alt="Alpha Blockchain logo">
+  <img class="mark" src="assets/logo-mark.svg" alt="Alpha Blockchain logo" width="512" height="512" fetchpriority="high" decoding="async">
   <h1>Alpha <span class="grad">Blockchain</span></h1>
   <p class="lede">The <b>quantum-ready</b> hybrid <b>Proof-of-Work + Proof-of-Stake</b> chain.
      Exactly <b>21,000,000 ALPHA</b> — ever. Miners produce 120-second blocks.
@@ -80,7 +80,7 @@ body.fs-lock{overflow:hidden}
   <div class="card" id="livechart" style="padding:18px">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
       <div>
-        <h3 style="margin:0">ALPHA / USDT</h3>
+        <h2 style="margin:0">ALPHA / USDT</h2>
         <div style="font-size:12px;color:var(--ink-dim, #8b96ab)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34e0a1;margin-right:5px;animation:pulse 1.6s infinite"></span>Live market — streaming</div>
       </div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
@@ -112,7 +112,7 @@ body.fs-lock{overflow:hidden}
       <button type="button" id="lczoomin" class="cnavbtn" title="Zoom in">+</button>
       <button type="button" id="lczoomout" class="cnavbtn" title="Zoom out">−</button>
     </div>
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink-faint,#5a6478);margin-top:8px">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink-dim,#8b96ab);margin-top:8px">
       <span>Updated <span id="livechart-upd">—</span></span>
       <span>Drag to pan · pinch/scroll to zoom · ‹ › history · double-tap reset</span>
       <span>USDT settles on BSC · ALPHA stays in your wallet · 0.30% swap fee</span>
@@ -190,7 +190,7 @@ body.fs-lock{overflow:hidden}
       <a href="explorer.html">Explore →</a></div>
     <div class="card hover"><span class="icon">⛏</span><h3>Alpha Mining</h3>
       <p>Browser mining on a phone or computer, or the Android app: one tap mines for 24 hours. Desktop browsers with a WebGPU GPU also hash on the graphics card; the desktop miner uses CPU threads and the GPU when the digest matches the node. Solo, pool and stratum are on the same page.</p>
-      <a href="mining.html#browser-miner">Browser mining →</a></div>
+      <a href="mining.html">Mining guide →</a></div>
     <div class="card hover"><span class="tag live">Mainnet live</span><span class="icon">🛡</span><h3>Alpha Validators</h3>
       <p>PoS finality: 100 ALPHA bond, hybrid attestations, 2/3 checkpoints, slashing and delegation. From height 210240 the coinbase pays 5% of subsidy and 20% of fees to the validator pool.</p>
       <a href="validators.html">Validator status →</a></div>
@@ -232,7 +232,7 @@ body.fs-lock{overflow:hidden}
   <p class="sub" style="margin-left:auto;margin-right:auto">Create a wallet, explore the chain, or read the technical docs.</p>
   <div class="cta-row">
     <a class="btn btn-primary" href="wallet.html">Create Wallet</a>
-    <a class="btn btn-ghost" href="mining.html#browser-miner">Browser mining</a>
+    <a class="btn btn-ghost" href="mine.html">Browser mining</a>
     <a class="btn btn-ghost" href="validators.html">Run a Validator</a>
     <a class="btn btn-ghost" href="technology.html">How it works</a>
     <a class="btn btn-ghost" href="whitepaper.html">Whitepaper</a>

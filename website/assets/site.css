@@ -204,7 +204,7 @@ a:focus-visible,summary:focus-visible,.burger:focus-visible,.field:focus-visible
   padding:16px;text-align:center}
 .stat b{display:block;font-family:var(--font-mono);font-size:clamp(18px,2.4vw,24px);
   color:var(--accent-1)}
-.stat span{font-size:11px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em}
+.stat span{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em}
 .livecard{display:block}
 .livecard .stats{width:100%;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr))}
 .livecard .facts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
@@ -308,7 +308,8 @@ main h1{font-size:28px;font-size:clamp(24px,3.4vw,38px);margin-bottom:10px}
   nav.top .wrap{height:60px;flex-wrap:nowrap}
 }
 @supports not (display:grid){
-  .grid > *,.stats > *,.steps > *{display:block;margin-bottom:16px}
+  .grid,.g2,.g3,.g4,.dash-grid,.stats,.steps,.miner-meters,.sidebtns,.otyp,.dwtabs,.trade-grid,.livecard .stats{display:block}
+  .grid > *,.g2 > *,.g3 > *,.g4 > *,.dash-grid > *,.stats > *,.steps > *,.miner-meters > *,.sidebtns > *,.otyp > *,.dwtabs > *,.trade-grid > *,.livecard .stats > *{display:block;margin-bottom:16px}
 }
 @media(max-width:720px){
   .livecard .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -378,3 +379,17 @@ body{
    otherwise wide tables/charts force horizontal overflow on phones */
 .trade-grid>*{min-width:0}
 .g2>*,.g3>*,.g4>*,.stats>*,.steps>*,.dash-grid>*{min-width:0}
+@supports not (font-size: clamp(1px, 1vw, 2px)){
+  .wrap{padding-left:16px;padding-right:16px}
+  section{padding-top:20px;padding-bottom:20px}
+  h2{font-size:30px}
+  h3{font-size:20px}
+  .sub{margin-bottom:12px}
+  .hero{padding-top:20px;padding-bottom:10px}
+  .hero .mark{width:84px}
+  .hero h1{font-size:40px}
+  .hero p.lede{font-size:16px}
+  .card{padding:20px}
+  .stat b{font-size:20px}
+  .bal{font-size:34px}
+}

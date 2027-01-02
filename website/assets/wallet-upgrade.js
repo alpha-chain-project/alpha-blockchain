@@ -423,17 +423,12 @@ window.alphaRenderAddrs = function (bmap) {
     if (!bmap || !addr) return null;
     return bmap[addr] || bmap[addr.toLowerCase()] || null;
   };
-  const q = row(quantum);
   const p = row(prev);
-  const qBal = q ? Number(q.balance) || 0 : null;
   const pBal = p ? Number(p.balance) || 0 : null;
   const showPrev = !!prev && prev !== quantum && (pBal !== null && pBal > 0);
   box.innerHTML =
     "<div style='font-size:11px;color:var(--dim);letter-spacing:.5px'>QUANTUM ADDRESS · HYBRID ML-DSA + BIP86</div>" +
     "<b style='color:var(--gold);font-size:15px;word-break:break-all'>" + quantum + "</b>" +
-    "<div style='margin-top:6px;color:var(--green,#34e0a1)'>" +
-    (qBal === null ? "Balance loading…" : qBal.toFixed(4) + " ALPHA") +
-    "</div>" +
     (showPrev
       ? ("<div style='font-size:11px;color:var(--dim);margin-top:12px'>Previous address, still spendable</div>" +
          "<div style='word-break:break-all'>" + prev + "</div>" +

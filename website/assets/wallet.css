@@ -24,10 +24,10 @@
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 .whero-sub{
-  display:flex;align-items:baseline;justify-content:center;gap:10px;
+  display:block;text-align:center;
   color:var(--ink-dim);font-size:13px;font-weight:600;letter-spacing:.4px;
 }
-.whero-sub .usd{color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700}
+.whero-sub .usd{color:var(--finality,#34e0a1);font-family:var(--font-mono);font-weight:700;margin-left:6px}
 .whero .walletnote{margin-top:4px}
 
 /* address box inside hero — centered like the rest of the hero */

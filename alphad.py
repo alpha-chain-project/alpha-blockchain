@@ -7,7 +7,9 @@ Usage:
 """
 
 import argparse
+import base64
 import io
+import json
 import os
 import signal
 import sys
@@ -45,6 +47,33 @@ def _install_signal_handlers() -> None:
 def _fatal(msg: str):
     print(f"FATAL: {msg}", file=sys.stderr)
     sys.exit(1)
+
+
+def _node_already_running(datadir: str, rpcport: int) -> bool:
+    """True when another alphad already serves this datadir's RPC.
+
+    Double-clicking START-NODE twice used to load the whole chain a
+    second time and left a zombie alphad burning a core. The running
+    node's .cookie authenticates the probe, so this only matches a live
+    sibling — a stale cookie just fails the request.
+    """
+    cookie_path = os.path.join(datadir, ".cookie")
+    if not os.path.exists(cookie_path):
+        return False
+    try:
+        cookie = open(cookie_path).read().strip()
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{rpcport}",
+            data=json.dumps({"jsonrpc": "2.0", "id": 1,
+                             "method": "getblockcount",
+                             "params": []}).encode(),
+            headers={"Content-Type": "application/json",
+                     "Authorization": "Basic " + base64.b64encode(
+                         cookie.encode()).decode()})
+        r = json.loads(urllib.request.urlopen(req, timeout=5).read())
+        return "result" in r
+    except Exception:
+        return False
 
 
 def _maybe_bootstrap(datadir: str) -> None:
@@ -120,6 +149,15 @@ def main() -> int:
 
     params = constants.NETWORKS[args.chain]
     datadir = args.datadir or f"./data-{params.name}"
+    port = args.port or params.default_port
+    rpcport = args.rpcport or {
+        "main": 8332, "test": 18332, "regtest": 18443,
+        "private": 8332,
+    }[params.name]
+    if _node_already_running(datadir, rpcport):
+        print(f"Alpha node is already running for {datadir} "
+              f"(rpc :{rpcport}) — nothing to do.", flush=True)
+        return 0
 
     # Fast-sync bootstrap (like Bitcoin's assumeutxo snapshot): if this is a
     # fresh mainnet datadir, download the latest chain snapshot so the node
@@ -130,11 +168,6 @@ def main() -> int:
     if not _crypto._CRYPTO_READY:
         print(f"signature checks unavailable ({_crypto._CRYPTO_ERROR})", flush=True)
     print("loading chain and starting node…", flush=True)
-    port = args.port or params.default_port
-    rpcport = args.rpcport or {
-        "main": 8332, "test": 18332, "regtest": 18443,
-        "private": 8332,
-    }[params.name]
 
     proxy = tuple(args.proxy.rsplit(":", 1)) if args.proxy else None
     if proxy:

@@ -43,16 +43,22 @@ def create_coinbase(height: int, params, payout_script: bytes, fees: int,
     # pool script, the coinbase must carve out the protocol share —
     # pos_subsidy_share_bps of subsidy + pos_fee_share_bps of fees.
     # pool_share() is the same function the consensus check uses.
-    from .pos import pool_share
+    from .pos import pool_share, light_share
     from . import minerlock
     pool_spk = getattr(params, "validator_pool_spk", None)
     pool = pool_share(params, subsidy, fees, height)
+    # Light-client reward pool: 1% of subsidy to the mobile-app reward
+    # wallet (alpha/poolpayout.py splits it daily). Consensus-checked.
+    light_spk = getattr(params, "light_pool_spk", None)
+    light = light_share(params, subsidy, height)
     # Newly mined reward is time-locked after activation. The validator
     # share below stays on its ordinary script.
-    vout = [TxOut(subsidy + fees - pool,
+    vout = [TxOut(subsidy + fees - pool - light,
                   minerlock.reward_spk(params, height, payout_script))]
     if pool:
         vout.append(TxOut(pool, pool_spk))
+    if light:
+        vout.append(TxOut(light, light_spk))
     if with_commitment is not None:
         commitment_script = (bytes([script.OP_RETURN, 0x24])
                              + b"\xaa\x21\xa9\xed" + with_commitment)

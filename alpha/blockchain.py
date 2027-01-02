@@ -2,7 +2,8 @@
 reorganizations, and the genesis block.
 
 Consensus rules implemented (same as Bitcoin):
-  * subsidy: 50 coins halved every 210,000 blocks (main/test), 150 (regtest)
+  * subsidy: 10 ALPHA halved every 1,051,200 blocks, issuance ends at
+    height 10,334,400 (exactly 21M); regtest uses 50 coins / 150-block halvings
   * PoW: sha256d(header) <= target from nBits; retarget every 2016 blocks,
     clamped to [timespan/4, timespan*4]
   * timestamp > median time of previous 11 blocks, < now + 2h
@@ -852,6 +853,16 @@ class Blockchain:
                             if o.script_pubkey == pool_spk)
             if pool_paid < pool_need:
                 raise ChainError("coinbase missing validator pool share")
+        # Light-client reward pool: coinbase must also pay the 1% subsidy
+        # share once light_pool_activation_height is reached.
+        light_spk = getattr(self.params, "light_pool_spk", None)
+        if light_spk is not None:
+            from .pos import light_share
+            light_need = light_share(self.params, subsidy, height)
+            light_paid = sum(o.value for o in block.txs[0].vout
+                             if o.script_pubkey == light_spk)
+            if light_paid < light_need:
+                raise ChainError("coinbase missing light pool share")
         from . import minerlock
         try:
             minerlock.check_coinbase(self.params, height, block.txs[0])

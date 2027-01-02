@@ -2,6 +2,7 @@
    live in the Wallet page. Requires the on-device Alpha wallet. */
 let MIN_SWAP = 0.01;           // from market snapshot — effectively no minimum
 const TICK_MS = 1200;          // live bundle poll — stays under rate limit
+const SELL_FEE_BUFFER = 0.01;  // ALPHA kept back so the deposit tx fee is covered
 let side = "buy";
 let ordertype = "market";      // market | limit
 let fees = null;
@@ -40,6 +41,10 @@ function fmtUsdt(n) {
 function fmtAlpha(n) {
   return Number(n || 0).toLocaleString("en-US",
     { maximumFractionDigits: 4 });
+}
+function fmtAlphaAmt(n) {
+  return (Math.floor(Number(n) * 1e8) / 1e8).toFixed(8)
+    .replace(/0+$/, "").replace(/\.$/, "");
 }
 function fmtPrice(n) {
   return "$" + Number(n || 0).toLocaleString("en-US",
@@ -130,35 +135,6 @@ function drawChart(allCandles) {
     ctx.arc(lp[0], lp[1], 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
-  if (live > 0 && live >= min && live <= max) {
-    ctx.strokeStyle = "#f0b429";
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    ctx.moveTo(pad, y(live));
-    ctx.lineTo(w - pad, y(live));
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#f0b429";
-    ctx.font = "11px monospace";
-    ctx.fillText(fmtPrice(live), pad + 4, y(live) - 4);
-  }
-  // live price badge — top-right corner of the chart, always visible
-  if (live > 0) {
-    const label = fmtPrice(live);
-    ctx.font = "bold 13px monospace";
-    const tw = ctx.measureText(label).width + 20;
-    const bx = w - pad - tw, by = 6;
-    ctx.fillStyle = "rgba(11,14,20,.85)";
-    ctx.strokeStyle = "rgba(52,224,161,.45)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(bx, by, tw, 24, 7);
-    else ctx.rect(bx, by, tw, 24);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#34e0a1";
-    ctx.fillText(label, bx + 10, by + 17);
-    ctx.lineWidth = 1;
-  }
   paintNav();
 }
 
@@ -202,12 +178,13 @@ let bscUsdtBal = 0;           // real BEP-20 USDT in the wallet's BSC address
 let gasSponsorMin = 0.01;     // from market snapshot — min deposit for gas sponsorship
 async function refreshAlphaBal() {
   const acct = $("alpha").value.trim();
-  if (!acct || !wallet) { lastAlphaBal = null; paintBal(); return; }
+  if (!acct || !wallet) { lastAlphaBal = null; paintBal(); paintSwapWarn(); return; }
   try {
     const a = await fetch("/api/address/" + encodeURIComponent(acct), { cache: "no-store" }).then(r => r.json());
     lastAlphaBal = Number(a.balance) || 0;
   } catch (e) {}
   paintBal();
+  paintSwapWarn();
 }
 /* real USDT sitting in the wallet's own BSC address — the balance users
    actually deposited from Binance/exchange */
@@ -386,7 +363,10 @@ function walletUsableUsdt() {
 async function preview() {
   setMsg("");
   $("result").classList.add("hidden");
+  $("confirm").classList.add("hidden");
+  pending = null;
   try {
+    if (side === "sell") await refreshAlphaBal().catch(() => {});
     const body = validate();
     const q = await tradeGet("trade/quote?side=" + side + "&amount=" + encodeURIComponent(body.amount));
     // market buy funding: trade balance first, else auto-swap from the
@@ -488,6 +468,15 @@ async function confirm() {
             "manually from Wallet or cancel the order.";
         } else {
           st.textContent = "✓ ALPHA sent — waiting for block confirmation…";
+          const txid = Array.isArray(txids) && txids.length === 1
+            ? txids[0] : (typeof txids === "string" ? txids : null);
+          if (txid) {
+            try {
+              await tradePost("trade/sell/sent", {
+                id: order.id, alpha_address: order.alpha_address,
+                txhash: txid });
+            } catch (e) {}
+          }
         }
       } catch (e) {
         st.innerHTML = `Auto-send failed: ${e.message} — send ` +
@@ -609,8 +598,9 @@ function watch(id) {
       const order = await tradeGet("trade/order/" + id);
       const el = $("ordstat");
       if (!el) return;
-      const canCancel = order.status === "open" && !order.txhash;
-      el.innerHTML = `Status: ${order.status}` + explorer(order) +
+      const canCancel = order.status === "open" && !order.txhash && !order.pay_txid;
+      const sentWaiting = order.side === "sell" && order.pay_txid && !order.txhash;
+      el.innerHTML = `Status: ${sentWaiting ? "ALPHA sent — waiting for block" : order.status}` + explorer(order) +
         (order.error ? " · " + order.error : "") +
         (canCancel ? ` <button class="btn btn-ghost" id="ordcancel" ` +
           `type="button" style="padding:2px 10px;font-size:12px">` +
@@ -651,7 +641,7 @@ function watch(id) {
 
 /* ---------------- wiring ---------------- */
 document.querySelectorAll("#otypbtns button").forEach(b => b.onclick = () => setOrderType(b.dataset.ot));
-document.querySelectorAll("#sidebtns button").forEach(b => b.onclick = () => {
+document.querySelectorAll("#sidebtns button").forEach(b => b.onclick = async () => {
   side = b.dataset.side;
   document.querySelectorAll("#sidebtns button").forEach(x => x.classList.toggle("on", x.dataset.side === side));
   $("swaplbl").textContent = side === "buy" ? "You pay (USDT)" : "You sell (ALPHA)";
@@ -661,7 +651,8 @@ document.querySelectorAll("#sidebtns button").forEach(b => b.onclick = () => {
   if (ll && ordertype === "limit") ll.textContent = side === "buy"
     ? "Buy limit price (USD per ALPHA) — fills when price drops to or below this"
     : "Sell limit price (USD per ALPHA) — fills when price rises to or above this";
-  $("swapamt").value = side === "buy" ? "10" : "100";
+  if (side === "sell") await refreshAlphaBal().catch(() => {});
+  $("swapamt").value = side === "buy" ? "10" : defaultSellAmount();
   paintBal();
   quoteNow();
 });
@@ -677,7 +668,10 @@ document.querySelectorAll("#typebtns button").forEach(b => b.onclick = () => {
 });
 $("previewbtn").onclick = preview;
 $("confirmbtn").onclick = confirm;
-$("cancelbtn").onclick = () => $("confirm").classList.add("hidden");
+$("cancelbtn").onclick = () => {
+  pending = null;
+  $("confirm").classList.add("hidden");
+};
 /* fullscreen — native API where available, CSS fallback for iOS Safari */
 let fsFallback = false;
 function fsNativeActive() {
@@ -892,11 +886,15 @@ $("alpha").addEventListener("change", () => { refreshAlphaBal(); quoteNow(); });
    sell → the ALPHA balance in the connected wallet */
 // selling the literal entire balance can never work — the ALPHA deposit
 // tx itself needs a small network fee on top, so MAX leaves a buffer
-const SELL_FEE_BUFFER = 0.01;
 function spendBase() {
   return side === "buy"
     ? Math.max(0, curUsdtBal(), walletUsableUsdt())
     : Math.max(0, lastAlphaBal - SELL_FEE_BUFFER);
+}
+function defaultSellAmount() {
+  if (lastAlphaBal == null) return "";
+  const v = Math.max(0, lastAlphaBal - SELL_FEE_BUFFER);
+  return v > 0 ? fmtAlphaAmt(v) : "";
 }
 document.querySelectorAll("#swapchips .qchip").forEach(b => b.onclick = () => {
   const inp = $("swapamt");
@@ -904,9 +902,51 @@ document.querySelectorAll("#swapchips .qchip").forEach(b => b.onclick = () => {
   const v = spendBase() * (Number(b.dataset.pct) || 100) / 100;
   inp.value = side === "buy"
     ? (Math.floor(v * 100) / 100).toFixed(2)
-    : (Math.floor(v * 1e8) / 1e8).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+    : (v > 0 ? fmtAlphaAmt(v) : "");
   inp.dispatchEvent(new Event("input"));
 });
+
+function paintSwapWarn() {
+  const warn = $("swapwarn");
+  if (!warn) return;
+  const amt = Number($("swapamt").value) || 0;
+  const acct = acct0();
+  const tradeBal = curUsdtBal();
+  if (side === "buy") {
+    const walletCovers = wallet && wallet.bsc &&
+      bscUsdtBal + 1e-9 >= amt && amt >= gasSponsorMin;
+    if (amt > tradeBal + 1e-9 && !walletCovers) {
+      warn.innerHTML = `⚠ Not enough USDT — BSC wallet ` +
+        `${fmtUsdt(bscUsdtBal)}` +
+        (tradeBal > 0 ? ` · platform balance ${fmtUsdt(tradeBal)}` : "") +
+        `. <a href="wallet.html" style="color:var(--accent,#5ee6ff)">Deposit USDT in Wallet →</a>`;
+    } else if (amt > tradeBal + 1e-9) {
+      warn.textContent = `ℹ This buy will auto-deposit ` +
+        `${fmtUsdt(amt)} USDT from your BSC wallet (platform covers gas).`;
+    } else warn.textContent = "";
+    return;
+  }
+  if (side !== "sell" || !acct) { warn.textContent = ""; return; }
+  if (lastAlphaBal == null) {
+    warn.textContent = "Checking your ALPHA balance…";
+    return;
+  }
+  const bal = Number(lastAlphaBal) || 0;
+  if (bal <= SELL_FEE_BUFFER + 1e-9) {
+    warn.textContent = bal > 0
+      ? `⚠ Only ${fmtAlpha(bal)} ALPHA left — too small to sell after the ~${SELL_FEE_BUFFER} ALPHA network-fee buffer.`
+      : "⚠ No ALPHA in this wallet to sell.";
+    return;
+  }
+  if (amt > bal + 1e-9) {
+    warn.textContent = `⚠ Not enough ALPHA in your wallet — you have ` +
+      `${fmtAlpha(bal)} ALPHA. Sell only what your wallet holds.`;
+  } else if (amt > 0 && amt > bal - SELL_FEE_BUFFER + 1e-9) {
+    warn.textContent = `⚠ Selling your entire balance can't work — the ` +
+      `ALPHA send needs a small network fee on top. Tap MAX or leave ` +
+      `~${SELL_FEE_BUFFER} ALPHA in the wallet.`;
+  } else warn.textContent = "";
+}
 
 let quoteTimer = null;
 function quoteNow() {
@@ -923,34 +963,11 @@ function quoteNow() {
         : (isLim && lp
           ? ("Limit sell — est. " + q.usdt + "+ USDT at ≥ $" + lp)
           : ("You receive " + q.usdt + " USDT" + (q.fee_alpha ? " (" + q.fee_alpha + " ALPHA fee)" : "")));
-      const warn = $("swapwarn");
-      if (warn) {
-        const amt = Number($("swapamt").value) || 0;
-        const acct = acct0();
-        const tradeBal = curUsdtBal();
-        const walletCovers = wallet && wallet.bsc &&
-          bscUsdtBal + 1e-9 >= amt && amt >= gasSponsorMin;
-        if (side === "buy" && amt > tradeBal + 1e-9 && !walletCovers) {
-          warn.innerHTML = `⚠ Not enough USDT — BSC wallet ` +
-            `${fmtUsdt(bscUsdtBal)}` +
-            (tradeBal > 0 ? ` · platform balance ${fmtUsdt(tradeBal)}` : "") +
-            `. <a href="wallet.html" style="color:var(--accent,#5ee6ff)">Deposit USDT in Wallet →</a>`;
-        } else if (side === "buy" && amt > tradeBal + 1e-9) {
-          warn.textContent = `ℹ This buy will auto-deposit ` +
-            `${fmtUsdt(amt)} USDT from your BSC wallet (platform covers gas).`;
-        } else if (side === "sell" && acct && amt > lastAlphaBal + 1e-9) {
-          warn.textContent = `⚠ Not enough ALPHA in your wallet — you have ` +
-            `${fmtAlpha(lastAlphaBal)} ALPHA. Sell only what your wallet holds.`;
-        } else if (side === "sell" && acct && amt > 0 &&
-                   amt > lastAlphaBal - SELL_FEE_BUFFER - 1e-9) {
-          warn.textContent = `⚠ Selling your entire balance can't work — the ` +
-            `ALPHA send needs a small network fee on top. Tap MAX or leave ` +
-            `~${SELL_FEE_BUFFER} ALPHA in the wallet.`;
-        } else warn.textContent = "";
-      }
+      paintSwapWarn();
       setMsg("");
     } catch (e) {
       $("swapquote").textContent = e.message;
+      paintSwapWarn();
     }
   }, 250);
 }

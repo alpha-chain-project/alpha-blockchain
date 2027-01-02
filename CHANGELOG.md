@@ -140,7 +140,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `duplicate block` rejects until the next notify arrived).
 - VPS `alpha-miner.service` (systemd --user) updated to run the fixed
   miner with `Restart=always` + unbuffered logs at
-  `~/miner.log`.
+  `/home/alphabetin/miner.log`.
 
 ### Mainnet genesis — live, supply 0, mining awaits payout address
 - `alpha-mainnet.service` deployed on VPS: P2P `68.178.163.58:8333`,
@@ -509,7 +509,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `community_main.json`, `*.key`, `.env` all gitignored).
 
 ### Ops — public testnet on VPS (2026-11-24)
-- v2 codebase deployed to `USER@SERVER:~/alpha-v2`,
+- v2 codebase deployed to `alphabetin@68.178.163.58:~/alpha-v2`,
   testnet node on P2P `:20333` (public, ufw-open) + RPC `127.0.0.1:20332`
   (localhost, cookie auth); systemd user service, auto-restart + linger.
   Verified: genesis parity, `posinfo`, real cross-internet P2P

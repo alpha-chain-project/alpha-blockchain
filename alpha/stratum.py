@@ -159,9 +159,10 @@ class StratumSession:
         blk = self.node.get_block_template(tp,
                                            extra_data=b"/S/" + extra,
                                            reserved=reserved)
-        # fees = coinbase reward - subsidy (vout[0] carries reward+fees)
+        # fees = coinbase total - subsidy (vout[0] no longer carries the
+        # full reward once pool shares are carved out)
         subsidy = self.node.chain.subsidy(height)
-        fees = blk.txs[0].vout[0].value - subsidy
+        fees = blk.txs[0].total_output_value() - subsidy
         txs = blk.txs[1:]
         cb = blk.txs[0]
         cb_bytes = cb.serialize(include_witness=True)

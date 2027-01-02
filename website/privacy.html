@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy Policy — Alpha Blockchain</title>
+<meta name="description" content="How the Alpha Blockchain wallet app and website handle data. Keys stay on your device; we never see them.">
+<link rel="canonical" href="https://alphacoin.network/privacy.html">
+<meta name="robots" content="index, follow">
+<link rel="stylesheet" href="assets/site.css?v=17">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<meta name="theme-color" content="#07090f">
+</head>
+<body><nav></nav><main>
+<section><div class="wrap" style="max-width:760px">
+<h1>Privacy Policy</h1>
+<p class="dim">Last updated: January 2026 · Applies to alphacoin.network and the Alpha Blockchain Android app (network.alphacoin.app)</p>
+
+<div class="card"><h3>What we do NOT collect</h3>
+<ul>
+  <li><b>Private keys, seed phrases, passwords</b> — generated and stored only on your device (Android Keystore AES-GCM). They are never transmitted to us or any server.</li>
+  <li><b>Personal identity</b> — no accounts, no email, no name required.</li>
+  <li><b>Browsing history</b> — the website sets no tracking cookies; the app sends no analytics or advertising identifiers.</li>
+</ul></div>
+
+<div class="card"><h3>What the app sends to our servers</h3>
+<ul>
+  <li><b>Blockchain queries</b> — addresses, transaction hex you choose to broadcast, and balance/UTXO lookups. These are public chain data.</li>
+  <li><b>Light-node heartbeats (optional)</b> — if you enable "Light node rewards" in the Mining tab, the app periodically sends a random device ID, your ALPHA payout address, and block hashes it verified. This proves uptime for the daily reward-pool split. You can turn it off anytime; disabling stops all heartbeats.</li>
+  <li><b>Crash/diagnostic data</b> — none. The app does not report crashes or usage statistics.</li>
+</ul></div>
+
+<div class="card"><h3>Third-party services</h3>
+<ul>
+  <li><b>CoinGecko / CoinPaprika</b> — the Market tab requests public price and chart data. Those providers see standard request metadata (IP address, requested coin IDs). No wallet or personal data is sent.</li>
+  <li><b>Alpha RPC nodes</b> — the app connects to our VPS node first, then falls back to other community nodes. Each sees your IP and the queries above.</li>
+</ul></div>
+
+<div class="card"><h3>Data retention</h3>
+<p>Light-node records (device ID, address, heartbeat timestamps, challenge results) are kept while the rewards program runs and are used only to compute daily payouts. They contain no personal identifiers beyond the payout address itself.</p></div>
+
+<div class="card"><h3>Children</h3>
+<p>The app and site are not directed at children under 13.</p></div>
+
+<div class="card"><h3>Changes</h3>
+<p>Material changes will be posted on this page with an updated date. Continued use after changes constitutes acceptance.</p></div>
+
+<div class="note">Questions: use the <a href="contact.html">contact page</a>. This policy does not cover third-party sites we link to.</div>
+</div></section>
+</main>
+<script src="assets/site.js?v=17"></script><script>nav('');footer();</script>
+</body></html>

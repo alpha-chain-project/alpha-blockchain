@@ -55,7 +55,7 @@ This is the private key — anyone holding it controls the coins.
 **VPS (operator only):**
 
 ```bash
-ssh USER@SERVER
+ssh alphabetin@68.178.163.58
 ```
 
 ## 3. Import the key into the node wallet

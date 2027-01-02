@@ -9,7 +9,7 @@
 <meta property="og:title" content="Roadmap — Alpha Blockchain">
 <meta property="og:description" content="Alpha Blockchain roadmap: live mainnet, hybrid wallets, validator pool split, and remaining audit and network work.">
 <meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/site.css?v=12">
+<link rel="stylesheet" href="assets/site.css?v=17">
 <style>
 .rm-hero{padding:0 0 4px;text-align:center}
 .rm-hero h1{font-size:clamp(30px,4.5vw,46px);letter-spacing:-.5px}
@@ -101,7 +101,7 @@
   <div class="card"><h3>Already live</h3>
     <p>Mainnet, PoW-v2, hybrid spends, PQ validator votes, browser and Android wallets, desktop mining, two public seeds, and the validator pool split.</p></div>
   <div class="card"><h3>In progress</h3>
-    <p>External audit, extra seeds and DNS failover, remaining wallet hardening, peer-to-peer tests, and the first real DEX market.</p></div>
+    <p>External audit, extra seeds and DNS failover, remaining wallet hardening, peer-to-peer tests, the first real DEX market, and the Play Store app with light-node rewards.</p></div>
   <div class="card"><h3>How to read a phase</h3>
     <p>Green means the listed work shipped. Amber means the core landed and named items remain. Grey means the work is planned and is not claimed as live.</p></div>
 </div>
@@ -234,6 +234,10 @@ const PH=[
  d:"Tokens, the order book and AMM pools are in the node. A market is real only after someone opens one. Product reviews stay open until those reviews exist.",
  deliv:[],
  rem:["First token market with real orders","Per-product security review","Reorg-safe market indexer harness","No invented price, listing or volume"]},
+{n:24,t:"Play Store app and light-node rewards",s:"todo",
+ d:"A separate Play Store build of the wallet is in progress as a native Android app. It keeps the same 12-word wallet and adds market charts, explorer, miner monitoring and a validator tab with Delegated Stake. A light client verifies headers against the node's RPC with automatic failover across the node's own servers and public seeds. Devices that stay online and pass verification challenges share a daily pool carved from the block subsidy — equal split, no promised rate.",
+ deliv:["Separate native Android package; the existing app is untouched","Multi-RPC client with priority failover between our servers and public seeds","ALPHA price and chart plus major-coin charts from a free market API","Read-only explorer, supply stats and miner monitoring","Validator tab with Delegated Stake (80% of rewards to delegators)","Light-client heartbeat, block-hash challenges and eligibility backend","Daily equal-split payout job from the reward pool wallet","No swap or trading inside the app"],
+ rem:["Play Store listing and review","Fund the reward pool address and schedule the daily payout job","Legal review of the reward and staking wording"]},
 ];
 const CLS={done:'done',wip:'wip',todo:'todo'};
 const LBL={done:'Complete',wip:'Partial',todo:'Planned'};
