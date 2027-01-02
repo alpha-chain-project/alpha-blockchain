@@ -221,18 +221,21 @@ MAINNET = ChainParams(
                                     # raised pow_limit below
                 (202118, 1, 124),      # REVERT: target ÷124 -> ~120 s
                                     # blocks on VPS-only hashrate
-                (202120, 8, 1)),       # correction: target ×8 (diff ~4)
+                (202120, 8, 1),         # correction: target ×8 (diff ~4)
                                     # — ÷124 overshot, observed ~20 min
                                     # blocks; retarget fine-tunes after
+                (214000, 24, 1)),      # 5 s era: target ×24 -> diff ÷24
+                                    # so VPS hashrate sustains ~5 s blocks
     pow_limit_schedule=((6200, 0x1E3FFFFC),  # ~4x easier limit during
                         (202118, 0x1E0FFFFF)),  # restores original limit
                                     # from revert height onward
     pow_spacing_schedule=((5274, 120),   # original era: interval 720 —
-                        (202118, 1)),    # 1s era: interval 86400 (the 5s
+                        (202118, 1),    # 1s era: interval 86400 (the 5s
                                     # era never reached a retarget, so
                                     # spacing=1 rule reproduces it);
-                                    # >=202118 uses pow_target_spacing
-                                    # (120 -> interval 720)
+                        (214000, 120),  # 120 s era continues to 213999
+                        (10**9, 5)),    # >=214000: 5 s blocks, retarget
+                                    # interval = 86400//5 = 17280
     pow_target_timespan=ALPHA_POW_TARGET_TIMESPAN,   # retarget every 720 blocks (~24 h at 120 s)
     halving_interval=ALPHA_HALVING_INTERVAL,         # 1,051,200 blocks
     initial_subsidy=ALPHA_INITIAL_SUBSIDY,           # 10 ALPHA
@@ -276,7 +279,7 @@ MAINNET = ChainParams(
     # old-code block after activation would be rejected by new nodes.
     light_pool_spk=bytes.fromhex(
         "00146d251edf8a3ab02c8c95c55a658b9b9f8b5669bb"),
-    light_pool_activation_height=218300,
+    light_pool_activation_height=218400,
     miner_lock_activation_height=212950,
 )
 
